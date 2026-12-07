@@ -19,6 +19,7 @@ class _ResultScreenState extends State<ResultScreen> {
   Product? _product;
   HealthScore? _score;
   List<(Product, int)> _alts = [];
+  bool _altsLoading = true;
   bool _loading = true;
   bool _notFound = false;
   String? _error;
@@ -60,7 +61,12 @@ class _ResultScreenState extends State<ResultScreen> {
         scannedAt: DateTime.now(),
       ));
       final alts = await OffApi.alternatives(p, sc.score).catchError((_) => <(Product, int)>[]);
-      if (mounted) setState(() => _alts = alts);
+      if (mounted) {
+        setState(() {
+          _alts = alts;
+          _altsLoading = false;
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -155,6 +161,34 @@ class _ResultScreenState extends State<ResultScreen> {
             for (final x in s.positives)
               _Bullet(icon: Icons.check_circle_outline_rounded, color: const Color(0xFF1E9E4A), text: x),
           ]),
+        _Section(title: 'Healthier alternatives', children: [
+          if (_altsLoading)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: Row(children: [
+                SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                SizedBox(width: 12),
+                Text('Finding healthier options…', style: TextStyle(color: Colors.black54)),
+              ]),
+            )
+          else if (_alts.isEmpty)
+            Text(
+                s.score >= 75
+                    ? 'This is already one of the better choices in its category.'
+                    : 'No healthier alternatives found for this product yet.',
+                style: const TextStyle(color: Colors.black54))
+          else
+            for (final (a, sc) in _alts)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: ProductThumb(url: a.imageUrl, size: 48),
+                title: Text(a.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: Text(_whyBetter(p, a), maxLines: 2, overflow: TextOverflow.ellipsis),
+                trailing: ScoreChip(score: sc),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => ResultScreen(barcode: a.code))),
+              ),
+        ]),
         if (s.nutrients.isNotEmpty)
           _Section(title: 'Nutrition facts', children: [
             _NutrientHeader(
@@ -188,25 +222,33 @@ class _ResultScreenState extends State<ResultScreen> {
                 ),
             ]),
         ]),
-        if (_alts.isNotEmpty)
-          _Section(title: 'Healthier choices', children: [
-            for (final (a, sc) in _alts)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: ProductThumb(url: a.imageUrl, size: 48),
-                title: Text(a.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text(a.brand),
-                trailing: ScoreChip(score: sc),
-                onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => ResultScreen(barcode: a.code))),
-              ),
-          ]),
         const SizedBox(height: 16),
         Text('Barcode ${p.code} · Data from Open Food Facts (openfoodfacts.org), ODbL licence.',
             textAlign: TextAlign.center, style: t.bodySmall!.copyWith(color: Colors.black45)),
       ],
     );
   }
+}
+
+/// Short reason an alternative is healthier, e.g. "Brand · less sugar, no additives".
+String _whyBetter(Product current, Product alt) {
+  final reasons = <String>[];
+  bool less(String key, double minDiff) {
+    final c = current.per100(key), a = alt.per100(key);
+    return c != null && a != null && c - a >= minDiff && a < c * 0.75;
+  }
+  if (less('sugars', 2)) reasons.add('less sugar');
+  if (less('saturated-fat', 1)) reasons.add('less saturated fat');
+  if (less('salt', 0.2)) reasons.add('less salt');
+  if (current.additives.isNotEmpty && alt.additives.isEmpty) {
+    reasons.add('no additives');
+  } else if (alt.additives.length < current.additives.length) {
+    reasons.add('fewer additives');
+  }
+  final cf = current.per100('fiber'), af = alt.per100('fiber');
+  if (af != null && af - (cf ?? 0) >= 2) reasons.add('more fibre');
+  final parts = [if (alt.brand.isNotEmpty) alt.brand, if (reasons.isNotEmpty) reasons.take(3).join(', ')];
+  return parts.join(' · ');
 }
 
 class _Card extends StatelessWidget {

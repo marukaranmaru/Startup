@@ -33,7 +33,11 @@ class OffApi {
   }
 
   /// Healthier products from the same category, best first.
-  static Future<List<(Product, int)>> alternatives(Product p, int currentScore) async {
+  ///
+  /// Tries the most specific category first, preferring products sold in the US,
+  /// then widens (any country, then the parent category) until it has enough.
+  static Future<List<(Product, int)>> alternatives(Product p, int currentScore,
+      {int want = 3}) async {
     if (AppConfig.demo) {
       return DemoData.alternatives(p)
           .map((a) => (a, scoreProduct(a).score))
@@ -42,24 +46,47 @@ class OffApi {
     }
     final cats = p.categories.where((c) => c.startsWith('en:')).toList();
     if (cats.isEmpty) return [];
-    final cat = cats.last; // most specific
+    final specific = cats.last;
+    final parent = cats.length > 1 ? cats[cats.length - 2] : null;
+    final attempts = <(String, String?)>[
+      (specific, 'en:united-states'),
+      (specific, null),
+      if (parent != null) (parent, 'en:united-states'),
+    ];
+
+    final found = <String, (Product, int)>{};
+    for (final (cat, country) in attempts) {
+      if (found.length >= want) break;
+      for (final a in await _search(cat, country)) {
+        if (a.code.isEmpty || a.code == p.code || a.name == 'Unknown product') continue;
+        final s = scoreProduct(a);
+        // Skip products without nutrition facts: their score is only a guess.
+        if (!s.hasNutritionData || s.score <= currentScore) continue;
+        found.putIfAbsent(a.code, () => (a, s.score));
+      }
+    }
+    final list = found.values.toList()..sort((a, b) => b.$2.compareTo(a.$2));
+    return list.take(want).toList();
+  }
+
+  static Future<List<Product>> _search(String category, String? country) async {
     final uri = Uri.parse('$_base/api/v2/search').replace(queryParameters: {
-      'categories_tags_en': cat.substring(3),
-      'nutrition_grades_tags': 'a,b',
+      'categories_tags': category,
+      if (country != null) 'countries_tags': country,
+      'nutrition_grades_tags': 'a|b|c',
       'sort_by': 'popularity_key',
-      'page_size': '24',
+      'page_size': '30',
       'fields': _fields,
     });
-    final res = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 15));
-    if (res.statusCode != 200) return [];
-    final body = jsonDecode(res.body) as Map<String, dynamic>;
-    final list = (body['products'] as List? ?? [])
-        .map((e) => Product.fromOff(Map<String, dynamic>.from(e as Map)))
-        .where((a) => a.code != p.code && a.name != 'Unknown product')
-        .map((a) => (a, scoreProduct(a).score))
-        .where((t) => t.$2 > currentScore)
-        .toList()
-      ..sort((a, b) => b.$2.compareTo(a.$2));
-    return list.take(3).toList();
+    try {
+      final res = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) return [];
+      final body = jsonDecode(res.body) as Map<String, dynamic>;
+      return (body['products'] as List? ?? [])
+          .map((e) => Product.fromOff(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
   }
 }
