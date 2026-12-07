@@ -43,11 +43,15 @@ The camera scanner screen isn't shown because it needs a real phone camera.
 | Sign in / Sign up | Email and password through Supabase Auth |
 | Home | Big **Scan** button, type a barcode by hand, recent scans |
 | Scanner | Camera barcode reader (EAN-13, EAN-8, UPC-A/E, Code 128), torch, camera switch |
-| Result | Score ring, score breakdown, suggestions, nutrition per 100 g/ml, additives, ingredients, healthier choices |
+| Result | Score ring, score breakdown, suggestions, **healthier alternatives** (with why each is better), nutrition facts **per serving** (matches the US label) and per 100 g/ml, additives, ingredients |
 | History | All your scans with their scores and your average score |
 | Profile | Name, plus diet and allergy settings that drive the warnings. Sign out |
 
 **Product catalogue:** every product anyone scans (guests too) is saved once per barcode in the `products` table, with the full Open Food Facts record, a scan count, and first/last scan times. Its ingredients go into an `ingredients` table (one row per ingredient, with diet: vegan / vegetarian / non-vegetarian / unknown, palm oil, additive and E-number, added sugar, likely allergens, product count) linked through `product_ingredients`. It is all written in one background call, so scanning never waits on it.
+
+**Healthier alternatives:** searches Open Food Facts for products in the same category (most specific first, US products preferred, then any country, then the parent category) rated Nutri-Score A–C, and keeps up to 3 that beat the scanned product's score and have nutrition facts. Each shows why it is better (less sugar, fewer additives, more fibre...).
+
+**Nutrition facts:** Open Food Facts stores values per 100 g/ml; US labels show them per serving. The app shows both columns, using Open Food Facts' per-serving values or scaling by the serving size. The score itself is still worked out per 100 g.
 
 **Guest vs signed in:** guests can scan everything; their history and diet preferences are saved on the phone and survive closing the app. Signing in moves that history into the account. Signed-in users get history and profile saved in Supabase, so they come back on any device.
 
@@ -129,3 +133,7 @@ The app is already linked to the `food-scanner` Supabase project (URL and anon k
 - Search by product name
 - Scan photos of ingredient labels (OCR) when a product isn't in the database
 - iPhone build (needs a Mac or a cloud build service)
+
+## Builds (GitHub Actions)
+
+Every push to `main` that touches `food_scanner/` runs `.github/workflows/food-scanner.yml`: analyze, tests, release APK, then demo screenshots. The APK replaces the single `app-release.apk` on the **Food Scanner (latest build)** release (no versioning while in development). Each run also keeps the APK as a zipped artifact for about 90 days. Dart packages, Gradle downloads and the Playwright browser are cached between runs, so later builds are a few minutes faster than the first.
