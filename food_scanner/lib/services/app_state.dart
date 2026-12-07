@@ -494,7 +494,9 @@ class AppState extends ChangeNotifier {
     userId = 'demo-user';
     email = mail.isEmpty ? 'karan@example.com' : mail;
     fullName = name ?? 'Karan Maru';
-    (firstName, lastName) = splitName(fullName);
+    final (f, l) = splitName(fullName);
+    firstName = f;
+    lastName = l;
     phone = '+1 555 010 0100';
     prefs = {'vegetarian', 'palm_oil_free'};
     final now = DateTime.now();
