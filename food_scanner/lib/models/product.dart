@@ -5,6 +5,8 @@ class Product {
   final String brand;
   final String? imageUrl;
   final String? quantity;
+  final String? servingSize; // label text, e.g. "1 bar (40 g)"
+  final double? servingQuantity; // grams or ml in one serving
   final String ingredientsText;
   final Map<String, dynamic> nutriments;
   final List<String> additives; // e.g. ["en:e330", "en:e250"]
@@ -19,6 +21,8 @@ class Product {
     required this.brand,
     this.imageUrl,
     this.quantity,
+    this.servingSize,
+    this.servingQuantity,
     required this.ingredientsText,
     required this.nutriments,
     required this.additives,
@@ -30,6 +34,17 @@ class Product {
 
   static List<String> _tags(dynamic v) =>
       v is List ? v.map((e) => e.toString()).toList() : <String>[];
+
+  static double? _num(dynamic v) {
+    if (v == null) return null;
+    if (v is num) return v.toDouble();
+    return double.tryParse(v.toString().trim().replaceAll(',', '.'));
+  }
+
+  static String? _str(dynamic v) {
+    final s = v?.toString().trim() ?? '';
+    return s.isEmpty ? null : s;
+  }
 
   factory Product.fromOff(Map<String, dynamic> p) {
     String name = (p['product_name_en'] ?? p['product_name'] ?? '').toString().trim();
@@ -43,6 +58,8 @@ class Product {
       brand: brands,
       imageUrl: (p['image_front_url'] ?? p['image_front_small_url'] ?? p['image_url'])?.toString(),
       quantity: p['quantity']?.toString(),
+      servingSize: _str(p['serving_size']),
+      servingQuantity: _num(p['serving_quantity']),
       ingredientsText: ingredients,
       nutriments: (p['nutriments'] is Map)
           ? Map<String, dynamic>.from(p['nutriments'] as Map)
@@ -56,12 +73,23 @@ class Product {
   }
 
   /// Value per 100 g / 100 ml, or null when Open Food Facts does not have it.
-  double? per100(String key) {
-    final v = nutriments['${key}_100g'];
-    if (v == null) return null;
-    if (v is num) return v.toDouble();
-    return double.tryParse(v.toString());
+  double? per100(String key) => _num(nutriments['${key}_100g']);
+
+  /// Value for one serving (what US nutrition labels show), or null when unknown.
+  /// Uses Open Food Facts' own per-serving figure, else scales the per-100 value
+  /// by the serving size in grams/ml.
+  double? perServing(String key) {
+    final direct = _num(nutriments['${key}_serving']);
+    if (direct != null) return direct;
+    final base = per100(key);
+    final q = servingQuantity;
+    if (base == null || q == null || q <= 0) return null;
+    return base * q / 100;
   }
+
+  bool get hasServing =>
+      (servingQuantity != null && servingQuantity! > 0) ||
+      nutriments.keys.any((k) => k.endsWith('_serving'));
 
   bool get isBeverage =>
       categories.contains('en:beverages') &&

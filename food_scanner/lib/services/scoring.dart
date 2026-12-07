@@ -56,7 +56,10 @@ class NutrientLine {
   final String unit;
   final Level level;
   final bool goodWhenHigh; // fibre, protein
-  const NutrientLine(this.name, this.value, this.unit, this.level, {this.goodWhenHigh = false});
+  /// Amount in one serving (as on the package label), when known. [value] is per 100 g/ml.
+  final double? perServing;
+  const NutrientLine(this.name, this.value, this.unit, this.level,
+      {this.goodWhenHigh = false, this.perServing});
 
   /// Is this line good news for the user?
   bool get isGood => goodWhenHigh ? level != Level.low : level == Level.low;
@@ -138,24 +141,36 @@ HealthScore scoreProduct(Product p, {Set<String> prefs = const {}}) {
   // ---- Nutrient lines (UK traffic-light thresholds per 100 g; halved for drinks) ----
   final k = drink ? 0.5 : 1.0;
   final lines = <NutrientLine>[];
-  if (sugars != null) lines.add(NutrientLine('Sugar', sugars, 'g', _level(sugars, 5 * k, 22.5 * k)));
-  if (fat != null) lines.add(NutrientLine('Fat', fat, 'g', _level(fat, 3 * k, 17.5 * k)));
+  double? srv(String key) => p.perServing(key);
+  final saltServing = srv('salt') ?? (srv('sodium') != null ? srv('sodium')! * 2.5 : null);
+  if (sugars != null) {
+    lines.add(NutrientLine('Sugar', sugars, 'g', _level(sugars, 5 * k, 22.5 * k),
+        perServing: srv('sugars')));
+  }
+  if (fat != null) {
+    lines.add(NutrientLine('Fat', fat, 'g', _level(fat, 3 * k, 17.5 * k), perServing: srv('fat')));
+  }
   if (satFat != null) {
-    lines.add(NutrientLine('Saturated fat', satFat, 'g', _level(satFat, 1.5 * k, 5 * k)));
+    lines.add(NutrientLine('Saturated fat', satFat, 'g', _level(satFat, 1.5 * k, 5 * k),
+        perServing: srv('saturated-fat')));
   }
   if (p.per100('salt') != null || p.per100('sodium') != null) {
-    lines.add(NutrientLine('Salt', salt, 'g', _level(salt, 0.3 * k, 1.5 * k)));
+    lines.add(NutrientLine('Salt', salt, 'g', _level(salt, 0.3 * k, 1.5 * k),
+        perServing: saltServing));
   }
   if (fiber != null) {
-    lines.add(NutrientLine('Fibre', fiber, 'g', _level(fiber, 2.9, 5.9), goodWhenHigh: true));
+    lines.add(NutrientLine('Fibre', fiber, 'g', _level(fiber, 2.9, 5.9),
+        goodWhenHigh: true, perServing: srv('fiber')));
   }
   if (protein != null) {
-    lines.add(NutrientLine('Protein', protein, 'g', _level(protein, 4.9, 7.9), goodWhenHigh: true));
+    lines.add(NutrientLine('Protein', protein, 'g', _level(protein, 4.9, 7.9),
+        goodWhenHigh: true, perServing: srv('proteins')));
   }
   if (energy > 0) {
     final kcal = p.per100('energy-kcal') ?? energy / 4.184;
+    final kcalServing = srv('energy-kcal') ?? (srv('energy-kj') != null ? srv('energy-kj')! / 4.184 : null);
     lines.add(NutrientLine('Calories', kcal, 'kcal',
-        _level(kcal, drink ? 20 : 160, drink ? 45 : 400)));
+        _level(kcal, drink ? 20 : 160, drink ? 45 : 400), perServing: kcalServing));
   }
 
   // ---- Suggestions ----
@@ -163,22 +178,25 @@ HealthScore scoreProduct(Product p, {Set<String> prefs = const {}}) {
   final good = <String>[];
   for (final l in lines) {
     final unit = l.unit == 'kcal' ? ' kcal' : ' ${l.unit}';
+    final amt = l.perServing != null
+        ? '${_fmt(l.perServing!)}$unit per serving, ${_fmt(l.value)}$unit per 100 ${drink ? 'ml' : 'g'}'
+        : '${_fmt(l.value)}$unit per 100 ${drink ? 'ml' : 'g'}';
     if (!l.goodWhenHigh && l.level == Level.high) {
       switch (l.name) {
         case 'Sugar':
-          tips.add('High in sugar (${_fmt(l.value)}$unit per 100). Look for an unsweetened or reduced-sugar version, or keep portions small.');
+          tips.add('High in sugar ($amt). Look for an unsweetened or reduced-sugar version, or keep portions small.');
         case 'Salt':
-          tips.add('High in salt (${_fmt(l.value)}$unit per 100). A low-sodium option would be better for blood pressure.');
+          tips.add('High in salt ($amt). A low-sodium option would be better for blood pressure.');
         case 'Saturated fat':
-          tips.add('High in saturated fat (${_fmt(l.value)}$unit per 100). Choose versions made with unsaturated oils.');
+          tips.add('High in saturated fat ($amt). Choose versions made with unsaturated oils.');
         case 'Fat':
-          tips.add('High in fat (${_fmt(l.value)}$unit per 100). Have it occasionally rather than every day.');
+          tips.add('High in fat ($amt). Have it occasionally rather than every day.');
         case 'Calories':
-          tips.add('Very energy-dense (${_fmt(l.value)} kcal per 100). Mind the portion size.');
+          tips.add('Very energy-dense ($amt). Mind the portion size.');
       }
     }
     if (l.goodWhenHigh && l.level == Level.high) {
-      good.add('Good source of ${l.name.toLowerCase()} (${_fmt(l.value)}$unit per 100).');
+      good.add('Good source of ${l.name.toLowerCase()} ($amt).');
     }
     if (!l.goodWhenHigh && l.level == Level.low && l.name != 'Calories') {
       good.add('Low in ${l.name.toLowerCase()}.');

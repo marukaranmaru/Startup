@@ -11,7 +11,7 @@ import 'scoring.dart';
 class OffApi {
   static const _base = 'https://world.openfoodfacts.org';
   static const _fields =
-      'code,product_name,product_name_en,brands,image_front_url,image_front_small_url,quantity,'
+      'code,product_name,product_name_en,brands,image_front_url,image_front_small_url,quantity,serving_size,serving_quantity,'
       'ingredients_text,ingredients_text_en,nutriments,additives_tags,labels_tags,'
       'categories_tags,allergens_tags,ingredients_analysis_tags';
   static const _headers = {'User-Agent': 'FoodScanner/0.1 (Flutter; github.com/marukaranmaru)'};

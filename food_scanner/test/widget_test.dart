@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:food_scanner/models/product.dart';
 import 'package:food_scanner/services/demo_data.dart';
 import 'package:food_scanner/services/scoring.dart';
 
@@ -21,5 +22,28 @@ void main() {
     final spread = DemoData.product('0000000000017')!;
     final r = scoreProduct(spread, prefs: {'vegan', 'palm_oil_free', 'no_nuts'});
     expect(r.warnings, containsAll(['Not vegan', 'Contains palm oil', 'Contains tree nuts']));
+  });
+
+  test('per-serving nutrition matches the package label', () {
+    // 25 g sugar per 100 g, 35 g serving -> label says ~9 g.
+    final p = Product.fromOff({
+      'code': '1',
+      'product_name': 'Granola bar',
+      'serving_size': '1 bar (35 g)',
+      'serving_quantity': '35',
+      'nutriments': {'sugars_100g': 25, 'sodium_100g': '0.2'},
+    });
+    expect(p.per100('sugars'), 25);
+    expect(p.perServing('sugars'), closeTo(8.75, 0.01));
+    final sugar = scoreProduct(p).nutrients.firstWhere((n) => n.name == 'Sugar');
+    expect(sugar.value, 25);
+    expect(sugar.perServing, closeTo(8.75, 0.01));
+
+    // Open Food Facts' own per-serving figure wins when present.
+    final q = Product.fromOff({
+      'code': '2',
+      'nutriments': {'sugars_100g': 25, 'sugars_serving': 9},
+    });
+    expect(q.perServing('sugars'), 9);
   });
 }

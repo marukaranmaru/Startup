@@ -156,8 +156,15 @@ class _ResultScreenState extends State<ResultScreen> {
               _Bullet(icon: Icons.check_circle_outline_rounded, color: const Color(0xFF1E9E4A), text: x),
           ]),
         if (s.nutrients.isNotEmpty)
-          _Section(title: p.isBeverage ? 'Nutrition per 100 ml' : 'Nutrition per 100 g', children: [
-            for (final n in s.nutrients) _NutrientRow(n),
+          _Section(title: 'Nutrition facts', children: [
+            _NutrientHeader(
+              serving: s.nutrients.any((n) => n.perServing != null)
+                  ? (p.servingSize != null ? 'Per serving\n(${p.servingSize})' : 'Per serving')
+                  : null,
+              per100: p.isBeverage ? 'Per 100 ml' : 'Per 100 g',
+            ),
+            for (final n in s.nutrients)
+              _NutrientRow(n, showServing: s.nutrients.any((x) => x.perServing != null)),
           ]),
         _Section(title: 'Additives (${s.additives.length})', children: [
           if (s.additives.isEmpty)
@@ -279,9 +286,32 @@ class _Bar extends StatelessWidget {
   }
 }
 
+class _NutrientHeader extends StatelessWidget {
+  final String? serving; // null when the product has no serving size
+  final String per100;
+  const _NutrientHeader({required this.serving, required this.per100});
+  @override
+  Widget build(BuildContext context) {
+    const style = TextStyle(color: Colors.black54, fontSize: 12, fontWeight: FontWeight.w600);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+        const Expanded(child: SizedBox()),
+        if (serving != null)
+          SizedBox(width: 96, child: Text(serving!, textAlign: TextAlign.right, style: style)),
+        SizedBox(width: 72, child: Text(per100, textAlign: TextAlign.right, style: style)),
+        const SizedBox(width: 82),
+      ]),
+    );
+  }
+}
+
+String _num(double v) => v >= 10 ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
 class _NutrientRow extends StatelessWidget {
   final NutrientLine n;
-  const _NutrientRow(this.n);
+  final bool showServing;
+  const _NutrientRow(this.n, {this.showServing = false});
   @override
   Widget build(BuildContext context) {
     final color = n.isGood
@@ -290,14 +320,25 @@ class _NutrientRow extends StatelessWidget {
             ? const Color(0xFFE0453A)
             : const Color(0xFFF29A2E);
     final word = switch (n.level) { Level.low => 'Low', Level.moderate => 'Moderate', Level.high => 'High' };
-    final v = n.value >= 10 ? n.value.toStringAsFixed(0) : n.value.toStringAsFixed(1);
+    final serving = n.perServing;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(children: [
         Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 10),
         Expanded(child: Text(n.name)),
-        Text('$v ${n.unit}', style: const TextStyle(fontWeight: FontWeight.w600)),
+        if (showServing)
+          SizedBox(
+            width: 96,
+            child: Text(serving == null ? '–' : '${_num(serving)} ${n.unit}',
+                textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
+        SizedBox(
+          width: 72,
+          child: Text('${_num(n.value)} ${n.unit}',
+              textAlign: TextAlign.right,
+              style: TextStyle(fontWeight: showServing ? FontWeight.w400 : FontWeight.w600)),
+        ),
         const SizedBox(width: 10),
         SizedBox(
           width: 72,

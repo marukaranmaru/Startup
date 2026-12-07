@@ -8,6 +8,8 @@ class DemoData {
       'product_name': 'Chocolate Hazelnut Spread',
       'brands': 'Sample Foods',
       'quantity': '400 g',
+      'serving_size': '2 tbsp (37 g)',
+      'serving_quantity': 37,
       'ingredients_text':
           'Sugar, palm oil, hazelnuts (13%), skimmed milk powder (8.7%), fat-reduced cocoa (7.4%), emulsifier (soy lecithin), flavouring (vanillin)',
       'nutriments': {
@@ -60,6 +62,8 @@ class DemoData {
       'product_name': 'Cola Soft Drink',
       'brands': 'Sample Drinks',
       'quantity': '330 ml',
+      'serving_size': '1 can (330 ml)',
+      'serving_quantity': 330,
       'ingredients_text':
           'Carbonated water, sugar, colour (sulphite ammonia caramel E150d), acid (phosphoric acid), natural flavourings, caffeine',
       'nutriments': {
