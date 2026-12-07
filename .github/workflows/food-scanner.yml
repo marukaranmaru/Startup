@@ -6,6 +6,9 @@ on:
     paths: ['food_scanner/**', '.github/workflows/food-scanner.yml']
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -39,6 +42,15 @@ jobs:
         with:
           name: food-scanner-apk
           path: food_scanner/build/app/outputs/flutter-apk/app-release.apk
+      # Publish to a fixed release page, so the phone can download the APK directly (no zip).
+      - name: Publish APK to the food-scanner-latest release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: food-scanner-latest
+          name: Food Scanner (latest build)
+          body: Install on Android - tap app-release.apk below, then open it and allow "Install unknown apps".
+          make_latest: false
+          files: food_scanner/build/app/outputs/flutter-apk/app-release.apk
 
       # Demo web build -> screenshots for the README.
       - run: flutter build web --release --dart-define=DEMO=true

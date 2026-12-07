@@ -83,13 +83,17 @@ food_scanner/
   tool/screenshots.mjs      README screenshots (used by CI)
 ```
 
-## Get the APK (no setup)
+## Install on your phone
 
-Every push to `main` that touches `food_scanner/` runs **Food Scanner (APK + screenshots)** in GitHub Actions.
+**Download link:** https://github.com/marukaranmaru/Startup/releases/tag/food-scanner-latest
 
-1. Go to **Actions** and open the latest **Food Scanner** run.
-2. Under **Artifacts**, download `food-scanner-apk`, then unzip it to get `app-release.apk`.
-3. Copy it to your phone and install it. Allow "Install unknown apps" when Android asks.
+1. Open that link in Chrome on your Android phone (sign in to GitHub first, since the repo is private).
+2. Tap **app-release.apk** to download it.
+3. Open the download. When Android asks, allow **Install unknown apps** for Chrome, then tap **Install**.
+
+Every push to `main` that changes `food_scanner/` rebuilds the APK with GitHub Actions (**Food Scanner (APK + screenshots)**)
+and replaces the file on that page, so the link always has the newest version. The same APK is also attached to each run
+under **Artifacts** as `food-scanner-apk` (a zip).
 
 ## Turn on login (Supabase)
 
