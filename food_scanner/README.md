@@ -9,6 +9,8 @@ A Yuka-style Flutter app (Android first). Scan a food barcode and it shows:
 
 Product data comes from [Open Food Facts](https://world.openfoodfacts.org), which is free with no API key.
 
+> **To revisit before the app is stable:** see [TODO.md](TODO.md), the list of things skipped or put off on purpose (for example, Android release lint is switched off in the build for now).
+
 ## Screenshots
 
 These are taken automatically by GitHub Actions from the demo build, which uses sample products.
