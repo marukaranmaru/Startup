@@ -46,4 +46,35 @@ void main() {
     expect(IngredientFilters.resetList(IngredientFilters.moveTerm(d, 'egg', 'vegetarian'), 'egg')
         .firstWhere((f) => f.id == 'egg').terms, contains('egg'));
   });
+
+  test('an ingredient can be in several lists', () {
+    final own = IngredientFilters.withList(
+        d, const IngredientFilter(id: 'c1', name: 'Avoid', color: 0xFF8E44AD, terms: []));
+    // Copy keeps it in Dairy and adds it to Avoid.
+    final copied = IngredientFilters.copyTerm(own, 'whey', 'c1');
+    expect(IngredientFilters.listsWith(copied, 'whey').map((f) => f.name), ['Dairy', 'Avoid']);
+    final groups = IngredientFilters.group(['Whey protein', 'sugar'], copied);
+    expect(groups.map((g) => g.$1.name), ['Dairy', 'Avoid', 'Vegan']);
+    // classify still picks the first list.
+    expect(listOf('Whey protein', copied), 'Dairy');
+
+    // Move from Avoid takes it out of Avoid only.
+    final moved = IngredientFilters.moveTerm(copied, 'whey', 'vegetarian', fromId: 'c1');
+    expect(IngredientFilters.listsWith(moved, 'whey').map((f) => f.name), ['Dairy', 'Vegetarian']);
+
+    // A compound ingredient is not put in Vegan just because of "cocoa butter".
+    expect(IngredientFilters.classifyAll('Milk chocolate (sugar, cocoa butter, milk)', d).map((m) => m.filter.name),
+        ['Dairy']);
+    // Copying sugar from Vegan keeps it in Vegan.
+    final sugar = IngredientFilters.copyTerm(IngredientFilters.copyTerm(own, 'sugar', 'veg'), 'sugar', 'c1');
+    expect(IngredientFilters.classifyAll('Sugar', sugar).map((m) => m.filter.name), ['Avoid', 'Vegan']);
+  });
+
+  test('search shows every list with the ingredient', () {
+    final copied = IngredientFilters.copyTerm(d, 'egg', 'vegetarian');
+    final found = IngredientFilters.search(copied, 'Egg');
+    expect(found.map((r) => r.$1.name), ['Egg', 'Vegetarian']);
+    expect(found.first.$2.first, 'egg'); // exact match first
+    expect(IngredientFilters.search(d, 'xyz'), isEmpty);
+  });
 }

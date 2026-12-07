@@ -542,7 +542,8 @@ class _RiskLegend extends StatelessWidget {
 }
 
 /// Ingredients sorted into the user's own lists (Non-veg, Egg, Dairy, Veg...).
-/// Tap an ingredient to move it to another list.
+/// Tap an ingredient to move or copy it to another list. An ingredient in
+/// several lists shows up under each of them.
 class _GroupedIngredients extends StatelessWidget {
   final List<String> ingredients;
   const _GroupedIngredients(this.ingredients);
@@ -582,7 +583,7 @@ class _GroupedIngredients extends StatelessWidget {
       const SizedBox(height: 4),
       Row(children: [
         const Expanded(
-          child: Text('Tap an ingredient to move it to another list.',
+          child: Text('Tap an ingredient to move or copy it to another list.',
               style: TextStyle(color: Colors.black45, fontSize: 12)),
         ),
         TextButton.icon(

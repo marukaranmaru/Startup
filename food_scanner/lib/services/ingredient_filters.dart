@@ -155,17 +155,87 @@ class IngredientFilters {
     return IngredientMatch(ingredient, best.f, best.term);
   }
 
+  /// Every list an ingredient is in. One ingredient can be in several lists
+  /// (when the user copied its word). The first match is the same list
+  /// [classify] picks. A word inside a longer phrase from any list still does
+  /// not count, and Vegan (the catch-all) only shows up when no other list
+  /// names the ingredient, or when Vegan names the very same word too.
+  static List<IngredientMatch> classifyAll(String ingredient, List<IngredientFilter> filters) {
+    final text = ingredient.toLowerCase();
+    final hits = <_Hit>[];
+    for (var i = 0; i < filters.length; i++) {
+      for (final term in filters[i].terms) {
+        if (term.isEmpty) continue;
+        for (final m in _pattern(term).allMatches(text)) {
+          hits.add(_Hit(m.start, m.end, i, filters[i], term));
+        }
+      }
+    }
+    final kept = <_Hit>[];
+    for (var a = 0; a < hits.length; a++) {
+      final h = hits[a];
+      var covered = false;
+      for (var b = 0; b < hits.length && !covered; b++) {
+        if (a == b) continue;
+        final o = hits[b];
+        covered = o.start <= h.start && o.end >= h.end && (o.end - o.start) > (h.end - h.start);
+      }
+      if (!covered) kept.add(h);
+    }
+    final named = kept.where((h) => !h.f.catchAll).toList();
+    if (named.isEmpty) return [classify(ingredient, filters)];
+    final shown = <_Hit>[
+      ...named,
+      ...kept.where((h) => h.f.catchAll && named.any((n) => n.start == h.start && n.end == h.end)),
+    ]..sort((a, b) => a.order != b.order ? a.order.compareTo(b.order) : a.start.compareTo(b.start));
+    final out = <IngredientMatch>[];
+    final seen = <String>{};
+    for (final h in shown) {
+      if (seen.add(h.f.id)) out.add(IngredientMatch(ingredient, h.f, h.term));
+    }
+    return out;
+  }
+
   /// Ingredients grouped by list, in list order; empty lists are left out.
+  /// An ingredient in several lists shows up in each of them.
   static List<(IngredientFilter, List<IngredientMatch>)> group(
       List<String> ingredients, List<IngredientFilter> filters) {
     final byId = <String, List<IngredientMatch>>{};
     for (final i in ingredients) {
-      final m = classify(i, filters);
-      (byId[m.filter.id] ??= []).add(m);
+      for (final m in classifyAll(i, filters)) {
+        (byId[m.filter.id] ??= []).add(m);
+      }
     }
     return [
       for (final f in filters)
         if (byId[f.id] != null) (f, byId[f.id]!),
+    ];
+  }
+
+  /// The lists whose words include [term], in the user's order.
+  static List<IngredientFilter> listsWith(List<IngredientFilter> filters, String term) {
+    final t = clean(term);
+    return [for (final f in filters) if (f.terms.contains(t)) f];
+  }
+
+  /// Search the words of every list. Returns each list that has a matching
+  /// word, with the matching words (exact match first).
+  static List<(IngredientFilter, List<String>)> search(List<IngredientFilter> filters, String query) {
+    final q = clean(query);
+    if (q.isEmpty) return const [];
+    return [
+      for (final f in filters)
+        if (f.terms.any((t) => t.contains(q)))
+          (
+            f,
+            f.terms.where((t) => t.contains(q)).toList()
+              ..sort((a, b) {
+                if (a == q) return -1;
+                if (b == q) return 1;
+                final s = a.startsWith(q) ? 0 : 1, s2 = b.startsWith(q) ? 0 : 1;
+                return s != s2 ? s.compareTo(s2) : a.compareTo(b);
+              }),
+          ),
     ];
   }
 
@@ -174,18 +244,49 @@ class IngredientFilters {
   static String termFor(IngredientMatch m) =>
       m.term ?? clean(m.text.replaceAll(RegExp(r'\s*[(\[].*'), ''));
 
-  /// Puts [term] in the list [toId] and takes it out of every other list,
-  /// so each word is in one list only.
-  static List<IngredientFilter> moveTerm(List<IngredientFilter> filters, String term, String toId) {
+  /// Puts [term] in the list [toId]. With [fromId] it is taken out of that
+  /// list only (a move from one list to another; other lists keep it).
+  /// Without [fromId] it is taken out of every other list.
+  static List<IngredientFilter> moveTerm(List<IngredientFilter> filters, String term, String toId,
+      {String? fromId}) {
     final t = clean(term);
     if (t.isEmpty) return filters;
     return [
       for (final f in filters)
-        f.id == toId
-            ? f.copyWith(terms: f.terms.contains(t) ? f.terms : [...f.terms, t])
-            : f.copyWith(terms: f.terms.where((x) => x != t).toList()),
+        if (f.id == toId)
+          f.copyWith(terms: f.terms.contains(t) ? f.terms : [...f.terms, t])
+        else if (fromId == null || f.id == fromId)
+          f.copyWith(terms: f.terms.where((x) => x != t).toList())
+        else
+          f,
     ];
   }
+
+  /// Adds [term] to the list [toId] and leaves it in every list it is already in.
+  static List<IngredientFilter> copyTerm(List<IngredientFilter> filters, String term, String toId) {
+    final t = clean(term);
+    if (t.isEmpty) return filters;
+    return [
+      for (final f in filters)
+        f.id == toId && !f.terms.contains(t) ? f.copyWith(terms: [...f.terms, t]) : f,
+    ];
+  }
+
+  /// A new, empty list called [name], with a colour not used yet.
+  static IngredientFilter newList(List<IngredientFilter> filters, String name) {
+    final used = filters.map((f) => f.color).toSet();
+    final color = colors.firstWhere((c) => !used.contains(c), orElse: () => colors[filters.length % colors.length]);
+    return IngredientFilter(
+      id: 'c${DateTime.now().millisecondsSinceEpoch}',
+      name: name.trim(),
+      color: color,
+      terms: const [],
+    );
+  }
+
+  /// [filters] with [f] added just above Vegan.
+  static List<IngredientFilter> withList(List<IngredientFilter> filters, IngredientFilter f) =>
+      [...filters.where((x) => !x.catchAll), f, ...filters.where((x) => x.catchAll)];
 
   /// Puts a built-in list back to its default words.
   static List<IngredientFilter> resetList(List<IngredientFilter> filters, String id) {
