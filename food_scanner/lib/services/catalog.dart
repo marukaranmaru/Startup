@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
+import '../models/product.dart';
 import 'demo_data.dart';
 import 'scoring.dart';
 
@@ -18,6 +19,7 @@ class CatalogItem {
   final int scanCount;
   final DateTime? lastScanned;
   final List<String> analysis; // e.g. en:vegan, en:non-vegetarian, en:palm-oil
+  final String? savedGroup; // food_group column from the database
 
   const CatalogItem({
     required this.barcode,
@@ -31,6 +33,7 @@ class CatalogItem {
     required this.scanCount,
     this.lastScanned,
     required this.analysis,
+    this.savedGroup,
   });
 
   static List<String> _list(dynamic v) =>
@@ -48,6 +51,7 @@ class CatalogItem {
         scanCount: (r['scan_count'] as num?)?.toInt() ?? 1,
         lastScanned: DateTime.tryParse(r['last_scanned_at']?.toString() ?? ''),
         analysis: _list(r['analysis']),
+        savedGroup: r['food_group']?.toString(),
       );
 
   static String? _grade(dynamic g) {
@@ -56,7 +60,7 @@ class CatalogItem {
   }
 
   /// Broad food group used for the filter chips.
-  String get group => foodGroup(categories, name);
+  String get group => savedGroup ?? foodGroup(categories, name);
 
   /// Most specific category in plain words, e.g. "Breakfast cereals".
   String get categoryLabel {
@@ -94,26 +98,111 @@ String foodGroup(List<String> tags, [String name = '']) {
   return 'Other';
 }
 
-/// Reads the shared product catalogue for the "Food Explorer" page.
+enum CatalogSort { popular, healthiest, leastHealthy, recent }
+
+/// Food groups shown in Food Explorer, in display order, with an icon name.
+const foodGroups = <String>[
+  'Drinks', 'Dairy', 'Cereals & breakfast', 'Bread & bakery', 'Sweets', 'Snacks',
+  'Meat & fish', 'Fruit & veg', 'Sauces & spreads', 'Meals', 'Other',
+];
+
+/// Reads the shared product catalogue (scanned + imported foods) for Food Explorer.
+/// Everything is filtered, sorted and paged by the database, so the app only ever
+/// downloads one small page of list columns at a time.
 class CatalogApi {
-  /// Most-scanned products first. Loads up to [limit] rows in one small request
-  /// (only the list columns, not the full Open Food Facts record).
-  static Future<List<CatalogItem>> load({int limit = 500}) async {
-    if (AppConfig.demo) return _demo();
+  static const pageSize = 30;
+  static const _listColumns = 'barcode,name,brand,image_url,categories,score,nutriscore_grade,'
+      'nova_group,scan_count,last_scanned_at,food_group,analysis:data->ingredients_analysis_tags';
+
+  static SupabaseClient get _db => Supabase.instance.client;
+
+  /// One page of foods. [query] matches name, brand or category; [group] is a food group.
+  static Future<List<CatalogItem>> page({
+    String query = '',
+    String? group,
+    CatalogSort sort = CatalogSort.popular,
+    int offset = 0,
+    int limit = pageSize,
+  }) async {
+    if (AppConfig.demo) return _demoPage(query, group, sort, offset, limit);
     if (!AppConfig.hasSupabase) return [];
-    try {
-      final rows = await Supabase.instance.client
-          .from('products')
-          .select('barcode,name,brand,image_url,categories,score,nutriscore_grade,nova_group,'
-              'scan_count,last_scanned_at,analysis:data->ingredients_analysis_tags')
-          .order('scan_count', ascending: false)
-          .order('last_scanned_at', ascending: false)
-          .limit(limit);
-      return rows.map<CatalogItem>((r) => CatalogItem.fromRow(Map<String, dynamic>.from(r))).toList();
-    } catch (e) {
-      debugPrint('Loading Food Explorer failed: $e');
-      rethrow;
+    var q = _db.from('products').select(_listColumns);
+    final text = query.trim().toLowerCase().replaceAll(RegExp(r'[%_,()]'), ' ').trim();
+    if (text.isNotEmpty) {
+      if (RegExp(r'^\d{6,14}$').hasMatch(text)) {
+        q = q.eq('barcode', text);
+      } else {
+        q = q.ilike('search_text', '%$text%');
+      }
     }
+    if (group != null) q = q.eq('food_group', group);
+    final ordered = switch (sort) {
+      CatalogSort.popular => q
+          .order('scan_count', ascending: false)
+          .order('score', ascending: false, nullsFirst: false),
+      CatalogSort.healthiest => q.order('score', ascending: false, nullsFirst: false),
+      CatalogSort.leastHealthy => q.order('score', ascending: true, nullsFirst: false),
+      CatalogSort.recent => q
+          .order('last_scanned_at', ascending: false, nullsFirst: false)
+          .order('imported_at', ascending: false, nullsFirst: false),
+    };
+    final rows = await ordered.order('barcode').range(offset, offset + limit - 1);
+    return rows.map<CatalogItem>((r) => CatalogItem.fromRow(Map<String, dynamic>.from(r))).toList();
+  }
+
+  /// Food groups with how many foods each has, biggest first.
+  static Future<List<(String, int)>> groupCounts() async {
+    if (AppConfig.demo) {
+      final counts = <String, int>{};
+      for (final i in _demo()) {
+        counts[i.group] = (counts[i.group] ?? 0) + 1;
+      }
+      return counts.entries.map((e) => (e.key, e.value)).toList()..sort((a, b) => b.$2.compareTo(a.$2));
+    }
+    if (!AppConfig.hasSupabase) return [];
+    final rows = await _db.rpc('food_group_counts') as List;
+    return rows
+        .map((r) => ((r['food_group'] ?? 'Other').toString(), (r['products'] as num?)?.toInt() ?? 0))
+        .toList();
+  }
+
+  /// The full saved record for one food (nutrition, ingredients...), or null if we don't have it.
+  static Future<Product?> product(String barcode) async {
+    if (AppConfig.demo) return DemoData.product(barcode);
+    if (!AppConfig.hasSupabase) return null;
+    try {
+      final row = await _db.from('products').select('data').eq('barcode', barcode).maybeSingle();
+      final data = row?['data'];
+      if (data is! Map) return null;
+      final map = Map<String, dynamic>.from(data);
+      map['code'] ??= barcode;
+      return Product.fromOff(map);
+    } catch (e) {
+      debugPrint('Loading saved product failed: $e');
+      return null;
+    }
+  }
+
+  static List<CatalogItem> _demoPage(
+      String query, String? group, CatalogSort sort, int offset, int limit) {
+    final q = query.trim().toLowerCase();
+    final list = _demo()
+        .where((i) => group == null || i.group == group)
+        .where((i) =>
+            q.isEmpty ||
+            '${i.name} ${i.brand} ${i.categoryLabel} ${i.barcode}'.toLowerCase().contains(q))
+        .toList();
+    switch (sort) {
+      case CatalogSort.popular:
+        list.sort((a, b) => b.scanCount.compareTo(a.scanCount));
+      case CatalogSort.healthiest:
+        list.sort((a, b) => b.score.compareTo(a.score));
+      case CatalogSort.leastHealthy:
+        list.sort((a, b) => a.score.compareTo(b.score));
+      case CatalogSort.recent:
+        list.sort((a, b) => (b.lastScanned ?? DateTime(2000)).compareTo(a.lastScanned ?? DateTime(2000)));
+    }
+    return list.skip(offset).take(limit).toList();
   }
 
   static List<CatalogItem> _demo() {

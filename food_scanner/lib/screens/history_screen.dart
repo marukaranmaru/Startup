@@ -115,7 +115,7 @@ class HistoryTile extends StatelessWidget {
           subtitle: Text('${entry.brand.isEmpty ? entry.barcode : entry.brand} · ${_ago(entry.scannedAt)}'),
           trailing: ScoreChip(score: entry.score),
           onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => ResultScreen(barcode: entry.barcode))),
+              .push(MaterialPageRoute(builder: (_) => ResultScreen(barcode: entry.barcode, browse: true))),
         ),
       );
 }

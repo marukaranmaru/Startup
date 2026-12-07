@@ -3,13 +3,18 @@ import 'package:flutter/material.dart';
 import '../models/product.dart';
 import '../services/additives.dart';
 import '../services/app_state.dart';
+import '../services/catalog.dart';
 import '../services/off_api.dart';
 import '../services/scoring.dart';
 import '../widgets/score_badge.dart';
 
 class ResultScreen extends StatefulWidget {
   final String barcode;
-  const ResultScreen({super.key, required this.barcode});
+
+  /// Opened from Food Explorer rather than scanned: reads our saved copy first,
+  /// does not add to history or count a scan, and shows an "Add to my history" button.
+  final bool browse;
+  const ResultScreen({super.key, required this.barcode, this.browse = false});
 
   @override
   State<ResultScreen> createState() => _ResultScreenState();
@@ -37,7 +42,8 @@ class _ResultScreenState extends State<ResultScreen> {
       _notFound = false;
     });
     try {
-      final p = await OffApi.fetch(widget.barcode);
+      final p = (widget.browse ? await CatalogApi.product(widget.barcode) : null) ??
+          await OffApi.fetch(widget.barcode);
       if (!mounted) return;
       if (p == null) {
         setState(() {
@@ -52,15 +58,17 @@ class _ResultScreenState extends State<ResultScreen> {
         _score = sc;
         _loading = false;
       });
-      AppState.I.recordProduct(p, sc.score);
-      AppState.I.addScan(ScanEntry(
-        barcode: p.code.isEmpty ? widget.barcode : p.code,
-        productName: p.name,
-        brand: p.brand,
-        imageUrl: p.imageUrl,
-        score: sc.score,
-        scannedAt: DateTime.now(),
-      ));
+      if (!widget.browse) {
+        AppState.I.recordProduct(p, sc.score);
+        AppState.I.addScan(ScanEntry(
+          barcode: p.code.isEmpty ? widget.barcode : p.code,
+          productName: p.name,
+          brand: p.brand,
+          imageUrl: p.imageUrl,
+          score: sc.score,
+          scannedAt: DateTime.now(),
+        ));
+      }
       final alts = await OffApi.alternatives(p, sc.score).catchError((_) => <(Product, int)>[]);
       if (mounted) {
         setState(() {
@@ -80,8 +88,23 @@ class _ResultScreenState extends State<ResultScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final canAdd = widget.browse && _product != null && _score != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Result')),
+      appBar: AppBar(title: Text(widget.browse ? 'Food details' : 'Result')),
+      floatingActionButton: canAdd
+          ? ListenableBuilder(
+              listenable: AppState.I,
+              builder: (context, _) {
+                final added = AppState.I.inHistory(_product!.code.isEmpty ? widget.barcode : _product!.code);
+                return FloatingActionButton.extended(
+                  onPressed: added ? null : _addToHistory,
+                  backgroundColor: added ? Colors.white : null,
+                  icon: Icon(added ? Icons.check_rounded : Icons.add_rounded),
+                  label: Text(added ? 'In your history' : 'Add to my history'),
+                );
+              },
+            )
+          : null,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _notFound
@@ -91,6 +114,21 @@ class _ResultScreenState extends State<ResultScreen> {
                   ? _message(Icons.wifi_off_rounded, 'Something went wrong', _error!, retry: true)
                   : _body(context),
     );
+  }
+
+  Future<void> _addToHistory() async {
+    final p = _product!;
+    await AppState.I.addToHistory(
+      barcode: p.code.isEmpty ? widget.barcode : p.code,
+      name: p.name,
+      brand: p.brand,
+      imageUrl: p.imageUrl,
+      score: _score!.score,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(AppState.I.signedIn ? 'Added to your history' : 'Added to your history on this phone'),
+    ));
   }
 
   Widget _message(IconData icon, String title, String text, {bool retry = false}) => Center(
@@ -187,7 +225,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 subtitle: Text(_whyBetter(p, a), maxLines: 2, overflow: TextOverflow.ellipsis),
                 trailing: ScoreChip(score: sc),
                 onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => ResultScreen(barcode: a.code))),
+                    MaterialPageRoute(builder: (_) => ResultScreen(barcode: a.code, browse: widget.browse))),
               ),
         ]),
         if (s.nutrients.isNotEmpty)

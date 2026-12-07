@@ -242,6 +242,25 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  bool inHistory(String barcode) => history.any((h) => h.barcode == barcode);
+
+  /// The "+" button in Food Explorer: puts a food in the user's history (guests: on the phone).
+  Future<void> addToHistory({
+    required String barcode,
+    required String name,
+    required String brand,
+    String? imageUrl,
+    required int score,
+  }) =>
+      addScan(ScanEntry(
+        barcode: barcode,
+        productName: name,
+        brand: brand,
+        imageUrl: imageUrl,
+        score: score,
+        scannedAt: DateTime.now(),
+      ));
+
   Future<void> addScan(ScanEntry e) async {
     history.removeWhere((h) => h.barcode == e.barcode);
     history.insert(0, e);

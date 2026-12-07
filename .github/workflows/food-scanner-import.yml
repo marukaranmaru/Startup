@@ -1,0 +1,46 @@
+name: Food Scanner import (Open Food Facts -> Supabase)
+
+# One-time / occasional bulk import of popular foods into the Food Explorer database.
+# Start it from GitHub: Actions > "Food Scanner import" > Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      max_products:
+        description: How many products to import
+        default: '20000'
+      start_page:
+        description: Page to start from (to resume a stopped run)
+        default: '1'
+      country:
+        description: Open Food Facts country tag
+        default: 'en:united-states'
+
+concurrency:
+  group: food-scanner-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    defaults:
+      run:
+        working-directory: food_scanner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - uses: actions/cache@v4
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ hashFiles('food_scanner/pubspec.yaml') }}
+          restore-keys: pub-${{ runner.os }}-
+      - run: flutter pub get
+      - name: Import
+        env:
+          IMPORT_MAX: ${{ inputs.max_products }}
+          IMPORT_START_PAGE: ${{ inputs.start_page }}
+          IMPORT_COUNTRY: ${{ inputs.country }}
+        run: flutter test tool/import_off_test.dart --reporter expanded

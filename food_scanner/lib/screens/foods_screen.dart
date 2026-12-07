@@ -1,50 +1,92 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../config.dart';
+import '../services/app_state.dart';
 import '../services/catalog.dart';
 import '../services/scoring.dart';
 import '../widgets/score_badge.dart';
 import 'result_screen.dart';
 
-enum _Sort { popular, healthiest, leastHealthy, recent }
-
-/// "Food Explorer": every product anyone has scanned, with its score, category
-/// and quick facts. Search, filter by food group, and sort.
+/// Food Explorer: every food in our database (scanned by users or imported from
+/// Open Food Facts), with its score, category and quick facts. Search, browse by
+/// category, sort, and load more as you scroll. "+" adds a food to your history.
 class FoodsScreen extends StatefulWidget {
-  const FoodsScreen({super.key});
+  final String? initialGroup;
+  const FoodsScreen({super.key, this.initialGroup});
 
   @override
   State<FoodsScreen> createState() => _FoodsScreenState();
 }
 
 class _FoodsScreenState extends State<FoodsScreen> {
-  List<CatalogItem> _all = [];
-  bool _loading = true;
-  String? _error;
+  final _scroll = ScrollController();
+  final _search = TextEditingController();
+  Timer? _debounce;
+
+  final List<CatalogItem> _items = [];
+  List<(String, int)> _groups = [];
   String _query = '';
-  String _group = 'All';
-  _Sort _sort = _Sort.popular;
+  String? _group;
+  CatalogSort _sort = CatalogSort.popular;
+  bool _loading = false; // a page request is in flight
+  bool _hasMore = true;
+  String? _error;
+  int _request = 0; // ignores answers to outdated requests
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _group = widget.initialGroup;
+    _scroll.addListener(() {
+      if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 600) _loadMore();
+    });
+    _reload();
+    _loadGroups();
   }
 
-  Future<void> _load() async {
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _scroll.dispose();
+    _search.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadGroups() async {
+    try {
+      final g = await CatalogApi.groupCounts();
+      if (mounted) setState(() => _groups = g);
+    } catch (_) {}
+  }
+
+  Future<void> _reload() async {
+    _items.clear();
+    _hasMore = true;
+    _error = null;
+    _loading = false;
+    await _loadMore(force: true);
+  }
+
+  Future<void> _loadMore({bool force = false}) async {
+    if ((_loading && !force) || !_hasMore) return;
+    final req = ++_request;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
-      final items = await CatalogApi.load();
-      if (!mounted) return;
+      final page = await CatalogApi.page(
+          query: _query, group: _group, sort: _sort, offset: _items.length);
+      if (!mounted || req != _request) return;
       setState(() {
-        _all = items;
+        _items.addAll(page);
+        _hasMore = page.length == CatalogApi.pageSize;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || req != _request) return;
       setState(() {
         _error = 'Could not load foods. Check your internet connection.';
         _loading = false;
@@ -52,120 +94,190 @@ class _FoodsScreenState extends State<FoodsScreen> {
     }
   }
 
-  List<CatalogItem> get _visible {
-    final q = _query.trim().toLowerCase();
-    final list = _all.where((i) {
-      if (_group != 'All' && i.group != _group) return false;
-      if (q.isEmpty) return true;
-      return i.name.toLowerCase().contains(q) ||
-          i.brand.toLowerCase().contains(q) ||
-          i.categoryLabel.toLowerCase().contains(q) ||
-          i.barcode.contains(q);
-    }).toList();
-    switch (_sort) {
-      case _Sort.popular:
-        list.sort((a, b) => b.scanCount.compareTo(a.scanCount));
-      case _Sort.healthiest:
-        list.sort((a, b) => b.score.compareTo(a.score));
-      case _Sort.leastHealthy:
-        list.sort((a, b) => a.score.compareTo(b.score));
-      case _Sort.recent:
-        list.sort((a, b) => (b.lastScanned ?? DateTime(2000)).compareTo(a.lastScanned ?? DateTime(2000)));
-    }
-    return list;
+  void _onSearch(String v) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      if (v.trim() == _query) return;
+      _query = v.trim();
+      _reload();
+    });
+  }
+
+  void _setGroup(String? g) {
+    if (g == _group) return;
+    setState(() => _group = g);
+    _reload();
+  }
+
+  Future<void> _openCategories() async {
+    final picked = await Navigator.of(context).push<String>(MaterialPageRoute(
+        builder: (_) => _CategoriesScreen(groups: _groups, selected: _group)));
+    if (picked != null) _setGroup(picked == 'All' ? null : picked);
   }
 
   @override
   Widget build(BuildContext context) {
-    final groups = <String>{for (final i in _all) i.group}.toList()..sort();
-    final items = _visible;
+    final total = _groups.fold<int>(0, (a, g) => a + g.$2);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Food Explorer', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
-          PopupMenuButton<_Sort>(
+          IconButton(
+            tooltip: 'Categories',
+            icon: const Icon(Icons.category_outlined),
+            onPressed: _openCategories,
+          ),
+          PopupMenuButton<CatalogSort>(
             tooltip: 'Sort',
             icon: const Icon(Icons.sort_rounded),
             initialValue: _sort,
-            onSelected: (v) => setState(() => _sort = v),
+            onSelected: (v) {
+              setState(() => _sort = v);
+              _reload();
+            },
             itemBuilder: (_) => const [
-              PopupMenuItem(value: _Sort.popular, child: Text('Most scanned')),
-              PopupMenuItem(value: _Sort.healthiest, child: Text('Healthiest first')),
-              PopupMenuItem(value: _Sort.leastHealthy, child: Text('Least healthy first')),
-              PopupMenuItem(value: _Sort.recent, child: Text('Recently scanned')),
+              PopupMenuItem(value: CatalogSort.popular, child: Text('Most scanned')),
+              PopupMenuItem(value: CatalogSort.healthiest, child: Text('Healthiest first')),
+              PopupMenuItem(value: CatalogSort.leastHealthy, child: Text('Least healthy first')),
+              PopupMenuItem(value: CatalogSort.recent, child: Text('Recently added')),
             ],
           ),
           const SizedBox(width: 4),
         ],
       ),
       body: RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: () async {
+          _loadGroups();
+          await _reload();
+        },
         child: ListView(
+          controller: _scroll,
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
             TextField(
-              decoration: const InputDecoration(
-                hintText: 'Search food, brand or category',
-                prefixIcon: Icon(Icons.search_rounded),
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: 'Search food, brand, category or barcode',
+                prefixIcon: const Icon(Icons.search_rounded),
                 isDense: true,
+                suffixIcon: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () {
+                          _search.clear();
+                          _onSearch('');
+                          setState(() {});
+                        },
+                      ),
               ),
-              onChanged: (v) => setState(() => _query = v),
+              onChanged: (v) {
+                setState(() {});
+                _onSearch(v);
+              },
+              onSubmitted: (v) {
+                _debounce?.cancel();
+                _query = v.trim();
+                _reload();
+              },
             ),
             const SizedBox(height: 10),
-            if (groups.length > 1)
-              SizedBox(
-                height: 40,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    for (final g in ['All', ...groups])
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(g),
-                          selected: _group == g,
-                          onSelected: (_) => setState(() => _group = g),
-                        ),
-                      ),
-                  ],
-                ),
+            SizedBox(
+              height: 40,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  _chip('All', total, _group == null, () => _setGroup(null)),
+                  for (final (g, n) in _groups) _chip(g, n, _group == g, () => _setGroup(g)),
+                ],
               ),
+            ),
             const SizedBox(height: 6),
-            if (_loading)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 48),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_error != null)
-              _Empty(icon: Icons.cloud_off_rounded, text: _error!, action: _load)
-            else if (!AppConfig.hasSupabase && !AppConfig.demo)
-              const _Empty(
-                  icon: Icons.storage_rounded,
-                  text: 'Food Explorer needs the online database, which is not set up in this build.')
-            else if (_all.isEmpty)
-              const _Empty(
-                  icon: Icons.qr_code_scanner_rounded,
-                  text: 'No foods yet. Every product anyone scans shows up here with its rating.')
-            else if (items.isEmpty)
-              const _Empty(icon: Icons.search_off_rounded, text: 'Nothing matches your search.')
-            else ...[
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text('${items.length} ${items.length == 1 ? 'food' : 'foods'}',
-                    style: const TextStyle(color: Colors.black54)),
-              ),
-              for (final i in items) _FoodTile(item: i),
-            ],
+            ..._listBody(),
           ],
         ),
       ),
     );
+  }
+
+  Widget _chip(String label, int count, bool selected, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: ChoiceChip(
+          label: Text(count > 0 ? '$label · $count' : label),
+          selected: selected,
+          onSelected: (_) => onTap(),
+        ),
+      );
+
+  List<Widget> _listBody() {
+    if (!AppConfig.hasSupabase && !AppConfig.demo) {
+      return const [
+        _Empty(
+            icon: Icons.storage_rounded,
+            text: 'Food Explorer needs the online database, which is not set up in this build.')
+      ];
+    }
+    if (_items.isEmpty && _loading) {
+      return const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 48),
+          child: Center(child: CircularProgressIndicator()),
+        )
+      ];
+    }
+    if (_items.isEmpty && _error != null) {
+      return [_Empty(icon: Icons.cloud_off_rounded, text: _error!, action: _reload)];
+    }
+    if (_items.isEmpty) {
+      return [
+        _Empty(
+          icon: _query.isEmpty ? Icons.qr_code_scanner_rounded : Icons.search_off_rounded,
+          text: _query.isEmpty && _group == null
+              ? 'No foods yet. Scanned and imported foods show up here with their ratings.'
+              : 'Nothing matches. Try another word or category.',
+        )
+      ];
+    }
+    return [
+      for (final i in _items) _FoodTile(item: i),
+      if (_loading)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: Center(child: CircularProgressIndicator()),
+        )
+      else if (_error != null)
+        Center(child: TextButton(onPressed: _loadMore, child: const Text('Couldn\'t load more. Try again')))
+      else if (!_hasMore)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 16),
+          child: Center(child: Text('That\'s everything', style: TextStyle(color: Colors.black45))),
+        ),
+    ];
   }
 }
 
 class _FoodTile extends StatelessWidget {
   final CatalogItem item;
   const _FoodTile({required this.item});
+
+  Future<void> _add(BuildContext context) async {
+    await AppState.I.addToHistory(
+      barcode: item.barcode,
+      name: item.name,
+      brand: item.brand,
+      imageUrl: item.imageUrl,
+      score: item.score,
+    );
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('${item.name} added to your history'),
+        duration: const Duration(seconds: 2),
+      ));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -176,17 +288,17 @@ class _FoodTile extends StatelessWidget {
       if (i.diet != null)
         (i.diet!, i.diet == 'Non-vegetarian' ? const Color(0xFFB7791F) : const Color(0xFF1E9E4A)),
       if (i.hasPalmOil) ('Palm oil', const Color(0xFFB7791F)),
-      ('Scanned ${i.scanCount}×', Colors.black45),
+      if (i.scanCount > 0) ('Scanned ${i.scanCount}×', Colors.black45),
     ];
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => Navigator.of(context)
-            .push(MaterialPageRoute(builder: (_) => ResultScreen(barcode: i.barcode))),
+        onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => ResultScreen(barcode: i.barcode, browse: true))),
         child: Padding(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             ProductThumb(url: i.imageUrl, size: 52),
             const SizedBox(width: 12),
@@ -215,12 +327,25 @@ class _FoodTile extends StatelessWidget {
                 ]),
               ]),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Column(children: [
               ScoreChip(score: i.score),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Text(HealthScore.labelFor(i.score),
                   style: TextStyle(fontSize: 11.5, color: HealthScore.colorFor(i.score))),
+              ListenableBuilder(
+                listenable: AppState.I,
+                builder: (context, _) {
+                  final added = AppState.I.inHistory(i.barcode);
+                  return IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: added ? 'In your history' : 'Add to my history',
+                    icon: Icon(added ? Icons.check_circle_rounded : Icons.add_circle_outline_rounded,
+                        color: const Color(0xFF1E9E4A)),
+                    onPressed: added ? null : () => _add(context),
+                  );
+                },
+              ),
             ]),
           ]),
         ),
@@ -235,6 +360,72 @@ class _FoodTile extends StatelessWidget {
         'd' => const Color(0xFFEE8100),
         _ => const Color(0xFFE63E11),
       };
+}
+
+/// Grid of food groups with how many foods each has. Returns the picked group.
+class _CategoriesScreen extends StatelessWidget {
+  final List<(String, int)> groups;
+  final String? selected;
+  const _CategoriesScreen({required this.groups, required this.selected});
+
+  static const _icons = <String, IconData>{
+    'Drinks': Icons.local_drink_outlined,
+    'Dairy': Icons.icecream_outlined,
+    'Cereals & breakfast': Icons.breakfast_dining_outlined,
+    'Bread & bakery': Icons.bakery_dining_outlined,
+    'Sweets': Icons.cake_outlined,
+    'Snacks': Icons.cookie_outlined,
+    'Meat & fish': Icons.set_meal_outlined,
+    'Fruit & veg': Icons.eco_outlined,
+    'Sauces & spreads': Icons.soup_kitchen_outlined,
+    'Meals': Icons.dinner_dining_outlined,
+    'Other': Icons.more_horiz_rounded,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = {for (final (g, n) in groups) g: n};
+    final names = [
+      'All',
+      ...foodGroups.where(counts.containsKey),
+      ...counts.keys.where((g) => !foodGroups.contains(g)),
+    ];
+    final total = counts.values.fold<int>(0, (a, b) => a + b);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Categories', style: TextStyle(fontWeight: FontWeight.w800))),
+      body: GridView.count(
+        crossAxisCount: 2,
+        padding: const EdgeInsets.all(16),
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 1.6,
+        children: [
+          for (final g in names)
+            Material(
+              color: (g == 'All' ? selected == null : selected == g)
+                  ? const Color(0xFFE3F4E8)
+                  : Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => Navigator.of(context).pop(g),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Icon(g == 'All' ? Icons.apps_rounded : _icons[g] ?? Icons.label_outline,
+                        color: const Color(0xFF1E9E4A)),
+                    const Spacer(),
+                    Text(g, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text('${g == 'All' ? total : counts[g] ?? 0} foods',
+                        style: const TextStyle(color: Colors.black54, fontSize: 12.5)),
+                  ]),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Empty extends StatelessWidget {

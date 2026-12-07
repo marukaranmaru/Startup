@@ -82,6 +82,63 @@ alter table public.products enable row level security;
 drop policy if exists "anyone can read products" on public.products;
 create policy "anyone can read products" on public.products for select using (true);
 
+-- Food Explorer columns: a broad food group, a lower-case search string, and when a
+-- product came from the bulk Open Food Facts import (null = only ever scanned).
+alter table public.products add column if not exists food_group  text not null default 'Other';
+alter table public.products add column if not exists search_text text not null default '';
+alter table public.products add column if not exists imported_at timestamptz;
+-- Imported products have never been scanned, so these can be empty.
+alter table public.products alter column first_scanned_at drop not null;
+alter table public.products alter column last_scanned_at  drop not null;
+
+-- Fast "contains" search on name / brand / category.
+create schema if not exists extensions;
+create extension if not exists pg_trgm with schema extensions;
+create index if not exists products_search on public.products
+  using gin (search_text extensions.gin_trgm_ops);
+create index if not exists products_group_score on public.products (food_group, score desc);
+create index if not exists products_score on public.products (score desc);
+
+-- Broad food group from Open Food Facts categories (kept in step with foodGroup() in
+-- lib/services/catalog.dart).
+create or replace function public.food_group(cats text[], pname text)
+returns text language sql immutable set search_path = public as $$
+  select case
+    when t ~ 'waters\M|sodas|soft-drinks|juices|beverages|coffees|teas\M|drinks' then 'Drinks'
+    when t ~ 'dairies|milks|yogurts|cheeses|butters\M|creams\M' then 'Dairy'
+    when t ~ 'breakfast-cereals|cereals|oats|granola|mueslis' then 'Cereals & breakfast'
+    when t ~ 'breads|bakery|biscuits|crackers|cakes|pastries' then 'Bread & bakery'
+    when t ~ 'chocolates|candies|confectioner|sweet-spreads|desserts|ice-creams|sweets' then 'Sweets'
+    when t ~ 'chips|crisps|snacks|bars\M|nuts\M|popcorn' then 'Snacks'
+    when t ~ 'meats|hams|sausages|poultry|fishes|seafood' then 'Meat & fish'
+    when t ~ 'fruits|vegetables|legumes|salads' then 'Fruit & veg'
+    when t ~ 'sauces|condiments|dressings|spreads|oils\M|spices' then 'Sauces & spreads'
+    when t ~ 'meals|pizzas|soups|pastas|rices|noodles|frozen' then 'Meals'
+    else 'Other' end
+  from (select lower(array_to_string(coalesce(cats, '{}'), ' ') || ' ' || coalesce(pname, '')) as t) x
+$$;
+
+create or replace function public.product_search_text(pname text, pbrand text, cats text[])
+returns text language sql immutable set search_path = public as $$
+  select lower(concat_ws(' ', pname, pbrand,
+    replace(array_to_string(array(select substr(c, 4) from unnest(coalesce(cats, '{}')) c
+                                   where c like 'en:%'), ' '), '-', ' ')))
+$$;
+
+-- Fill the new columns for rows saved before they existed.
+update public.products
+   set food_group = public.food_group(categories, name),
+       search_text = public.product_search_text(name, brand, categories)
+ where search_text = '';
+
+-- Food groups with how many products each has (for the categories view).
+create or replace function public.food_group_counts()
+returns table (food_group text, products bigint)
+language sql stable set search_path = public as $$
+  select food_group, count(*) from public.products group by food_group order by count(*) desc
+$$;
+grant execute on function public.food_group_counts() to anon, authenticated;
+
 -- Ingredient catalogue: every distinct ingredient seen in any scanned product,
 -- with its own attributes. Diet flags come from Open Food Facts when it knows them;
 -- the other flags are worked out from the ingredient name.
@@ -150,14 +207,14 @@ returns text[] language sql immutable set search_path = public as $$
   ], null)
 $$;
 
--- Adds the product (or refreshes it and counts one more scan) and files its
--- ingredients. One small call per scan; the ingredient lists are only rebuilt
--- when the product is new or its ingredient text changed. p_ingredients is the
--- app's own split of the ingredient text, used when Open Food Facts has no
--- structured ingredient list.
+-- Saves one product and files its ingredients. Used by record_product_scan (a scan:
+-- counts one more scan) and import_products (bulk import: no scan counted). The
+-- ingredient lists are only rebuilt when the product is new or its ingredient text
+-- changed. p_ingredients is the app's own split of the ingredient text, used when
+-- Open Food Facts has no structured ingredient list. Not callable by app users.
 drop function if exists public.record_product_scan(text, jsonb, int);
-create or replace function public.record_product_scan(
-  p_barcode text, p_data jsonb, p_score int, p_ingredients text[] default '{}')
+create or replace function public.upsert_product(
+  p_barcode text, p_data jsonb, p_score int, p_ingredients text[], p_is_scan boolean)
 returns void language plpgsql security definer set search_path = public as $$
 declare
   old_text text;
@@ -166,17 +223,23 @@ begin
   if p_barcode is null or p_barcode !~ '^[0-9]{6,14}$' then return; end if;
   if pg_column_size(p_data) > 300000 then return; end if; -- ignore oversized payloads
   p_ingredients := coalesce(p_ingredients[1:300], '{}');
+  -- An import never overwrites a product someone has scanned (that copy is fuller).
+  if not p_is_scan and exists (
+    select 1 from public.products where barcode = p_barcode and scan_count > 0) then
+    return;
+  end if;
 
   select data ->> 'ingredients_text' into old_text from public.products where barcode = p_barcode;
   is_new := not found;
 
   insert into public.products as t (
     barcode, name, brand, image_url, quantity, serving_size, categories,
-    nutriscore_grade, nova_group, score, data)
+    nutriscore_grade, nova_group, score, data, scan_count, imported_at,
+    first_scanned_at, last_scanned_at)
   values (
     p_barcode,
     coalesce(nullif(p_data ->> 'product_name_en', ''), p_data ->> 'product_name'),
-    split_part(coalesce(p_data ->> 'brands', ''), ',', 1),
+    trim(split_part(coalesce(p_data ->> 'brands', ''), ',', 1)),
     coalesce(p_data ->> 'image_front_url', p_data ->> 'image_front_small_url'),
     p_data ->> 'quantity',
     p_data ->> 'serving_size',
@@ -186,14 +249,28 @@ begin
     p_data ->> 'nutriscore_grade',
     case when (p_data ->> 'nova_group') ~ '^[0-9]+$' then (p_data ->> 'nova_group')::int end,
     p_score,
-    p_data)
+    -- Imports skip the structured ingredient list (it is filed in the ingredient
+    -- tables below) to keep the database small.
+    case when p_is_scan then p_data else p_data - 'ingredients' end,
+    case when p_is_scan then 1 else 0 end,
+    case when p_is_scan then null else now() end,
+    case when p_is_scan then now() end,
+    case when p_is_scan then now() end)
   on conflict (barcode) do update set
     name = excluded.name, brand = excluded.brand, image_url = excluded.image_url,
     quantity = excluded.quantity, serving_size = excluded.serving_size,
     categories = excluded.categories, nutriscore_grade = excluded.nutriscore_grade,
-    nova_group = excluded.nova_group, score = excluded.score, data = excluded.data,
-    scan_count = t.scan_count + 1,
-    last_scanned_at = now();
+    nova_group = excluded.nova_group, score = excluded.score,
+    data = excluded.data,
+    scan_count = t.scan_count + case when p_is_scan then 1 else 0 end,
+    imported_at = coalesce(t.imported_at, excluded.imported_at),
+    first_scanned_at = case when p_is_scan then coalesce(t.first_scanned_at, now()) else t.first_scanned_at end,
+    last_scanned_at = case when p_is_scan then now() else t.last_scanned_at end;
+
+  update public.products
+     set food_group = public.food_group(categories, name),
+         search_text = public.product_search_text(name, brand, categories)
+   where barcode = p_barcode;
 
   -- Ingredients unchanged since the last scan: nothing more to do.
   if not is_new and old_text is not distinct from (p_data ->> 'ingredients_text') then return; end if;
@@ -268,5 +345,39 @@ begin
    where i.key in (select key from _scan_ing);
 end;
 $$;
+revoke all on function public.upsert_product(text, jsonb, int, text[], boolean) from public, anon, authenticated;
+
+-- Called by the app after every scan (guests too).
+create or replace function public.record_product_scan(
+  p_barcode text, p_data jsonb, p_score int, p_ingredients text[] default '{}')
+returns void language sql security definer set search_path = public as $$
+  select public.upsert_product(p_barcode, p_data, p_score, coalesce(p_ingredients, '{}'), true)
+$$;
 revoke all on function public.record_product_scan(text, jsonb, int, text[]) from public;
 grant execute on function public.record_product_scan(text, jsonb, int, text[]) to anon, authenticated;
+
+-- Bulk import (tool/import_off_test.dart): up to 100 products per call, each
+-- {"barcode", "data", "score", "ingredients"}. Returns how many were saved.
+-- Open to the app's key while in development; lock it down before launch.
+create or replace function public.import_products(p_items jsonb)
+returns int language plpgsql security definer set search_path = public as $$
+declare
+  it jsonb;
+  n  int := 0;
+begin
+  if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 100 then
+    raise exception 'p_items must be an array of at most 100 products';
+  end if;
+  for it in select value from jsonb_array_elements(p_items) loop
+    perform public.upsert_product(
+      it ->> 'barcode', it -> 'data', nullif(it ->> 'score', '')::int,
+      coalesce(array(select jsonb_array_elements_text(
+        case when jsonb_typeof(it -> 'ingredients') = 'array' then it -> 'ingredients' else '[]'::jsonb end)), '{}'),
+      false);
+    n := n + 1;
+  end loop;
+  return n;
+end;
+$$;
+revoke all on function public.import_products(jsonb) from public;
+grant execute on function public.import_products(jsonb) to anon, authenticated;

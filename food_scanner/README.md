@@ -29,7 +29,7 @@ These are taken automatically by GitHub Actions from the demo build, which uses 
 |---|---|---|
 | ![](docs/screenshots/08-result-oats.png) | ![](docs/screenshots/09-result-cola.png) | ![](docs/screenshots/10-result-ham.png) |
 
-| Profile: diet and allergies | Food Explorer |
+| Profile: diet and allergies | Food Explorer | Every food in our database: foods people scanned plus popular US foods imported from Open Food Facts. Each shows its score and verdict, brand, category, Nutri-Score, NOVA group, vegan/vegetarian, palm oil and scan count. **Search** (name, brand, category or barcode, searched in the database), **category chips** with counts and a **Categories** grid, **sort** (most scanned, healthiest, least healthy, recently added), pull to refresh, and foods **load 30 at a time as you scroll**. Tap a food for its full details (nutrition per serving and per 100 g, ingredients, additives, alternatives), read from our saved copy. The **+** button (on each food and on its details page) adds it to your history: in your account when signed in, on the phone as a guest. Opened from the list icon on Home or the Food Explorer card |
 |---|---|
 | ![](docs/screenshots/12-profile.png) | ![](docs/screenshots/14-food-explorer.png) |
 
@@ -53,6 +53,10 @@ The camera scanner screen isn't shown because it needs a real phone camera.
 **Healthier alternatives:** searches Open Food Facts for products in the same category (most specific first, US products preferred, then any country, then the parent category) rated Nutri-Score A–C, and keeps up to 3 that beat the scanned product's score and have nutrition facts. Each shows why it is better (less sugar, fewer additives, more fibre...).
 
 **Nutrition facts:** Open Food Facts stores values per 100 g/ml; US labels show them per serving. The app shows both columns, using Open Food Facts' per-serving values or scaling by the serving size. The score itself is still worked out per 100 g.
+
+**Food Explorer data and the import:** the list, search, categories and paging all run in the database (`products.food_group`, `products.search_text` with a trigram index, `food_group_counts()`), so the phone only downloads one page of list columns at a time. To fill it beyond what users have scanned, run the **Food Scanner import** workflow (GitHub > Actions > Food Scanner import > Run workflow). It runs `tool/import_off_test.dart`, which pages through Open Food Facts' search API (products sold in the US with nutrition facts, most popular first), scores each product with the app's own scoring code, and saves them through `import_products()` together with their ingredients. Default 20,000 products, about 25 minutes (Open Food Facts allows about 10 searches a minute); if it stops, rerun with the page it printed as the start page. Imported foods have a scan count of 0, and an import never overwrites a product someone has scanned. 20,000 foods use roughly 150 MB of the 500 MB free Supabase database.
+
+Opening a food from Food Explorer or History does not count as a scan and does not add it to history again; only the + button does.
 
 **Guest vs signed in:** guests can scan everything; their history and diet preferences are saved on the phone and survive closing the app. Signing in moves that history into the account. Signed-in users get history and profile saved in Supabase, so they come back on any device.
 
