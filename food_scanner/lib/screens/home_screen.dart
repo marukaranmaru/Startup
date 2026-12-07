@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import '../services/app_state.dart';
 import '../services/demo_data.dart';
+import 'foods_screen.dart';
 import 'history_screen.dart';
 import 'profile_screen.dart';
 import 'result_screen.dart';
@@ -50,6 +51,12 @@ class _HomeScreenState extends State<HomeScreen> {
           appBar: AppBar(
             title: Text(AppConfig.appName, style: const TextStyle(fontWeight: FontWeight.w800)),
             actions: [
+              IconButton(
+                tooltip: 'Food ratings',
+                icon: const Icon(Icons.format_list_bulleted_rounded),
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const FoodsScreen())),
+              ),
               IconButton(
                 tooltip: 'History',
                 icon: const Icon(Icons.history_rounded),
@@ -152,6 +159,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   ]),
                 ),
               ],
+              const SizedBox(height: 16),
+              Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  leading: const Icon(Icons.format_list_bulleted_rounded, color: Color(0xFF1E9E4A)),
+                  title: const Text('Food ratings', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Browse every scanned food with its score and category'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const FoodsScreen())),
+                ),
+              ),
               const SizedBox(height: 26),
               Row(children: [
                 Text('Recent scans', style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800)),

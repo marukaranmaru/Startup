@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_scanner/models/product.dart';
+import 'package:food_scanner/services/catalog.dart';
 import 'package:food_scanner/services/demo_data.dart';
 import 'package:food_scanner/services/scoring.dart';
 
@@ -45,5 +46,19 @@ void main() {
       'nutriments': {'sugars_100g': 25, 'sugars_serving': 9},
     });
     expect(q.perServing('sugars'), 9);
+  });
+
+  test('food groups for the Food ratings page', () {
+    expect(foodGroup(['en:beverages', 'en:sodas']), 'Drinks');
+    expect(foodGroup(['en:plant-based-foods', 'en:breakfast-cereals']), 'Cereals & breakfast');
+    expect(foodGroup(['en:snacks', 'en:sweet-snacks', 'en:chocolates']), 'Sweets');
+    expect(foodGroup(const []), 'Other');
+    final item = CatalogItem.fromRow({
+      'barcode': '1', 'name': 'Oats', 'categories': ['en:cereals', 'en:rolled-oats'],
+      'score': 80, 'nutriscore_grade': 'A', 'scan_count': 3, 'analysis': ['en:vegan'],
+    });
+    expect(item.categoryLabel, 'Rolled oats');
+    expect(item.nutriScore, 'a');
+    expect(item.diet, 'Vegan');
   });
 }

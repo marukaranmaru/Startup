@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config.dart';
+import 'screens/foods_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/login_screen.dart';
@@ -69,6 +70,8 @@ class FoodScannerApp extends StatelessWidget {
           return const HomeScreen();
         case 'history':
           return const HistoryScreen();
+        case 'foods':
+          return const FoodsScreen();
         case 'profile':
           return const ProfileScreen();
         case 'result':
