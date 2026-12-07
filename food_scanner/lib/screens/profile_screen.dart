@@ -95,7 +95,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               leading: const Icon(Icons.tune_rounded),
               title: const Text('My ingredient lists', style: TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: const Text('Veg, Non-veg, Egg, Dairy and your own lists'),
+              subtitle: const Text('Ingredient lists and your additive concern levels'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.of(context)
                   .push(MaterialPageRoute(builder: (_) => const FiltersScreen())),

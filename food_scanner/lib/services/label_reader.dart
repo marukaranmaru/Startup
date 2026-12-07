@@ -63,7 +63,9 @@ class LabelReader {
     }
     final names = {..._aliases, ...additiveCodesByName()};
     names.forEach((name, code) {
-      if (RegExp('(^|[^a-z])${RegExp.escape(name)}(\$|[^a-z])').hasMatch(t)) found.add('en:$code');
+      // Singular or plural: "potassium citrate" finds "Potassium citrates".
+      final base = name.endsWith('s') ? name.substring(0, name.length - 1) : name;
+      if (RegExp('(^|[^a-z])${RegExp.escape(base)}(s|es)?(\$|[^a-z])').hasMatch(t)) found.add('en:$code');
     });
     return found.toList();
   }

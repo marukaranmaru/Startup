@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../services/additives.dart';
 import '../services/app_state.dart';
 import '../services/ingredient_filters.dart';
 
-/// "My ingredient lists": the user's own lists (Non-veg, Egg, Dairy, Veg and any
-/// they add). Each ingredient on a product goes into the first list that names
-/// it; anything not named goes to Veg.
+/// "My ingredient lists": the user's own lists (Non-veg, Egg, Dairy, Vegetarian,
+/// Vegan and any they add). Each ingredient on a product goes into the first list
+/// that names it; anything not named goes to Vegan.
 class FiltersScreen extends StatelessWidget {
   const FiltersScreen({super.key});
 
@@ -22,7 +23,7 @@ class FiltersScreen extends StatelessWidget {
       color: color,
       terms: const [],
     );
-    // New lists go just above Veg.
+    // New lists go just above Vegan.
     await AppState.I.saveFilters([...list.where((x) => !x.catchAll), f, ...list.where((x) => x.catchAll)]);
     if (context.mounted) {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => FilterEditScreen(id: f.id)));
@@ -55,8 +56,8 @@ class FiltersScreen extends StatelessWidget {
             children: [
               const Text(
                 'Ingredients on every product are sorted into these lists. Each ingredient goes into the '
-                'first list that names it, top to bottom; anything not named goes to Veg. '
-                'Change a list to suit you, for example move egg from Egg to Veg or Non-veg. '
+                'first list that names it, top to bottom; anything not named goes to Vegan (plant foods). '
+                'Change a list to suit you, for example move egg from Egg to Vegetarian or Non-veg. '
                 'It only changes your lists.',
                 style: TextStyle(color: Colors.black54),
               ),
@@ -89,6 +90,24 @@ class FiltersScreen extends StatelessWidget {
                         .push(MaterialPageRoute(builder: (_) => FilterEditScreen(id: list[i].id))),
                   ),
                 ),
+              const SizedBox(height: 20),
+              const Text('My additive levels', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 4),
+              Text(
+                AppState.I.additiveLevels.isEmpty
+                    ? "Additives use the app's concern levels: No, Limited, Moderate or High concern. "
+                        'Tap an additive on any product to set your own level.'
+                    : "Your own levels win over the app's. Tap the x to go back to the app's level.",
+                style: const TextStyle(color: Colors.black54),
+              ),
+              const SizedBox(height: 8),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final e in AppState.I.additiveLevels.entries)
+                  InputChip(
+                    label: Text('${e.key.toUpperCase()}: ${e.value.label}'),
+                    onDeleted: () => AppState.I.setAdditiveLevel(e.key, null),
+                  ),
+              ]),
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
@@ -166,7 +185,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
 
   Future<void> _delete() async {
     final f = _f!;
-    final ok = await _confirm(context, 'Delete "${f.name}"?', 'Its ingredients will go to the other lists or Veg.');
+    final ok = await _confirm(context, 'Delete "${f.name}"?', 'Its ingredients will go to the other lists or Vegan.');
     if (!ok) return;
     await AppState.I.saveFilters(AppState.I.filters.where((x) => x.id != f.id).toList());
     if (mounted) Navigator.of(context).pop();
@@ -206,9 +225,9 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
             children: [
               Text(
                 f.catchAll
-                    ? 'Veg gets every ingredient that no other list names. Words here are taken out of '
-                        'the other lists (e.g. add "egg" to count eggs as veg), or protect plant foods '
-                        'like "peanut butter" from matching "butter".'
+                    ? 'Vegan gets every ingredient that no other list names (plant foods). Words here are '
+                        'taken out of the other lists, and protect plant foods like "peanut butter" '
+                        'from matching "butter".'
                     : 'Ingredients that contain any of these words go in ${f.name}. '
                         'A word can be in one list only: adding it here takes it out of the others.',
                 style: const TextStyle(color: Colors.black54),
@@ -242,6 +261,42 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
       },
     );
   }
+}
+
+/// Lets the user pick their own concern level for one additive.
+Future<void> showAdditiveLevelSheet(BuildContext context, AdditiveInfo a) async {
+  final appLevel = a.defaultRisk ?? a.risk;
+  final picked = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: ListView(shrinkWrap: true, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+          child: Text(a.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: Text(
+            'The app rates it ${appLevel.label.toLowerCase()}. How concerning is it for you? '
+            'Your choice is used on every product and in your score.',
+            style: const TextStyle(color: Colors.black54),
+          ),
+        ),
+        for (final r in Risk.values)
+          RadioListTile<String>(
+            value: r.name,
+            groupValue: a.risk.name,
+            title: Text(r.label + (r == appLevel ? ' (app level)' : '')),
+            subtitle: Text(r.meaning),
+            onChanged: (v) => Navigator.of(context).pop(v),
+          ),
+      ]),
+    ),
+  );
+  if (picked == null) return;
+  final r = RiskText.parse(picked)!;
+  await AppState.I.setAdditiveLevel(a.key, r == appLevel ? null : r);
 }
 
 /// Shows "Move to…" for one ingredient and saves the choice.

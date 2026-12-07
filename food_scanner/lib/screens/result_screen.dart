@@ -61,14 +61,17 @@ class _ResultScreenState extends State<ResultScreen> {
         });
         return;
       }
-      final sc = scoreProduct(p, prefs: AppState.I.prefs);
+      // The shared catalogue gets the app's own score; the user sees theirs
+      // (with their own additive levels).
+      final sc = scoreProduct(p, prefs: AppState.I.prefs, additiveLevels: AppState.I.additiveLevels);
+      final shared = scoreProduct(p);
       setState(() {
         _product = p;
         _score = sc;
         _loading = false;
       });
       if (!widget.browse && !widget.fromPhoto) {
-        AppState.I.recordProduct(p, sc.score);
+        AppState.I.recordProduct(p, shared.score);
         AppState.I.addScan(ScanEntry(
           barcode: p.code.isEmpty ? widget.barcode : p.code,
           productName: p.name,
@@ -126,7 +129,7 @@ class _ResultScreenState extends State<ResultScreen> {
                   'Barcode ${widget.barcode} is not in the Open Food Facts database yet.')
               : _error != null
                   ? _message(Icons.wifi_off_rounded, 'Something went wrong', _error!, retry: true)
-                  : _body(context),
+                  : ListenableBuilder(listenable: AppState.I, builder: (context, _) => _body(context)),
     );
   }
 
@@ -137,7 +140,7 @@ class _ResultScreenState extends State<ResultScreen> {
       name: p.name,
       brand: p.brand,
       imageUrl: p.imageUrl,
-      score: _score!.score,
+      score: scoreProduct(p, prefs: AppState.I.prefs, additiveLevels: AppState.I.additiveLevels).score,
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
@@ -164,7 +167,7 @@ class _ResultScreenState extends State<ResultScreen> {
 
   Widget _body(BuildContext context) {
     final p = _product!;
-    final s = _score!;
+    final s = scoreProduct(p, prefs: AppState.I.prefs, additiveLevels: AppState.I.additiveLevels);
     final t = Theme.of(context).textTheme;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
@@ -257,9 +260,30 @@ class _ResultScreenState extends State<ResultScreen> {
         _Section(title: 'Additives (${s.additives.length})', children: [
           if (s.additives.isEmpty)
             const _Bullet(icon: Icons.check_circle_outline_rounded, color: Color(0xFF1E9E4A), text: 'No additives listed.')
-          else
-            for (final a in s.additives) _AdditiveRow(a),
-          if (s.additives.isNotEmpty) const _RiskLegend(),
+          else ...[
+            for (final r in Risk.values.reversed)
+              if (s.additives.any((a) => a.risk == r)) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 2),
+                  child: Row(children: [
+                    Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(color: _AdditiveRow.colorFor(r), shape: BoxShape.circle)),
+                    const SizedBox(width: 8),
+                    Text('${r.label} (${s.additives.where((a) => a.risk == r).length})',
+                        style: TextStyle(fontWeight: FontWeight.w700, color: _AdditiveRow.colorFor(r))),
+                  ]),
+                ),
+                for (final a in s.additives.where((a) => a.risk == r)) _AdditiveRow(a),
+              ],
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text('Tap an additive to set your own concern level.',
+                  style: TextStyle(color: Colors.black45, fontSize: 12)),
+            ),
+            const _RiskLegend(),
+          ],
         ]),
         _Section(title: 'Ingredients', children: [
           if (p.ingredientList.isEmpty)
@@ -458,9 +482,15 @@ class _AdditiveRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = colorFor(a.risk);
-    final word = a.known ? a.risk.label : 'Not rated';
-    final what = [if (a.purpose.isNotEmpty) a.purpose, a.note].join(' · ');
-    return Padding(
+    final word = a.userSet ? 'Your setting' : (a.known ? a.risk.label : 'Not rated');
+    final what = [
+      if (a.purpose.isNotEmpty) a.purpose,
+      a.note,
+      if (a.userSet) 'App level: ${a.defaultRisk!.label}',
+    ].join(' · ');
+    return InkWell(
+      onTap: () => showAdditiveLevelSheet(context, a),
+      child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
@@ -485,6 +515,7 @@ class _AdditiveRow extends StatelessWidget {
           child: Text(word, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
         ),
       ]),
+      ),
     );
   }
 }

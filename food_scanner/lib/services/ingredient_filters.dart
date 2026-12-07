@@ -1,13 +1,13 @@
 import 'dart:convert';
 
 /// One of the user's ingredient lists, e.g. "Non-veg" with beef, chicken, gelatin...
-/// Each user has their own copy: moving "egg" from Egg to Veg only changes theirs.
+/// Each user has their own copy: moving "egg" from Egg to Vegetarian only changes theirs.
 class IngredientFilter {
-  final String id; // 'nonveg', 'egg', 'dairy', 'veg' for the built-in lists; 'c<time>' for the user's own
+  final String id; // 'nonveg', 'egg', 'dairy', 'vegetarian', 'veg' (Vegan) for the built-in lists; 'c<time>' for the user's own
   final String name;
   final int color; // ARGB
   final List<String> terms; // lower case words or phrases
-  /// The Veg list: catches every ingredient that no other list names.
+  /// The Vegan list: catches every ingredient that no other list names.
   final bool catchAll;
 
   const IngredientFilter({
@@ -49,14 +49,14 @@ class IngredientFilter {
 class IngredientMatch {
   final String text; // as on the package, e.g. "Whole eggs"
   final IngredientFilter filter;
-  /// The word in [filter] that matched, e.g. "egg". Null for Veg by default
+  /// The word in [filter] that matched, e.g. "egg". Null for Vegan by default
   /// (no list named it).
   final String? term;
   const IngredientMatch(this.text, this.filter, this.term);
 }
 
 class IngredientFilters {
-  static const defaultIds = {'nonveg', 'egg', 'dairy', 'veg'};
+  static const defaultIds = {'nonveg', 'egg', 'dairy', 'vegetarian', 'veg'};
 
   static const colors = <int>[
     0xFFE0453A, 0xFFF29A2E, 0xFF3B82F6, 0xFF1E9E4A,
@@ -82,9 +82,14 @@ class IngredientFilters {
           'butter', 'buttermilk', 'cream', 'sour cream', 'cheese', 'whey', 'casein', 'caseinate',
           'lactose', 'yogurt', 'yoghurt', 'ghee', 'curd', 'paneer', 'kefir', 'condensed milk',
         ]),
-        // Veg: everything no other list names. Its own words are plant foods that
-        // contain a dairy word, so "peanut butter" is not counted as butter.
-        IngredientFilter(id: 'veg', name: 'Veg', color: 0xFF1E9E4A, catchAll: true, terms: [
+        // Vegetarian: from animals but not meat, egg or dairy (e.g. honey).
+        IngredientFilter(id: 'vegetarian', name: 'Vegetarian', color: 0xFF7CC242, terms: [
+          'honey', 'beeswax', 'shellac', 'lanolin', 'royal jelly', 'propolis', 'bee pollen',
+          'vitamin d3',
+        ]),
+        // Vegan: everything no other list names (plant foods). Its own words are plant
+        // foods that contain a dairy word, so "peanut butter" is not counted as butter.
+        IngredientFilter(id: 'veg', name: 'Vegan', color: 0xFF1E9E4A, catchAll: true, terms: [
           'peanut butter', 'almond butter', 'cashew butter', 'nut butter', 'sunflower butter',
           'seed butter', 'cocoa butter', 'shea butter', 'apple butter', 'coconut milk',
           'coconut cream', 'cream of coconut', 'almond milk', 'oat milk', 'soy milk', 'rice milk',
@@ -92,7 +97,7 @@ class IngredientFilters {
         ]),
       ];
 
-  /// Puts the Veg (catch-all) list last, adds it back if missing.
+  /// Puts the Vegan (catch-all) list last, adds it back if missing.
   static List<IngredientFilter> normalise(List<IngredientFilter> list) {
     final others = list.where((f) => !f.catchAll).toList();
     final veg = list.where((f) => f.catchAll).toList();
@@ -120,7 +125,7 @@ class IngredientFilters {
 
   /// Which list an ingredient falls in. The first list (in the user's order)
   /// that names it wins; a word inside a longer phrase from any list does not
-  /// count ("butter" in "peanut butter"); anything not named goes to Veg.
+  /// count ("butter" in "peanut butter"); anything not named goes to Vegan.
   static IngredientMatch classify(String ingredient, List<IngredientFilter> filters) {
     final text = ingredient.toLowerCase();
     final hits = <_Hit>[];

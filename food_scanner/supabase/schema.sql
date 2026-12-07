@@ -12,6 +12,8 @@ create table if not exists public.profiles (
 -- The user's own ingredient lists (Non-veg, Egg, Dairy, Veg and any they add),
 -- as JSON: [{"id","name","color","terms":[...],"catch_all"}]. Null = the app's defaults.
 alter table public.profiles add column if not exists ingredient_filters jsonb;
+-- The user's own concern level for additives they changed: {"e332": "high", ...}.
+alter table public.profiles add column if not exists additive_levels jsonb;
 
 create table if not exists public.scans (
   id            bigint generated always as identity primary key,

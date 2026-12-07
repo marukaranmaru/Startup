@@ -65,4 +65,14 @@ void main() {
     expect(tartar.risk.label, 'No concern');
     expect(a.first.known, isFalse);
   });
+
+  test("the user's own additive level wins and changes the score", () {
+    final mine = lookupAdditives(['en:e332'], userLevels: {'e332': Risk.high});
+    expect(mine.single.risk, Risk.high);
+    expect(mine.single.userSet, isTrue);
+    expect(mine.single.defaultRisk, Risk.none);
+    final p = LabelReader.buildProduct(name: 'x', ingredients: 'water, potassium citrate');
+    expect(scoreProduct(p, additiveLevels: {'e332': Risk.high}).score,
+        lessThan(scoreProduct(p).score));
+  });
 }

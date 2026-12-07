@@ -7,9 +7,9 @@ extension RiskText on Risk {
   /// Short label shown next to an additive.
   String get label => switch (this) {
         Risk.none => 'No concern',
-        Risk.limited => 'Low concern',
-        Risk.moderate => 'Some concern',
-        Risk.high => 'Best avoided',
+        Risk.limited => 'Limited concern',
+        Risk.moderate => 'Moderate concern',
+        Risk.high => 'High concern',
       };
 
   /// One sentence explaining the level.
@@ -19,6 +19,13 @@ extension RiskText on Risk {
         Risk.moderate => 'Allowed, but some studies raise questions. Better to limit it.',
         Risk.high => 'Linked to health concerns in studies. Best avoided.',
       };
+
+  static Risk? parse(String? s) {
+    for (final r in Risk.values) {
+      if (r.name == s) return r;
+    }
+    return null;
+  }
 }
 
 class AdditiveInfo {
@@ -29,7 +36,19 @@ class AdditiveInfo {
   final String note; // one line in plain words
   /// False for E-numbers that are not in our table yet.
   final bool known;
-  const AdditiveInfo(this.code, this.name, this.purpose, this.risk, this.note, {this.known = true});
+  /// The level the app gives it; differs from [risk] when the user changed it.
+  final Risk? defaultRisk;
+  const AdditiveInfo(this.code, this.name, this.purpose, this.risk, this.note,
+      {this.known = true, this.defaultRisk});
+
+  /// Key used for the user's own levels, e.g. "e332".
+  String get key => code.toLowerCase();
+
+  /// True when the user set their own level for this additive.
+  bool get userSet => defaultRisk != null && defaultRisk != risk;
+
+  AdditiveInfo withRisk(Risk r) =>
+      AdditiveInfo(code, name, purpose, r, note, known: known, defaultRisk: defaultRisk ?? risk);
 
   /// "E336 · Potassium tartrates (cream of tartar)"
   String get title => '$code · $name';
@@ -209,8 +228,9 @@ String? _keyFor(String tag) {
 }
 
 /// Turns Open Food Facts tags ("en:e250", "en:e322i") into additive info,
-/// most concerning first, each additive once.
-List<AdditiveInfo> lookupAdditives(List<String> tags) {
+/// most concerning first, each additive once. [userLevels] ("e332" -> level)
+/// are the user's own choices and win over the app's levels.
+List<AdditiveInfo> lookupAdditives(List<String> tags, {Map<String, Risk> userLevels = const {}}) {
   final out = <AdditiveInfo>[];
   final seen = <String>{};
   for (final t in tags) {
@@ -226,7 +246,8 @@ List<AdditiveInfo> lookupAdditives(List<String> tags) {
       info = AdditiveInfo(code, 'Other additive', '', Risk.limited,
           'Not in our list yet. Search "$code" to learn more.', known: false);
     }
-    if (seen.add(info.code.toLowerCase())) out.add(info);
+    final mine = userLevels[info.key];
+    if (seen.add(info.key)) out.add(mine == null ? info : info.withRisk(mine));
   }
   out.sort((a, b) => b.risk.index.compareTo(a.risk.index));
   return out;

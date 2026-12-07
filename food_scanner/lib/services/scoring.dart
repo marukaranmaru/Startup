@@ -90,7 +90,7 @@ Level _level(double v, double moderate, double high) =>
 
 String _fmt(double v) => v >= 10 ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
-HealthScore scoreProduct(Product p, {Set<String> prefs = const {}}) {
+HealthScore scoreProduct(Product p, {Set<String> prefs = const {}, Map<String, Risk> additiveLevels = const {}}) {
   final energy = p.per100('energy-kj') ?? ((p.per100('energy-kcal') ?? 0) * 4.184);
   final sugars = p.per100('sugars');
   final fat = p.per100('fat');
@@ -127,7 +127,7 @@ HealthScore scoreProduct(Product p, {Set<String> prefs = const {}}) {
   if (!hasData && !p.isWater) nutrition = 50; // unknown: stay neutral
 
   // ---- Additives ----
-  final adds = lookupAdditives(p.additives);
+  final adds = lookupAdditives(p.additives, userLevels: additiveLevels);
   final high = adds.where((a) => a.risk == Risk.high).length;
   final moderate = adds.where((a) => a.risk == Risk.moderate).length;
   final limited = adds.where((a) => a.risk == Risk.limited).length;

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
 import '../models/product.dart';
+import 'additives.dart';
 import 'demo_data.dart';
 import 'ingredient_filters.dart';
 import 'scoring.dart';
@@ -30,6 +31,25 @@ class AppState extends ChangeNotifier {
   /// The user's own ingredient lists (Non-veg, Egg, Dairy, Veg and any they add).
   List<IngredientFilter> filters = IngredientFilters.defaults();
 
+  /// The user's own concern level for additives they changed ("e332" -> high).
+  /// These win over the app's levels.
+  Map<String, Risk> additiveLevels = {};
+
+  static Map<String, Risk> _decodeLevels(dynamic raw) {
+    try {
+      final data = raw is String ? jsonDecode(raw) : raw;
+      if (data is! Map) return {};
+      return {
+        for (final e in data.entries)
+          if (RiskText.parse(e.value?.toString()) != null) e.key.toString(): RiskText.parse(e.value.toString())!,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Map<String, String> _levelsJson(Map<String, Risk> m) => {for (final e in m.entries) e.key: e.value.name};
+
   bool get signedIn => userId != null;
   bool get canSaveHistory => signedIn;
 
@@ -40,6 +60,7 @@ class AppState extends ChangeNotifier {
   static const _kGuestHistory = 'guest_history';
   static const _kGuestPrefs = 'guest_prefs';
   static const _kGuestFilters = 'guest_filters';
+  static const _kGuestAdditives = 'guest_additive_levels';
   static const _maxHistory = 200;
   SharedPreferences? _local;
 
@@ -164,6 +185,7 @@ class AppState extends ChangeNotifier {
       history = await _readGuestHistory();
       prefs = (local?.getStringList(_kGuestPrefs) ?? const <String>[]).toSet();
       filters = IngredientFilters.decode(local?.getString(_kGuestFilters)) ?? IngredientFilters.defaults();
+      additiveLevels = _decodeLevels(local?.getString(_kGuestAdditives));
       notifyListeners();
     }
   }
@@ -177,6 +199,12 @@ class AppState extends ChangeNotifier {
       if (profile != null) {
         fullName = (profile['full_name'] ?? '').toString();
         prefs = ((profile['diet_prefs'] as List?) ?? []).map((e) => e.toString()).toSet();
+      }
+      final savedLevels = _decodeLevels(profile?['additive_levels']);
+      if (savedLevels.isNotEmpty) {
+        additiveLevels = savedLevels;
+      } else if (additiveLevels.isNotEmpty) {
+        await _db.from('profiles').upsert({'id': user.id, 'additive_levels': _levelsJson(additiveLevels)});
       }
       final saved = IngredientFilters.decode(profile?['ingredient_filters']);
       if (saved != null) {
@@ -213,6 +241,7 @@ class AppState extends ChangeNotifier {
       final local = await _store();
       prefs = (local?.getStringList(_kGuestPrefs) ?? const <String>[]).toSet();
       filters = IngredientFilters.decode(local?.getString(_kGuestFilters)) ?? IngredientFilters.defaults();
+      additiveLevels = _decodeLevels(local?.getString(_kGuestAdditives));
       notifyListeners();
     }();
   }
@@ -278,6 +307,7 @@ class AppState extends ChangeNotifier {
     prefs = {};
     history = [];
     filters = IngredientFilters.defaults();
+    additiveLevels = {};
     guest = false;
     notifyListeners();
     await _setGuestMode(false);
@@ -318,6 +348,33 @@ class AppState extends ChangeNotifier {
         });
       } catch (e) {
         debugPrint('Saving ingredient lists failed: $e');
+      }
+    }
+  }
+
+  /// Sets the user's own concern level for one additive (null = back to the app's level).
+  Future<void> setAdditiveLevel(String key, Risk? level) async {
+    final m = {...additiveLevels};
+    if (level == null) {
+      m.remove(key);
+    } else {
+      m[key] = level;
+    }
+    additiveLevels = m;
+    notifyListeners();
+    if (AppConfig.demo) return;
+    if (!signedIn) {
+      await (await _store())?.setString(_kGuestAdditives, jsonEncode(_levelsJson(m)));
+    }
+    if (AppConfig.hasSupabase && signedIn) {
+      try {
+        await _db.from('profiles').upsert({
+          'id': userId,
+          'additive_levels': _levelsJson(m),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        });
+      } catch (e) {
+        debugPrint('Saving additive levels failed: $e');
       }
     }
   }

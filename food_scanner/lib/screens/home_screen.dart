@@ -199,7 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   leading: const Icon(Icons.tune_rounded, color: Color(0xFF1E9E4A)),
                   title: const Text('My ingredient lists', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Sort ingredients your way: Veg, Non-veg, Egg, Dairy or your own'),
+                  subtitle: const Text('Sort ingredients and additives your way'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context)
                       .push(MaterialPageRoute(builder: (_) => const FiltersScreen())),
