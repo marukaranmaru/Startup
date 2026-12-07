@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/app_state.dart';
+import '../widgets/google_button.dart';
 import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -146,6 +147,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 const Expanded(child: Divider()),
               ]),
               const SizedBox(height: 8),
+              const GoogleSignInButton(),
+              const SizedBox(height: 4),
               TextButton.icon(
                 icon: const Icon(Icons.person_off_outlined),
                 onPressed: () {

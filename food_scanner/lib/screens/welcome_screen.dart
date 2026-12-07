@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../config.dart';
 import '../services/app_state.dart';
+import '../widgets/google_button.dart';
 import 'home_screen.dart';
 import 'login_screen.dart';
 
@@ -48,6 +49,8 @@ class WelcomeScreen extends StatelessWidget {
               const _Feature(icon: Icons.favorite_border_rounded, text: 'Health score out of 100'),
               const _Feature(icon: Icons.lightbulb_outline_rounded, text: 'Tips and healthier swaps'),
               const Spacer(flex: 3),
+              const GoogleSignInButton(),
+              const SizedBox(height: 12),
               FilledButton(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
                 onPressed: () => Navigator.of(context)

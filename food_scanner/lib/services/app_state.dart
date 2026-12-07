@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -83,11 +84,69 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  // ---- Google sign-in ----
+  /// Where Google/Supabase send the user back; must match the intent filter in
+  /// AndroidManifest.xml and be listed under Supabase > Authentication > URL Configuration.
+  static const googleRedirect = 'com.karanmaru.foodscanner://login-callback';
+  bool _googlePending = false;
+  StreamSubscription<AuthState>? _authSub;
+
+  /// Called when a Google sign-in completes (the app is reopened by the redirect),
+  /// so the UI can go to Home. Set by main.dart.
+  void Function()? onExternalSignIn;
+
+  void _listenForAuth() {
+    if (_authSub != null || !AppConfig.hasSupabase) return;
+    _authSub = _db.auth.onAuthStateChange.listen((data) async {
+      final user = data.session?.user;
+      if (data.event != AuthChangeEvent.signedIn || user == null || !_googlePending) return;
+      _googlePending = false;
+      await _loadUser(user);
+      await _setGuestMode(false);
+      await _mergeGuestHistory();
+      onExternalSignIn?.call();
+    });
+  }
+
+  /// Opens Google sign-in in the browser. Returns an error message, or null when the
+  /// browser opened (the sign-in finishes when Google sends the user back to the app).
+  Future<String?> signInWithGoogle() async {
+    if (AppConfig.demo) {
+      _demoUser('karan@gmail.com');
+      onExternalSignIn?.call();
+      return null;
+    }
+    if (!AppConfig.hasSupabase) return 'Login is not set up yet (no Supabase keys in this build).';
+    _listenForAuth();
+    try {
+      _googlePending = true;
+      final opened = await _db.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: googleRedirect,
+        authScreenLaunchMode: LaunchMode.externalApplication,
+      );
+      if (!opened) {
+        _googlePending = false;
+        return 'Could not open Google sign-in.';
+      }
+      return null;
+    } on AuthException catch (e) {
+      _googlePending = false;
+      return e.message.contains('provider is not enabled')
+          ? 'Google sign-in is not switched on in Supabase yet.'
+          : e.message;
+    } catch (e) {
+      _googlePending = false;
+      return 'Google sign-in failed: $e';
+    }
+  }
+
   /// Called once at start-up: restores a saved Supabase session if there is one.
   /// Otherwise, if the phone was last used as a guest, reopens guest mode with its history.
   Future<void> restore() async {
     if (AppConfig.demo) return;
     if (AppConfig.hasSupabase) {
+      _listenForAuth();
       final user = _db.auth.currentUser;
       if (user != null) {
         await _loadUser(user);

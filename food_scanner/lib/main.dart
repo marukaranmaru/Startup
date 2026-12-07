@@ -12,6 +12,7 @@ import 'screens/welcome_screen.dart';
 import 'services/app_state.dart';
 
 const brandGreen = Color(0xFF1E9E4A);
+final navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +20,9 @@ Future<void> main() async {
     await Supabase.initialize(url: AppConfig.supabaseUrl, anonKey: AppConfig.supabaseAnonKey);
   }
   await AppState.I.restore();
+  // After Google sign-in the browser sends the user back here: go to Home.
+  AppState.I.onExternalSignIn = () => navigatorKey.currentState?.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const HomeScreen()), (_) => false);
   runApp(const FoodScannerApp());
 }
 
@@ -29,6 +33,7 @@ class FoodScannerApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: AppConfig.appName,
+      navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

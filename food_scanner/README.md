@@ -39,8 +39,8 @@ The camera scanner screen isn't shown because it needs a real phone camera.
 
 | Screen | What it does |
 |---|---|
-| Welcome | Create an account, sign in, or **continue as guest** |
-| Sign in / Sign up | Email and password through Supabase Auth |
+| Welcome | Continue with Google, create an account, sign in, or **continue as guest** |
+| Sign in / Sign up | **Continue with Google**, or email and password, through Supabase Auth. Email confirmation is turned off in the Supabase project, so new accounts are signed in straight away |
 | Home | Big **Scan** button, type a barcode by hand, recent scans |
 | Scanner | Camera barcode reader (EAN-13, EAN-8, UPC-A/E, Code 128), torch, camera switch |
 | Result | Score ring, score breakdown, suggestions, **healthier alternatives** (with why each is better), nutrition facts **per serving** (matches the US label) and per 100 g/ml, listed **worst first: red, then orange, then green**, additives, ingredients |
@@ -115,7 +115,17 @@ The app is already linked to the `food-scanner` Supabase project (URL and anon k
 2. Open **SQL Editor**, paste in `supabase/schema.sql`, and click **Run**. (Run it again after updates; it only adds what is missing.)
 3. Under **Project Settings > API**, copy the **Project URL** and the **anon public** key.
 4. On GitHub, go to this repo's **Settings > Secrets and variables > Actions** and add `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The next APK build will include them.
-5. Optional: to let people sign in straight after signing up, turn off **Authentication > Providers > Email > Confirm email**. Otherwise they confirm by email first.
+5. To let people sign in straight after signing up, turn off **Authentication > Sign In / Providers > Email > Confirm email** (done for the food-scanner project).
+
+## Google sign-in (one-time setup)
+
+The app opens Google sign-in in the browser through Supabase (`signInWithOAuth`), and Google sends the user back to the app at `com.karanmaru.foodscanner://login-callback` (intent filter in `android/app/src/main/AndroidManifest.xml`). Guest scans move into the account, as with email sign-in. This works with any APK signing key, so the CI builds need nothing extra. It needs three settings outside the code:
+
+1. **Google Cloud Console** (console.cloud.google.com): create a project, set up the **OAuth consent screen** (External, app name "Food Scanner", your email), then **Credentials > Create credentials > OAuth client ID > Web application**. Under *Authorized redirect URIs* add `https://muurlgguetdnscnxvoxx.supabase.co/auth/v1/callback`. Copy the **Client ID** and **Client secret**.
+2. **Supabase > Authentication > Sign In / Providers > Google**: turn it on, paste the Client ID and Client secret, save.
+3. **Supabase > Authentication > URL Configuration**: add `com.karanmaru.foodscanner://login-callback` under *Redirect URLs*, and set *Site URL* to the same value (the default `http://localhost:3000` is why old confirmation links opened localhost).
+
+Until step 2 is done, the button shows "Google sign-in is not switched on in Supabase yet."
 
 ## Run it on Windows (IntelliJ)
 
