@@ -47,11 +47,13 @@ class IngredientInfoApi {
     final extract = (j['extract'] ?? '').toString().trim();
     if (extract.isEmpty) return null;
     final urls = j['content_urls'];
+    final page = urls is Map ? (urls['mobile'] ?? urls['desktop']) : null;
+    final url = page is Map ? page['page']?.toString() : null;
     return IngredientInfo(
       (j['title'] ?? t).toString(),
       j['description']?.toString(),
       extract,
-      urls is Map ? (urls['mobile'] ?? urls['desktop'])?['page']?.toString() : null,
+      url,
     );
   }
 
