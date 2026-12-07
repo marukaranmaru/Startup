@@ -96,6 +96,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     });
     try {
       await AppState.I.saveContact(_first.text, _last.text, _phone.text);
+      AppState.I.welcome(); // first time this account finished sign-up
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
       if (mounted) setState(() => _error = 'Could not save: $e');

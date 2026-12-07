@@ -10,6 +10,7 @@ import '../models/product.dart';
 import 'additives.dart';
 import 'demo_data.dart';
 import 'ingredient_filters.dart';
+import 'notifications.dart';
 import 'scoring.dart';
 
 /// Who is using the app, their profile, and their scan history.
@@ -313,6 +314,7 @@ class AppState extends ChangeNotifier {
       await saveContact(first, last, phoneNumber);
       await _setGuestMode(false);
       await _mergeGuestHistory();
+      welcome();
       return null;
     } on AuthException catch (e) {
       return e.message;
@@ -340,6 +342,23 @@ class AppState extends ChangeNotifier {
     guest = false;
     notifyListeners();
     await _setGuestMode(false);
+  }
+
+  /// Welcome after signing up (or after a Google user finishes their profile):
+  /// a notification on the phone, plus a one-time welcome email sent by the
+  /// `welcome-email` Supabase function. Runs in the background; never throws.
+  void welcome() {
+    if (!signedIn) return;
+    Notifications.showWelcome(firstName);
+    if (!AppConfig.hasSupabase || AppConfig.demo) return;
+    () async {
+      try {
+        final res = await _db.functions.invoke('welcome-email');
+        debugPrint('Welcome email: ${res.data}');
+      } catch (e) {
+        debugPrint('Welcome email failed: $e');
+      }
+    }();
   }
 
   /// Saves first name, last name and phone number to the user's profile.

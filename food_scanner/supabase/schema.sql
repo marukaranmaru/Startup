@@ -19,6 +19,8 @@ alter table public.profiles add column if not exists first_name text;
 alter table public.profiles add column if not exists last_name text;
 alter table public.profiles add column if not exists email text;
 alter table public.profiles add column if not exists phone text;
+-- When the welcome email went out (set by the welcome-email Edge Function, so it is sent once).
+alter table public.profiles add column if not exists welcome_email_sent_at timestamptz;
 
 create table if not exists public.scans (
   id            bigint generated always as identity primary key,
