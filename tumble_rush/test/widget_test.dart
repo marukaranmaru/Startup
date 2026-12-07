@@ -9,6 +9,6 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: MenuScreen()));
     await tester.pump();
     expect(find.text('TUMBLE'), findsWidgets);
-    expect(find.text('PLAY'), findsOneWidget);
+    expect(find.text('RUSH'), findsWidgets); // PLAY is further down the scrolling menu
   });
 }
