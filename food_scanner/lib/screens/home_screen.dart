@@ -129,6 +129,45 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+              const SizedBox(height: 10),
+              // Second way in, for packages without a barcode.
+              Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: _openPhotos,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: green.withValues(alpha: 0.45), width: 1.5),
+                    ),
+                    child: Row(children: [
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: green.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(Icons.photo_camera_outlined, color: green, size: 26),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text('No barcode?',
+                              style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 2),
+                          Text('Take a photo of the ingredients',
+                              style: t.bodyMedium!.copyWith(color: Colors.black54)),
+                        ]),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: green),
+                    ]),
+                  ),
+                ),
+              ),
               const SizedBox(height: 16),
               TextField(
                 controller: _code,
@@ -139,14 +178,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   hintText: 'Or type the barcode number',
                   prefixIcon: const Icon(Icons.keyboard_outlined),
                   suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: () => _open(_code.text)),
-                ),
-              ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: _openPhotos,
-                  icon: const Icon(Icons.photo_camera_outlined),
-                  label: const Text('No barcode? Photograph the ingredients'),
                 ),
               ),
               if (AppConfig.demo) ...[

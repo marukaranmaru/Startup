@@ -43,7 +43,7 @@ The camera scanner screen isn't shown because it needs a real phone camera.
 |---|---|
 | Welcome | Continue with Google, create an account, sign in, or **continue as guest** |
 | Sign in / Sign up | **Continue with Google**, or email and password, through Supabase Auth. Email confirmation is turned off in the Supabase project, so new accounts are signed in straight away |
-| Home | Big **Scan** button, type a barcode by hand, **No barcode? Photograph the ingredients**, recent scans |
+| Home | Big **Scan** button with a **No barcode? Take a photo of the ingredients** card right under it, type a barcode by hand, recent scans |
 | Scanner | Camera barcode reader (EAN-13, EAN-8, UPC-A/E, Code 128), torch, camera switch, and a **No barcode? Photograph the label** button |
 | No barcode | For packages without a barcode. **1.** Photograph the ingredients list (camera or gallery); the text the phone reads is shown so you can fix mistakes or type it. **2.** Optionally photograph the Nutrition Facts panel; the values read are shown, with the serving size in grams. Add a name if you like, then **Check how healthy it is** opens the usual result (score, suggestions, nutrition facts, additives, ingredients, diet and allergy warnings). Not saved to history or the catalogue, since there is no barcode |
 | Result | Score ring, score breakdown, suggestions, **healthier alternatives** (with why each is better), nutrition facts **per serving** (matches the US label) and per 100 g/ml, listed **worst first: red, then orange, then green**, **ingredients sorted into your lists** (tap one to move it), **additives in plain words** (code and name, what it does, a one-line note and its concern level, with a key explaining the levels), ingredients |
