@@ -99,7 +99,7 @@ under **Artifacts** as `food-scanner-apk` (a zip).
 
 ## Turn on login (Supabase)
 
-Without Supabase keys the app still works in guest mode. To turn on accounts:
+The app is already linked to the `food-scanner` Supabase project (URL and anon key in `lib/config.dart`; the schema below has been applied). To point it at a different project:
 
 1. Create a free project at [supabase.com](https://supabase.com).
 2. Open **SQL Editor**, paste in `supabase/schema.sql`, and click **Run**. (Run it again after updates; it only adds what is missing.)

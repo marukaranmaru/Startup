@@ -43,6 +43,9 @@ begin
 end;
 $$;
 
+-- Only the sign-up trigger should run this, not app users.
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
@@ -123,7 +126,7 @@ create policy "anyone can read product ingredients" on public.product_ingredient
 
 -- Cleans an ingredient's text into a readable name: "Sugar*", "SUGAR (12%)" -> "sugar".
 create or replace function public.ingredient_name(t text)
-returns text language sql immutable as $$
+returns text language sql immutable set search_path = public as $$
   select trim(regexp_replace(regexp_replace(regexp_replace(lower(coalesce(t, '')),
          '[0-9]+([.,][0-9]+)?\s*%', ' ', 'g'),   -- drop amounts like "12%" / "2.5 %"
          '[*_%.,:;()\[\]]', ' ', 'g'), '\s+', ' ', 'g'))
@@ -131,7 +134,7 @@ $$;
 
 -- Allergens suggested by an ingredient's name (best effort, English names).
 create or replace function public.ingredient_allergens(n text)
-returns text[] language sql immutable as $$
+returns text[] language sql immutable set search_path = public as $$
   select array_remove(array[
     case when n ~ '\m(milk|cream|butter|cheese|whey|casein|lactose|yogurt|yoghurt|ghee)'
           and n !~ '(cocoa|shea|peanut|nut|almond|apple|coconut) (butter|milk|cream)'
