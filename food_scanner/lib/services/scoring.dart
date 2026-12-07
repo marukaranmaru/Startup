@@ -173,6 +173,14 @@ HealthScore scoreProduct(Product p, {Set<String> prefs = const {}}) {
         _level(kcal, drink ? 20 : 160, drink ? 45 : 400), perServing: kcalServing));
   }
 
+  // Show the worst first: red (high in something to limit), then orange, then green.
+  int rank(NutrientLine l) => l.isGood ? 2 : (l.level == Level.high ? 0 : 1);
+  final order = {for (var i = 0; i < lines.length; i++) lines[i]: i};
+  lines.sort((a, b) {
+    final r = rank(a).compareTo(rank(b));
+    return r != 0 ? r : order[a]!.compareTo(order[b]!); // keep the usual order within a colour
+  });
+
   // ---- Suggestions ----
   final tips = <String>[];
   final good = <String>[];

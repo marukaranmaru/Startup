@@ -12,7 +12,7 @@
 //   SUPABASE_URL / SUPABASE_ANON_KEY   default to the app's built-in project
 //
 // Open Food Facts allows about 10 search requests a minute, so the import waits
-// between pages: 20,000 products (200 pages) take roughly 25 minutes.
+// between pages: 20,000 products (200 pages) take roughly 25-40 minutes.
 // Products someone has already scanned are left as they are.
 
 import 'dart:convert';
@@ -89,32 +89,52 @@ void main() {
 }
 
 /// One page of products sold in [country] that have nutrition facts, most popular first.
-/// Returns null if Open Food Facts keeps failing.
+/// Uses Open Food Facts' classic search (cgi/search.pl), which filters reliably by
+/// country and state; falls back to the v2 search API. Returns null if both keep failing.
 Future<List<Map<String, dynamic>>?> _searchPage(String country, int page) async {
-  final uri = Uri.parse('https://world.openfoodfacts.org/api/v2/search').replace(queryParameters: {
-    'countries_tags': country,
-    'states_tags': 'en:nutrition-facts-completed',
-    'sort_by': 'popularity_key',
+  final countryName = country.replaceFirst(RegExp(r'^[a-z]{2}:'), '');
+  final classic = Uri.parse('https://world.openfoodfacts.org/cgi/search.pl').replace(queryParameters: {
+    'action': 'process',
+    'json': '1',
+    'tagtype_0': 'countries',
+    'tag_contains_0': 'contains',
+    'tag_0': countryName,
+    'tagtype_1': 'states',
+    'tag_contains_1': 'contains',
+    'tag_1': 'en:nutrition-facts-completed',
+    'sort_by': 'unique_scans_n',
     'page_size': '$_pageSize',
     'page': '$page',
     'fields': OffApi.importFields,
   });
-  for (var attempt = 1; attempt <= 5; attempt++) {
-    try {
-      final res = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 60));
-      if (res.statusCode == 200) {
-        final body = jsonDecode(res.body) as Map<String, dynamic>;
-        return (body['products'] as List? ?? [])
-            .map((e) => Map<String, dynamic>.from(e as Map))
-            .toList();
+  final v2 = Uri.parse('https://world.openfoodfacts.org/api/v2/search').replace(queryParameters: {
+    'countries_tags_en': countryName,
+    'sort_by': 'unique_scans_n',
+    'page_size': '$_pageSize',
+    'page': '$page',
+    'fields': OffApi.importFields,
+  });
+  for (final uri in [classic, v2]) {
+    for (var attempt = 1; attempt <= 4; attempt++) {
+      try {
+        final res = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 90));
+        if (res.statusCode == 200) {
+          final body = jsonDecode(res.body) as Map<String, dynamic>;
+          final list = (body['products'] as List? ?? [])
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+          stdout.writeln('${uri.path}: page $page has ${list.length} products (total ${body['count']})');
+          if (list.isNotEmpty || page > 1) return list;
+          break; // empty first page: try the other search
+        }
+        stdout.writeln('Open Food Facts answered ${res.statusCode} on page $page (try $attempt)');
+      } catch (e) {
+        stdout.writeln('Open Food Facts request failed on page $page (try $attempt): $e');
       }
-      stdout.writeln('Open Food Facts answered ${res.statusCode} on page $page (try $attempt)');
-    } catch (e) {
-      stdout.writeln('Open Food Facts request failed on page $page (try $attempt): $e');
+      await Future<void>.delayed(Duration(seconds: 20 * attempt));
     }
-    await Future<void>.delayed(Duration(seconds: 20 * attempt));
   }
-  return null;
+  return page == 1 ? <Map<String, dynamic>>[] : null;
 }
 
 Future<void> _save(String url, String key, List<Map<String, dynamic>> batch) async {

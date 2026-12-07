@@ -61,4 +61,22 @@ void main() {
     expect(item.nutriScore, 'a');
     expect(item.diet, 'Vegan');
   });
+
+  test('nutrition facts are listed red to green', () {
+    final p = Product.fromOff({
+      'code': '3',
+      'nutriments': {
+        'sugars_100g': 40, // high -> red
+        'fat_100g': 10, // moderate -> orange
+        'saturated-fat_100g': 0.5, // low -> green
+        'salt_100g': 2, // high -> red
+        'fiber_100g': 8, // high fibre -> green
+      },
+    });
+    final names = scoreProduct(p).nutrients.map((n) => n.name).toList();
+    expect(names.indexOf('Sugar'), lessThan(names.indexOf('Fat')));
+    expect(names.indexOf('Salt'), lessThan(names.indexOf('Fat')));
+    expect(names.indexOf('Fat'), lessThan(names.indexOf('Saturated fat')));
+    expect(names.indexOf('Fat'), lessThan(names.indexOf('Fibre')));
+  });
 }
