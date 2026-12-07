@@ -66,3 +66,15 @@ jobs:
         with:
           name: food-scanner-screenshots
           path: food_scanner/shots/*.png
+      # Save the screenshots into the repo so the README shows them.
+      - name: Commit screenshots
+        run: |
+          mkdir -p docs/screenshots
+          cp shots/*.png docs/screenshots/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          if git diff --cached --quiet; then echo "No screenshot changes"; exit 0; fi
+          git commit -m "Update Food Scanner screenshots [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
