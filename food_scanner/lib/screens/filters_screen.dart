@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../services/additives.dart';
 import '../services/app_state.dart';
 import '../services/ingredient_filters.dart';
 import '../services/ingredient_info.dart';
+import '../services/list_templates.dart';
+import '../services/shared_lists.dart';
 import '../widgets/mic_button.dart';
+import 'scanner_screen.dart';
 
 /// "My ingredient lists": the user's own lists (Non-veg, Egg, Dairy, Vegetarian,
 /// Vegan and any they add). Each ingredient on a product goes into the first list
@@ -139,7 +144,22 @@ class _FiltersScreenState extends State<FiltersScreen> {
       builder: (context, _) {
         final list = AppState.I.filters;
         return Scaffold(
-          appBar: AppBar(title: const Text('My ingredient lists')),
+          appBar: AppBar(
+            title: const Text('My ingredient lists'),
+            actions: [
+              IconButton(
+                tooltip: 'Templates',
+                icon: const Icon(Icons.library_add_outlined),
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const ListTemplatesScreen())),
+              ),
+              IconButton(
+                tooltip: 'Import a shared list',
+                icon: const Icon(Icons.download_rounded),
+                onPressed: () => showImportListDialog(context),
+              ),
+            ],
+          ),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _add(context),
             icon: const Icon(Icons.add_rounded),
@@ -336,6 +356,33 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     ]);
   }
 
+  Future<void> _share(IngredientFilter f) async {
+    if (f.terms.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Add some ingredients before sharing this list.')));
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    String? code;
+    Object? error;
+    try {
+      code = await SharedLists.share(f);
+    } catch (e) {
+      error = e;
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(); // spinner
+    if (code == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not share: $error')));
+      return;
+    }
+    await showShareCodeDialog(context, f, code);
+  }
+
   Future<void> _setColor(int c) => AppState.I.saveFilters([
         for (final x in AppState.I.filters) x.id == widget.id ? x.copyWith(color: c) : x,
       ]);
@@ -369,6 +416,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
           appBar: AppBar(
             title: Text(f.name),
             actions: [
+              IconButton(tooltip: 'Share list', icon: const Icon(Icons.share_outlined), onPressed: () => _share(f)),
               IconButton(tooltip: 'Rename', icon: const Icon(Icons.edit_outlined), onPressed: _rename),
               if (f.builtIn)
                 IconButton(
@@ -771,6 +819,185 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
   }
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 6), content: Text(msg)));
   return true;
+}
+
+/// Shows the code and QR code for a shared list, with a Share button
+/// (WhatsApp, SMS, email... through the phone's share sheet).
+Future<void> showShareCodeDialog(BuildContext context, IngredientFilter f, String code) => showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Share "${f.name}"'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Anyone with Food Scanner can add a copy of this list: '
+                'My ingredient lists > Import, then enter the code or scan the QR code. '
+                'Their changes won\'t affect yours.'),
+            const SizedBox(height: 16),
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.all(8),
+              child: QrImageView(data: SharedLists.qrData(code), size: 200, backgroundColor: Colors.white),
+            ),
+            const SizedBox(height: 12),
+            SelectableText(code,
+                style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 6, color: Color(f.color))),
+            Text('${f.terms.length} ingredients', style: const TextStyle(color: Colors.black54)),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+          FilledButton.icon(
+            icon: const Icon(Icons.share_rounded),
+            label: const Text('Share'),
+            onPressed: () => Share.share(SharedLists.shareText(f.name, code), subject: '${f.name} ingredient list'),
+          ),
+        ],
+      ),
+    );
+
+/// "Import a shared list": type the 6-character code, or scan its QR code.
+Future<void> showImportListDialog(BuildContext context) async {
+  final c = TextEditingController();
+  final result = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Import a shared list'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('Enter the 6-character code someone shared with you, or scan their QR code.',
+            style: TextStyle(color: Colors.black54)),
+        const SizedBox(height: 12),
+        TextField(
+          controller: c,
+          autofocus: true,
+          textCapitalization: TextCapitalization.characters,
+          maxLength: 6,
+          style: const TextStyle(fontSize: 22, letterSpacing: 4, fontWeight: FontWeight.w700),
+          decoration: const InputDecoration(hintText: 'K7P2QX', counterText: ''),
+          onSubmitted: (v) => Navigator.of(context).pop(v),
+        ),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          icon: const Icon(Icons.qr_code_scanner_rounded),
+          label: const Text('Scan QR code'),
+          onPressed: () async {
+            final v = await Navigator.of(context)
+                .push<String>(MaterialPageRoute(builder: (_) => const ScannerScreen(listQr: true)));
+            if (v != null && context.mounted) Navigator.of(context).pop(v);
+          },
+        ),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(c.text), child: const Text('Find list')),
+      ],
+    ),
+  );
+  if (result == null || !context.mounted) return;
+  final code = SharedLists.codeFrom(result);
+  if (code == null) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('That is not a list code (6 letters and numbers).')));
+    return;
+  }
+  await importSharedList(context, code);
+}
+
+/// Finds the shared list for [code], shows what's in it, and adds a copy.
+Future<void> importSharedList(BuildContext context, String code) async {
+  IngredientFilter? list;
+  Object? error;
+  try {
+    list = await SharedLists.fetch(code);
+  } catch (e) {
+    error = e;
+  }
+  if (!context.mounted) return;
+  if (list == null) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(error == null ? 'No list found for code $code.' : 'Could not load the list: $error')));
+    return;
+  }
+  await _confirmAddList(context, list, 'Shared list · code $code');
+}
+
+Future<void> _confirmAddList(BuildContext context, IngredientFilter list, String from) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text('Add "${list.name}"?'),
+      content: SingleChildScrollView(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text('$from · ${list.terms.length} ingredients', style: const TextStyle(color: Colors.black54)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final t in list.terms.take(40))
+              Chip(
+                label: Text(t),
+                visualDensity: VisualDensity.compact,
+                backgroundColor: Color(list.color).withValues(alpha: 0.1),
+              ),
+            if (list.terms.length > 40) Text('+${list.terms.length - 40} more'),
+          ]),
+          const SizedBox(height: 10),
+          const Text('It becomes your own list: change it any way you like.',
+              style: TextStyle(color: Colors.black54)),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Add list')),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  final added = await SharedLists.addToMine(list);
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('"${added.name}" added to your lists with ${added.terms.length} ingredients.')));
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => FilterEditScreen(id: added.id)));
+}
+
+/// Ready-made lists (Gluten, Not halal, Not Jain, Artificial colours...) to add with one tap.
+class ListTemplatesScreen extends StatelessWidget {
+  const ListTemplatesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('List templates')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: Text(
+              'Ready-made lists to start from. Adding one makes it your own list, so you can change it. '
+              'They are guides, not religious or medical rulings: labels don\'t always say where an ingredient '
+              '(like gelatin) comes from.',
+              style: TextStyle(color: Colors.black54),
+            ),
+          ),
+          for (final t in ListTemplates.all)
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border(left: BorderSide(color: Color(t.color), width: 5)),
+              ),
+              child: ListTile(
+                title: Text(t.name, style: TextStyle(fontWeight: FontWeight.w700, color: Color(t.color))),
+                subtitle: Text('${t.about}\n${t.terms.length} ingredients: ${t.terms.take(5).join(', ')}…'),
+                isThreeLine: true,
+                trailing: const Icon(Icons.add_circle_outline_rounded),
+                onTap: () => _confirmAddList(
+                    context, t.toFilter(AppState.I.filters), 'Template'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 Future<String?> _askText(BuildContext context,

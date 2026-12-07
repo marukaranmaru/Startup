@@ -105,6 +105,8 @@ food_scanner/
     widgets/score_badge.dart
     services/ingredient_info.dart  short ingredient descriptions from Wikipedia
     services/notifications.dart  welcome notification on the phone (stub on web)
+    services/shared_lists.dart  share/import lists by code or QR
+    services/list_templates.dart  ready-made lists (Gluten, Halal, Jain...)
     widgets/mic_button.dart   mic button for text boxes (speak instead of type)
   android/app/src/main/AndroidManifest.xml   camera + internet permissions
   supabase/schema.sql       tables + row-level security
@@ -178,3 +180,10 @@ Every push to `main` that touches `food_scanner/` runs `.github/workflows/food-s
 **Welcome after sign-up:** when someone signs up with email, or a Google user finishes their profile (adds their phone), the app:
 1. Shows a **welcome notification** on the phone ("Welcome to Food Scanner, <first name>!"). It's a local notification from the app itself (`flutter_local_notifications`, `lib/services/notifications*.dart`), so it's free and needs no Firebase or server. Android 13+ asks for notification permission the first time. The CI workflow turns on Java library desugaring in the generated Android build, which this plugin needs.
 2. Calls the **`welcome-email` Supabase Edge Function** (`supabase/functions/welcome-email/index.ts`, deployed to the food-scanner project). It sends a one-time welcome email through **Resend** (free tier, about 3,000 emails a month) and records `profiles.welcome_email_sent_at`, so the email only goes out once. **Setup:** create a free account at resend.com, make an API key, and add it in Supabase > Edge Functions > Secrets as `RESEND_API_KEY`. Until then the function does nothing (`not_configured`). Without a verified domain, Resend only delivers to your own Resend account email (sender `onboarding@resend.dev`). To email real users, verify a domain in Resend and set the secret `WELCOME_FROM`, e.g. `Food Scanner <hello@yourdomain.com>`. Real SMS texts would need a paid service (e.g. Twilio), so they aren't used.
+
+**Sharing lists and templates:**
+- **Share a list:** open a list and tap the **share** icon. The app saves a copy online and shows a **6-character code** and a **QR code**, with a **Share** button (WhatsApp, SMS, email... through the phone's share sheet).
+- **Import a list:** on My ingredient lists, tap the **download** icon, then type the code or **Scan QR code**. Scanning a list's QR code with the normal barcode scanner on Home works too. You see what's in the list first, then **Add list** makes your own copy (renamed if you already have a list with that name). Your changes never affect the original, and theirs don't affect yours.
+- **Templates:** on My ingredient lists, tap the **templates** icon for ready-made lists to add with one tap: Gluten, Not halal, Not Jain, Onion & garlic, Artificial colours, Artificial sweeteners, Seed oils, Nuts & peanuts, Soy (`lib/services/list_templates.dart`). They're starting points, not religious or medical rulings.
+- **Storage:** `shared_lists` table (code, name, colour, ingredients, who shared it, import count). The app can't read the table directly, only through `create_shared_list()` (makes a unique code without 0/O/1/I) and `import_shared_list(code)` (returns the list and counts the import). These are in `supabase/schema.sql` and applied to the food-scanner project. Works for guests and signed-in users; needs internet.
+- **Later idea:** a public library where users publish their own lists, sorted by import count.

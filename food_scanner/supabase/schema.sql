@@ -408,3 +408,53 @@ update public.profiles set
   first_name = split_part(trim(full_name), ' ', 1),
   last_name = nullif(trim(substr(trim(full_name), length(split_part(trim(full_name), ' ', 1)) + 1)), '')
 where first_name is null and coalesce(trim(full_name), '') <> '';
+
+-- ---------------------------------------------------------------------------
+-- Shared ingredient lists: a user shares a list, gets a 6-character code (also shown
+-- as a QR code), and anyone who imports the code gets their own copy.
+create table if not exists public.shared_lists (
+  code         text primary key,
+  name         text not null check (char_length(name) between 1 and 60),
+  color        bigint,
+  terms        text[] not null default '{}' check (cardinality(terms) <= 1000),
+  created_by   uuid references auth.users(id) on delete set null,
+  created_at   timestamptz not null default now(),
+  import_count integer not null default 0
+);
+alter table public.shared_lists enable row level security;
+-- No direct table access: only through the two functions below.
+
+create or replace function public.create_shared_list(p_name text, p_color bigint, p_terms text[])
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; -- no 0/O, 1/I
+  c text;
+begin
+  if p_name is null or char_length(trim(p_name)) = 0 then raise exception 'List name is empty'; end if;
+  loop
+    c := '';
+    for i in 1..6 loop
+      c := c || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1);
+    end loop;
+    exit when not exists (select 1 from public.shared_lists where code = c);
+  end loop;
+  insert into public.shared_lists (code, name, color, terms, created_by)
+  values (c, left(trim(p_name), 60), p_color, coalesce(p_terms[1:1000], '{}'), auth.uid());
+  return c;
+end;
+$$;
+
+create or replace function public.import_shared_list(p_code text)
+returns table (name text, color bigint, terms text[]) language plpgsql security definer set search_path = public as $$
+begin
+  return query
+    update public.shared_lists s set import_count = s.import_count + 1
+    where s.code = upper(trim(p_code))
+    returning s.name, s.color, s.terms;
+end;
+$$;
+
+revoke all on function public.create_shared_list(text, bigint, text[]) from public;
+revoke all on function public.import_shared_list(text) from public;
+grant execute on function public.create_shared_list(text, bigint, text[]) to anon, authenticated;
+grant execute on function public.import_shared_list(text) to anon, authenticated;

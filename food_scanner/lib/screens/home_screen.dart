@@ -12,6 +12,7 @@ import 'result_screen.dart';
 import 'scanner_screen.dart';
 import 'welcome_screen.dart';
 import 'complete_profile_screen.dart';
+import '../services/shared_lists.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -56,6 +57,11 @@ class _HomeScreenState extends State<HomeScreen> {
     final code = await Navigator.of(context)
         .push<String>(MaterialPageRoute(builder: (_) => const ScannerScreen()));
     if (code == null || !mounted) return;
+    if (code.toUpperCase().startsWith(SharedLists.qrPrefix)) {
+      final c = SharedLists.codeFrom(code);
+      if (c != null) await importSharedList(context, c);
+      return;
+    }
     if (code == ScannerScreen.usePhotos) {
       _openPhotos();
     } else {

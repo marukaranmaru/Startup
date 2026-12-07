@@ -37,6 +37,8 @@ Most scanner apps give a **fixed verdict** (Yuka: a score; Bobby Approved: appro
 - **Search across all lists** with **voice input (mic)**; results show every list that has the ingredient, highlighted.
 - **Add ingredients by typing or speaking**.
 - **Tap an ingredient** for a view-only description: its lists, additive details, and a Wikipedia summary.
+- **Share a list** by 6-character code or QR code (WhatsApp, SMS... via the share sheet); others **import a copy**.
+- **Templates**: Gluten, Not halal, Not Jain, Onion & garlic, Artificial colours, Artificial sweeteners, Seed oils, Nuts & peanuts, Soy.
 - Smart matching: *peanut butter* and *cocoa butter* are not Dairy *butter*; *egg yolk* stays in Egg.
 
 ### Food Explorer (product database)
@@ -77,7 +79,7 @@ Most scanner apps give a **fixed verdict** (Yuka: a score; Bobby Approved: appro
 |---|---|---|---|
 | **Cosmetics and personal care scanning** | Yuka, EWG | Same scanner; Open Beauty Facts (sister of Open Food Facts) is free. Lists could cover cosmetic ingredients too | Medium |
 | **Profiles for family members** | Fig | Each family member gets their own lists (e.g. kid's allergies, partner's vegan); scan shows a warning per person | Medium |
-| **Shareable lists / templates** | Bobby Approved | Share a list (e.g. "Seed oils", "Dyes") by link, or start from ready-made templates (Gluten, FODMAP, Halal, Jain, Kosher) | Medium; strengthens our key feature |
+| ~~Shareable lists / templates~~ **Done (Dec 2026)** | Bobby Approved | Share by code/QR and ready-made templates are built. Next: a public library of user-published lists, and share links that open the app | Medium; strengthens our key feature |
 | **Shopping list** | Fig, Bobby Approved | Add a scanned or Explorer product to a shopping list | Small |
 | **Search by store / where to buy** | Fig, Bobby Approved | Needs store data; Open Food Facts has some *stores* info | Medium-Large |
 | **Nutri-Score and NOVA badges on results** | Open Food Facts | We already store them (Explorer); show them on the result page too | Small |

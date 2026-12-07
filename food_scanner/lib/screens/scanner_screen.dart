@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
-/// Full-screen camera that returns the first barcode it reads.
+/// Full-screen camera that returns the first barcode it reads. Also reads the QR
+/// code of a shared ingredient list ("FSLIST:<code>"). With [listQr] it only
+/// reads QR codes (used by Import list > Scan QR code).
 class ScannerScreen extends StatefulWidget {
-  const ScannerScreen({super.key});
+  final bool listQr;
+  const ScannerScreen({super.key, this.listQr = false});
 
   /// Returned instead of a barcode when the user picks "No barcode? Use photos".
   static const usePhotos = '__photos__';
@@ -13,15 +16,18 @@ class ScannerScreen extends StatefulWidget {
 }
 
 class _ScannerScreenState extends State<ScannerScreen> {
-  final _controller = MobileScannerController(
+  late final _controller = MobileScannerController(
     detectionSpeed: DetectionSpeed.noDuplicates,
-    formats: const [
-      BarcodeFormat.ean13,
-      BarcodeFormat.ean8,
-      BarcodeFormat.upcA,
-      BarcodeFormat.upcE,
-      BarcodeFormat.code128,
-    ],
+    formats: widget.listQr
+        ? const [BarcodeFormat.qrCode]
+        : const [
+            BarcodeFormat.ean13,
+            BarcodeFormat.ean8,
+            BarcodeFormat.upcA,
+            BarcodeFormat.upcE,
+            BarcodeFormat.code128,
+            BarcodeFormat.qrCode, // shared ingredient lists
+          ],
   );
   bool _done = false;
 
@@ -51,7 +57,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
-        title: const Text('Scan barcode'),
+        title: Text(widget.listQr ? 'Scan list QR code' : 'Scan barcode'),
         actions: [
           IconButton(
             tooltip: 'Torch',
@@ -72,24 +78,25 @@ class _ScannerScreenState extends State<ScannerScreen> {
           // Aiming frame
           Center(
             child: Container(
-              width: 280,
-              height: 170,
+              width: widget.listQr ? 240 : 280,
+              height: widget.listQr ? 240 : 170,
               decoration: BoxDecoration(
                 border: Border.all(color: Colors.white, width: 3),
                 borderRadius: BorderRadius.circular(20),
               ),
             ),
           ),
-          const Positioned(
+          Positioned(
             left: 24,
             right: 24,
             bottom: 120,
             child: Text(
-              'Line the barcode up inside the frame',
+              widget.listQr ? 'Point at the QR code of a shared list' : 'Line the barcode up inside the frame',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white, fontSize: 16),
             ),
           ),
+          if (!widget.listQr)
           Positioned(
             left: 24,
             right: 24,
