@@ -29,9 +29,9 @@ These are taken automatically by GitHub Actions from the demo build, which uses 
 |---|---|---|
 | ![](docs/screenshots/08-result-oats.png) | ![](docs/screenshots/09-result-cola.png) | ![](docs/screenshots/10-result-ham.png) |
 
-| Profile: diet and allergies | Food ratings |
+| Profile: diet and allergies | Food Explorer |
 |---|---|
-| ![](docs/screenshots/12-profile.png) | ![](docs/screenshots/14-food-ratings.png) |
+| ![](docs/screenshots/12-profile.png) | ![](docs/screenshots/14-food-explorer.png) |
 
 The camera scanner screen isn't shown because it needs a real phone camera.
 
@@ -44,7 +44,7 @@ The camera scanner screen isn't shown because it needs a real phone camera.
 | Home | Big **Scan** button, type a barcode by hand, recent scans |
 | Scanner | Camera barcode reader (EAN-13, EAN-8, UPC-A/E, Code 128), torch, camera switch |
 | Result | Score ring, score breakdown, suggestions, **healthier alternatives** (with why each is better), nutrition facts **per serving** (matches the US label) and per 100 g/ml, additives, ingredients |
-| Food ratings | Every product anyone has scanned (from the shared `products` table), with its score and verdict, brand, category, Nutri-Score, NOVA group, vegan/vegetarian, palm oil and how often it was scanned. Search by name, brand, category or barcode; filter by food group (Drinks, Dairy, Snacks, Sweets...); sort by most scanned, healthiest, least healthy or most recent; pull to refresh. Tap a food to open its full result. Opened from the list icon on Home or the Food ratings card |
+| Food Explorer | Every product anyone has scanned (from the shared `products` table), with its score and verdict, brand, category, Nutri-Score, NOVA group, vegan/vegetarian, palm oil and how often it was scanned. Search by name, brand, category or barcode; filter by food group (Drinks, Dairy, Snacks, Sweets...); sort by most scanned, healthiest, least healthy or most recent; pull to refresh. Tap a food to open its full result. Opened from the list icon on Home or the Food Explorer card |
 | History | All your scans with their scores and your average score |
 | Profile | Name, plus diet and allergy settings that drive the warnings. Sign out |
 
@@ -78,12 +78,12 @@ food_scanner/
     models/product.dart     Product, ScanEntry, diet options
     services/
       off_api.dart          Open Food Facts lookup + healthier alternatives
-      catalog.dart          reads the shared product catalogue for Food ratings; food groups
+      catalog.dart          reads the shared product catalogue for Food Explorer; food groups
       scoring.dart          health score, nutrient levels, suggestions, diet warnings
       additives.dart        additive concern table
       app_state.dart        login, guest mode, profile, history (Supabase; guest history on the phone), product catalogue saves
       demo_data.dart        sample products for DEMO builds
-    screens/                welcome, login, home, scanner, result, foods (food ratings), history, profile
+    screens/                welcome, login, home, scanner, result, foods (Food Explorer), history, profile
     widgets/score_badge.dart
   android/app/src/main/AndroidManifest.xml   camera + internet permissions
   supabase/schema.sql       tables + row-level security

@@ -48,7 +48,7 @@ void main() {
     expect(q.perServing('sugars'), 9);
   });
 
-  test('food groups for the Food ratings page', () {
+  test('food groups for the Food Explorer page', () {
     expect(foodGroup(['en:beverages', 'en:sodas']), 'Drinks');
     expect(foodGroup(['en:plant-based-foods', 'en:breakfast-cereals']), 'Cereals & breakfast');
     expect(foodGroup(['en:snacks', 'en:sweet-snacks', 'en:chocolates']), 'Sweets');

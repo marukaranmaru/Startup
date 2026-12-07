@@ -21,7 +21,7 @@ const shots = [
   ['11-history', '?shot=history'],
   ['12-profile', '?shot=profile'],
   ['13-guest-home', '?shot=home&guest=1'],
-  ['14-food-ratings', '?shot=foods'],
+  ['14-food-explorer', '?shot=foods'],
 ];
 
 const browser = await chromium.launch();

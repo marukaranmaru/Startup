@@ -94,7 +94,7 @@ String foodGroup(List<String> tags, [String name = '']) {
   return 'Other';
 }
 
-/// Reads the shared product catalogue for the "Food ratings" page.
+/// Reads the shared product catalogue for the "Food Explorer" page.
 class CatalogApi {
   /// Most-scanned products first. Loads up to [limit] rows in one small request
   /// (only the list columns, not the full Open Food Facts record).
@@ -111,7 +111,7 @@ class CatalogApi {
           .limit(limit);
       return rows.map<CatalogItem>((r) => CatalogItem.fromRow(Map<String, dynamic>.from(r))).toList();
     } catch (e) {
-      debugPrint('Loading food ratings failed: $e');
+      debugPrint('Loading Food Explorer failed: $e');
       rethrow;
     }
   }

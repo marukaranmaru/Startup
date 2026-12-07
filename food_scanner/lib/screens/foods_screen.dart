@@ -8,7 +8,7 @@ import 'result_screen.dart';
 
 enum _Sort { popular, healthiest, leastHealthy, recent }
 
-/// "Food ratings": every product anyone has scanned, with its score, category
+/// "Food Explorer": every product anyone has scanned, with its score, category
 /// and quick facts. Search, filter by food group, and sort.
 class FoodsScreen extends StatefulWidget {
   const FoodsScreen({super.key});
@@ -46,7 +46,7 @@ class _FoodsScreenState extends State<FoodsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'Could not load food ratings. Check your internet connection.';
+        _error = 'Could not load foods. Check your internet connection.';
         _loading = false;
       });
     }
@@ -81,7 +81,7 @@ class _FoodsScreenState extends State<FoodsScreen> {
     final items = _visible;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Food ratings', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: const Text('Food Explorer', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           PopupMenuButton<_Sort>(
             tooltip: 'Sort',
@@ -141,7 +141,7 @@ class _FoodsScreenState extends State<FoodsScreen> {
             else if (!AppConfig.hasSupabase && !AppConfig.demo)
               const _Empty(
                   icon: Icons.storage_rounded,
-                  text: 'Food ratings need the online database, which is not set up in this build.')
+                  text: 'Food Explorer needs the online database, which is not set up in this build.')
             else if (_all.isEmpty)
               const _Empty(
                   icon: Icons.qr_code_scanner_rounded,
