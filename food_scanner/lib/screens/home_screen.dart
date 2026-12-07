@@ -5,6 +5,7 @@ import '../services/app_state.dart';
 import '../services/demo_data.dart';
 import 'foods_screen.dart';
 import 'history_screen.dart';
+import 'label_scan_screen.dart';
 import 'profile_screen.dart';
 import 'result_screen.dart';
 import 'scanner_screen.dart';
@@ -35,8 +36,16 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _scan() async {
     final code = await Navigator.of(context)
         .push<String>(MaterialPageRoute(builder: (_) => const ScannerScreen()));
-    if (code != null && mounted) _open(code);
+    if (code == null || !mounted) return;
+    if (code == ScannerScreen.usePhotos) {
+      _openPhotos();
+    } else {
+      _open(code);
+    }
   }
+
+  void _openPhotos() =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LabelScanScreen()));
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +138,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   hintText: 'Or type the barcode number',
                   prefixIcon: const Icon(Icons.keyboard_outlined),
                   suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: () => _open(_code.text)),
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: _openPhotos,
+                  icon: const Icon(Icons.photo_camera_outlined),
+                  label: const Text('No barcode? Photograph the ingredients'),
                 ),
               ),
               if (AppConfig.demo) ...[

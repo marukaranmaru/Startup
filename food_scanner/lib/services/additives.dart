@@ -65,3 +65,10 @@ List<AdditiveInfo> lookupAdditives(List<String> tags) {
   out.sort((a, b) => b.risk.index.compareTo(a.risk.index));
   return out;
 }
+
+/// Additive names in plain words ("sodium benzoate") -> table key ("e211"),
+/// for finding additives in ingredient text read from a photo.
+Map<String, String> additiveCodesByName() => {
+      for (final e in _table.entries)
+        e.value.name.replaceAll(RegExp(r'\s*\(.*?\)'), '').trim().toLowerCase(): e.key,
+    };

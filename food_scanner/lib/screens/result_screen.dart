@@ -14,7 +14,13 @@ class ResultScreen extends StatefulWidget {
   /// Opened from Food Explorer rather than scanned: reads our saved copy first,
   /// does not add to history or count a scan, and shows an "Add to my history" button.
   final bool browse;
-  const ResultScreen({super.key, required this.barcode, this.browse = false});
+
+  /// A product read from photos of its label (no barcode): shown as is,
+  /// not looked up, not saved to the catalogue or history.
+  final Product? product;
+  const ResultScreen({super.key, required this.barcode, this.browse = false, this.product});
+
+  bool get fromPhoto => product != null;
 
   @override
   State<ResultScreen> createState() => _ResultScreenState();
@@ -42,7 +48,8 @@ class _ResultScreenState extends State<ResultScreen> {
       _notFound = false;
     });
     try {
-      final p = (widget.browse ? await CatalogApi.product(widget.barcode) : null) ??
+      final p = widget.product ??
+          (widget.browse ? await CatalogApi.product(widget.barcode) : null) ??
           await OffApi.fetch(widget.barcode);
       if (!mounted) return;
       if (p == null) {
@@ -58,7 +65,7 @@ class _ResultScreenState extends State<ResultScreen> {
         _score = sc;
         _loading = false;
       });
-      if (!widget.browse) {
+      if (!widget.browse && !widget.fromPhoto) {
         AppState.I.recordProduct(p, sc.score);
         AppState.I.addScan(ScanEntry(
           barcode: p.code.isEmpty ? widget.barcode : p.code,
@@ -68,6 +75,10 @@ class _ResultScreenState extends State<ResultScreen> {
           score: sc.score,
           scannedAt: DateTime.now(),
         ));
+      }
+      if (widget.fromPhoto) {
+        setState(() => _altsLoading = false);
+        return;
       }
       final alts = await OffApi.alternatives(p, sc.score).catchError((_) => <(Product, int)>[]);
       if (mounted) {
@@ -90,7 +101,8 @@ class _ResultScreenState extends State<ResultScreen> {
   Widget build(BuildContext context) {
     final canAdd = widget.browse && _product != null && _score != null;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.browse ? 'Food details' : 'Result')),
+      appBar: AppBar(
+          title: Text(widget.fromPhoto ? 'From your photos' : widget.browse ? 'Food details' : 'Result')),
       floatingActionButton: canAdd
           ? ListenableBuilder(
               listenable: AppState.I,
@@ -200,6 +212,7 @@ class _ResultScreenState extends State<ResultScreen> {
             for (final x in s.positives)
               _Bullet(icon: Icons.check_circle_outline_rounded, color: const Color(0xFF1E9E4A), text: x),
           ]),
+        if (!widget.fromPhoto)
         _Section(title: 'Healthier alternatives', children: [
           if (_altsLoading)
             const Padding(
@@ -262,7 +275,12 @@ class _ResultScreenState extends State<ResultScreen> {
             ]),
         ]),
         const SizedBox(height: 16),
-        Text('Barcode ${p.code} · Data from Open Food Facts (openfoodfacts.org), ODbL licence.',
+        Text(
+            widget.fromPhoto
+                ? (s.hasNutritionData
+                    ? 'Read from your photos. Text recognition can make mistakes: check it against the package.'
+                    : 'Read from your photo of the ingredients. No nutrition facts, so the nutrition part of the score is neutral.')
+                : 'Barcode ${p.code} · Data from Open Food Facts (openfoodfacts.org), ODbL licence.',
             textAlign: TextAlign.center, style: t.bodySmall!.copyWith(color: Colors.black45)),
       ],
     );

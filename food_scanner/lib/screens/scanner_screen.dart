@@ -5,6 +5,9 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 class ScannerScreen extends StatefulWidget {
   const ScannerScreen({super.key});
 
+  /// Returned instead of a barcode when the user picks "No barcode? Use photos".
+  static const usePhotos = '__photos__';
+
   @override
   State<ScannerScreen> createState() => _ScannerScreenState();
 }
@@ -80,11 +83,26 @@ class _ScannerScreenState extends State<ScannerScreen> {
           const Positioned(
             left: 24,
             right: 24,
-            bottom: 60,
+            bottom: 120,
             child: Text(
               'Line the barcode up inside the frame',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white, fontSize: 16),
+            ),
+          ),
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: 40,
+            child: Center(
+              child: FilledButton.tonalIcon(
+                onPressed: () {
+                  _done = true;
+                  Navigator.of(context).pop(ScannerScreen.usePhotos);
+                },
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: const Text('No barcode? Photograph the label'),
+              ),
             ),
           ),
         ],

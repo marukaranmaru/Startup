@@ -1,0 +1,289 @@
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../config.dart';
+import '../services/label_reader.dart';
+import '../services/ocr.dart';
+import 'result_screen.dart';
+
+/// For packages without a barcode: photograph the ingredients list (and,
+/// optionally, the nutrition facts), check the text the phone read, then score it.
+class LabelScanScreen extends StatefulWidget {
+  const LabelScanScreen({super.key});
+
+  @override
+  State<LabelScanScreen> createState() => _LabelScanScreenState();
+}
+
+class _LabelScanScreenState extends State<LabelScanScreen> {
+  final _name = TextEditingController();
+  final _ingredients = TextEditingController();
+  final _serving = TextEditingController();
+  NutritionRead? _nutrition;
+  bool _readingIngredients = false;
+  bool _readingNutrition = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _ingredients.dispose();
+    _serving.dispose();
+    super.dispose();
+  }
+
+  Future<String?> _photoText(ImageSource source) async {
+    final file = await ImagePicker().pickImage(source: source, maxWidth: 2400, imageQuality: 92);
+    if (file == null) return null;
+    return Ocr.read(file.path);
+  }
+
+  Future<void> _readIngredients(ImageSource source) async {
+    setState(() => _readingIngredients = true);
+    try {
+      final text = await _photoText(source);
+      if (text == null || !mounted) return;
+      final found = LabelReader.extractIngredients(text);
+      if (found.isEmpty) {
+        _toast('No text found. Try again closer, with good light and the list flat.');
+      } else {
+        _ingredients.text = found;
+      }
+    } catch (e) {
+      _toast('Could not read the photo: $e');
+    } finally {
+      if (mounted) setState(() => _readingIngredients = false);
+    }
+  }
+
+  Future<void> _readNutrition(ImageSource source) async {
+    setState(() => _readingNutrition = true);
+    try {
+      final text = await _photoText(source);
+      if (text == null || !mounted) return;
+      _setNutrition(LabelReader.parseNutrition(text));
+    } catch (e) {
+      _toast('Could not read the photo: $e');
+    } finally {
+      if (mounted) setState(() => _readingNutrition = false);
+    }
+  }
+
+  void _setNutrition(NutritionRead n) {
+    if (n.isEmpty) {
+      _toast('No nutrition values found. Try a sharper photo of the Nutrition Facts panel.');
+      return;
+    }
+    setState(() {
+      _nutrition = n;
+      final g = n.servingGrams;
+      _serving.text = g == null ? '' : (g == g.roundToDouble() ? g.toStringAsFixed(0) : g.toString());
+    });
+  }
+
+  void _toast(String m) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  void _useSample() {
+    _name.text = 'Sample granola bar';
+    _ingredients.text = LabelReader.extractIngredients(
+        'INGREDIENTS: Whole grain oats, sugar, canola oil, rice flour, honey, salt, '
+        'soy lecithin, natural flavor, BHT for freshness. CONTAINS: SOY.');
+    _setNutrition(LabelReader.parseNutrition('Nutrition Facts\nServing size 2 bars (42g)\nCalories 190\n'
+        'Total Fat 7g\nSaturated Fat 1g\nSodium 180mg\nDietary Fiber 2g\nTotal Sugars 11g\nProtein 3g'));
+  }
+
+  void _analyse() {
+    final ingredients = _ingredients.text.trim();
+    if (ingredients.isEmpty && (_nutrition?.isEmpty ?? true)) {
+      _toast('Add a photo of the ingredients first.');
+      return;
+    }
+    final grams = double.tryParse(_serving.text.trim().replaceAll(',', '.'));
+    final product = LabelReader.buildProduct(
+      name: _name.text,
+      ingredients: ingredients,
+      nutrition: _nutrition,
+      servingGrams: grams,
+    );
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => ResultScreen(barcode: '', product: product)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final n = _nutrition;
+    final needsServing = n != null && !n.per100g;
+    return Scaffold(
+      appBar: AppBar(title: const Text('No barcode')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+        children: [
+          Text('Take a photo of the ingredients list. Add the Nutrition Facts too for a full score.',
+              style: t.bodyLarge!.copyWith(color: Colors.black54)),
+          if (!Ocr.available) ...[
+            const SizedBox(height: 10),
+            Text('Reading photos works in the Android app. Here you can type the ingredients or try a sample.',
+                style: t.bodyMedium!.copyWith(color: const Color(0xFFB7791F))),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(onPressed: _useSample, child: const Text('Try a sample label')),
+            ),
+          ],
+          const SizedBox(height: 16),
+          _Step(
+            number: 1,
+            title: 'Ingredients',
+            busy: _readingIngredients,
+            onCamera: Ocr.available ? () => _readIngredients(ImageSource.camera) : null,
+            onGallery: Ocr.available ? () => _readIngredients(ImageSource.gallery) : null,
+            child: TextField(
+              controller: _ingredients,
+              minLines: 3,
+              maxLines: 8,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                hintText: 'The ingredients the phone reads show here. Fix any mistakes, or type them.',
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          _Step(
+            number: 2,
+            title: 'Nutrition facts (optional)',
+            busy: _readingNutrition,
+            onCamera: Ocr.available ? () => _readNutrition(ImageSource.camera) : null,
+            onGallery: Ocr.available ? () => _readNutrition(ImageSource.gallery) : null,
+            child: n == null
+                ? const Text('Without them the score uses the ingredients only.',
+                    style: TextStyle(color: Colors.black54))
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(n.per100g ? 'Read per 100 g' : 'Read per serving',
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    Wrap(spacing: 6, runSpacing: 6, children: [
+                      for (final e in n.values.entries)
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text('${_label(e.key)} ${_value(e.key, e.value)}'),
+                        ),
+                    ]),
+                    if (needsServing) ...[
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _serving,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(
+                          labelText: 'Serving size in grams (or ml)',
+                          helperText: 'Needed to compare with other foods. It is on the label, e.g. "(42g)".',
+                          isDense: true,
+                        ),
+                      ),
+                    ],
+                  ]),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _name,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Product name (optional)',
+              prefixIcon: Icon(Icons.label_outline_rounded),
+              isDense: true,
+            ),
+          ),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: _readingIngredients || _readingNutrition ? null : _analyse,
+            icon: const Icon(Icons.health_and_safety_outlined),
+            label: const Text('Check how healthy it is'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _label(String key) => switch (key) {
+        'energy-kcal' => 'Calories',
+        'energy-kj' => 'Energy',
+        'fat' => 'Fat',
+        'saturated-fat' => 'Sat. fat',
+        'sugars' => 'Sugars',
+        'fiber' => 'Fiber',
+        'proteins' => 'Protein',
+        'sodium' => 'Sodium',
+        'salt' => 'Salt',
+        _ => key,
+      };
+
+  static String _value(String key, double v) {
+    String f(double x) => x >= 10 ? x.toStringAsFixed(0) : x.toStringAsFixed(1);
+    return switch (key) {
+      'energy-kcal' => '${f(v)} kcal',
+      'energy-kj' => '${f(v)} kJ',
+      'sodium' => '${f(v * 1000)} mg',
+      _ => '${f(v)} g',
+    };
+  }
+}
+
+class _Step extends StatelessWidget {
+  final int number;
+  final String title;
+  final bool busy;
+  final VoidCallback? onCamera;
+  final VoidCallback? onGallery;
+  final Widget child;
+  const _Step({
+    required this.number,
+    required this.title,
+    required this.busy,
+    required this.onCamera,
+    required this.onGallery,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final green = Theme.of(context).colorScheme.primary;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          CircleAvatar(
+            radius: 13,
+            backgroundColor: green,
+            child: Text('$number', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16))),
+          if (busy) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+        ]),
+        if (onCamera != null) ...[
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+              child: FilledButton.tonalIcon(
+                onPressed: busy ? null : onCamera,
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: const Text('Take photo'),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: busy ? null : onGallery,
+                icon: const Icon(Icons.photo_library_outlined),
+                label: const Text('From gallery'),
+              ),
+            ),
+          ]),
+        ],
+        const SizedBox(height: 10),
+        child,
+      ]),
+    );
+  }
+}

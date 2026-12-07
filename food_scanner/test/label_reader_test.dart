@@ -1,0 +1,56 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:food_scanner/services/label_reader.dart';
+import 'package:food_scanner/services/scoring.dart';
+
+void main() {
+  test('ingredients are cut out of the label text', () {
+    const raw = 'Net wt 8 oz\nINGREDIENTS: Enriched flour (wheat flour,\nniacin), sugar, palm oil, '
+        'contains 2% or less of salt, sodium benzoate, red 40.\nCONTAINS: WHEAT, MILK.\nDistributed by Acme';
+    final ing = LabelReader.extractIngredients(raw);
+    expect(ing, startsWith('Enriched flour'));
+    expect(ing, contains('red 40'));
+    expect(ing, contains('2% or less'));
+    expect(ing, isNot(contains('CONTAINS')));
+    expect(LabelReader.additiveTags(ing), containsAll(['en:e211', 'en:e129']));
+    expect(LabelReader.allergenTags(ing), contains('en:gluten'));
+    expect(LabelReader.analysisTags(ing), contains('en:palm-oil'));
+  });
+
+  test('US nutrition facts are read per serving and scaled to 100 g', () {
+    const raw = 'Nutrition Facts\n8 servings per container\nServing size 2/3 cup (55g)\n'
+        'Amount per serving\nCalories 230\nTotal Fat 8g 10%\nSaturated Fat 1g 5%\nTrans Fat Og\n'
+        'Sodium 160mg 7%\nTotal Carbohydrate 37g 13%\nDietary Fiber 4g 14%\nTotal Sugars 12g\n'
+        'Includes 10g Added Sugars 20%\nProtein 3g';
+    final n = LabelReader.parseNutrition(raw);
+    expect(n.per100g, isFalse);
+    expect(n.servingGrams, 55);
+    expect(n.values['energy-kcal'], 230);
+    expect(n.values['fat'], 8);
+    expect(n.values['saturated-fat'], 1);
+    expect(n.values['sugars'], 12);
+    expect(n.values['fiber'], 4);
+    expect(n.values['proteins'], 3);
+    expect(n.values['sodium'], closeTo(0.16, 1e-9));
+
+    final p = LabelReader.buildProduct(name: '', ingredients: 'oats, sugar', nutrition: n);
+    expect(p.per100('sugars'), closeTo(12 * 100 / 55, 0.01));
+    expect(p.perServing('sugars'), 12);
+    expect(scoreProduct(p).hasNutritionData, isTrue);
+  });
+
+  test('EU per 100 g labels', () {
+    final n = LabelReader.parseNutrition('Nutrition per 100g\nEnergy 1046kJ / 250kcal\nFat 3.5g\n'
+        'of which saturates 0,8g\nof which sugars 1.2g\nFibre 6g\nProtein 9g\nSalt 1.1g');
+    expect(n.per100g, isTrue);
+    expect(n.values['energy-kcal'], 250);
+    expect(n.values['saturated-fat'], 0.8);
+    expect(n.values['salt'], 1.1);
+  });
+
+  test('ingredients-only product still gets a score', () {
+    final p = LabelReader.buildProduct(name: 'Jerky', ingredients: 'beef, salt, sodium nitrite');
+    final s = scoreProduct(p);
+    expect(s.score, lessThanOrEqualTo(49)); // nitrite is high concern
+    expect(p.analysis, contains('en:non-vegetarian'));
+  });
+}
