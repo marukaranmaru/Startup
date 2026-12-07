@@ -36,6 +36,12 @@ jobs:
           restore-keys: deps-${{ runner.os }}-
       # Adds the missing platform folders; existing lib/, pubspec and AndroidManifest are kept.
       - run: flutter create --platforms=android,ios,web --project-name food_scanner --org com.karanmaru .
+      # Android lint crashes on some plugins' Java docs (image_picker_android) during
+      # release builds. Lint isn't needed to build the APK, so switch off its release check.
+      - name: Skip Android release lint
+        run: |
+          f=android/build.gradle.kts; [ -f "$f" ] || f=android/build.gradle
+          grep -q 'lintVital' "$f" || printf '\nsubprojects {\n    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }\n}\n' >> "$f"
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
