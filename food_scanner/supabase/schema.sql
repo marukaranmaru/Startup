@@ -14,6 +14,11 @@ create table if not exists public.profiles (
 alter table public.profiles add column if not exists ingredient_filters jsonb;
 -- The user's own concern level for additives they changed: {"e332": "high", ...}.
 alter table public.profiles add column if not exists additive_levels jsonb;
+-- Contact details asked at sign-up (phone is required in the app; not verified by SMS).
+alter table public.profiles add column if not exists first_name text;
+alter table public.profiles add column if not exists last_name text;
+alter table public.profiles add column if not exists email text;
+alter table public.profiles add column if not exists phone text;
 
 create table if not exists public.scans (
   id            bigint generated always as identity primary key,
@@ -42,8 +47,15 @@ create policy "own scans" on public.scans
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.profiles (id, full_name)
-  values (new.id, new.raw_user_meta_data ->> 'full_name')
+  insert into public.profiles (id, full_name, first_name, last_name, email, phone)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name'),
+    coalesce(new.raw_user_meta_data ->> 'first_name', new.raw_user_meta_data ->> 'given_name'),
+    coalesce(new.raw_user_meta_data ->> 'last_name', new.raw_user_meta_data ->> 'family_name'),
+    new.email,
+    nullif(new.raw_user_meta_data ->> 'phone', '')
+  )
   on conflict (id) do nothing;
   return new;
 end;
@@ -387,3 +399,10 @@ end;
 $$;
 revoke all on function public.import_products(jsonb) from public;
 grant execute on function public.import_products(jsonb) to anon, authenticated;
+
+-- Fill in email (and first/last name from full_name) for profiles made before these columns.
+update public.profiles p set email = u.email from auth.users u where u.id = p.id and p.email is null;
+update public.profiles set
+  first_name = split_part(trim(full_name), ' ', 1),
+  last_name = nullif(trim(substr(trim(full_name), length(split_part(trim(full_name), ' ', 1)) + 1)), '')
+where first_name is null and coalesce(trim(full_name), '') <> '';

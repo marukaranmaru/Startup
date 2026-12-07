@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/product.dart';
 import '../services/app_state.dart';
+import 'complete_profile_screen.dart';
 import 'filters_screen.dart';
 import 'welcome_screen.dart';
 
@@ -13,20 +14,28 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  late final _name = TextEditingController(text: AppState.I.fullName);
+  final _form = GlobalKey<FormState>();
+  late final _first = TextEditingController(text: AppState.I.firstName);
+  late final _last = TextEditingController(text: AppState.I.lastName);
+  late final _phone = TextEditingController(text: AppState.I.phone);
   late Set<String> _prefs = {...AppState.I.prefs};
   bool _saving = false;
 
   @override
   void dispose() {
-    _name.dispose();
+    _first.dispose();
+    _last.dispose();
+    _phone.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
+    final s = AppState.I;
+    if (s.signedIn && !_form.currentState!.validate()) return;
     setState(() => _saving = true);
     try {
-      await AppState.I.saveProfile(_name.text.trim(), _prefs);
+      if (s.signedIn) await s.saveContact(_first.text, _last.text, _phone.text);
+      await s.saveProfile(s.signedIn ? s.fullName : '', _prefs);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile saved')));
       }
@@ -45,7 +54,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final initial = (s.fullName.isNotEmpty ? s.fullName : (s.email ?? '?')).substring(0, 1).toUpperCase();
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
-      body: ListView(
+      body: Form(
+        key: _form,
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
         children: [
           Row(children: [
@@ -65,11 +76,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ]),
           const SizedBox(height: 24),
-          TextField(
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Name', prefixIcon: Icon(Icons.person_outline)),
-          ),
+          if (s.signedIn) ContactFields(first: _first, last: _last, phone: _phone),
           const SizedBox(height: 24),
           Text('Diet & allergies', style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
@@ -120,6 +127,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             },
           ),
         ],
+        ),
       ),
     );
   }

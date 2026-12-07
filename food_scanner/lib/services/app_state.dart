@@ -25,6 +25,20 @@ class AppState extends ChangeNotifier {
   String? userId;
   String? email;
   String fullName = '';
+  String firstName = '';
+  String lastName = '';
+  String phone = '';
+
+  /// Signed in but no phone number saved yet (e.g. after a first Google sign-in,
+  /// or an account made before phone numbers were asked): the app asks for it.
+  bool get needsPhone => signedIn && !AppConfig.demo && phone.trim().isEmpty;
+
+  /// Splits "Karan Maru" into first and last name.
+  static (String, String) splitName(String full) {
+    final parts = full.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return ('', '');
+    return (parts.first, parts.skip(1).join(' '));
+  }
   Set<String> prefs = {};
   List<ScanEntry> history = [];
 
@@ -198,6 +212,14 @@ class AppState extends ChangeNotifier {
       final profile = await _db.from('profiles').select().eq('id', user.id).maybeSingle();
       if (profile != null) {
         fullName = (profile['full_name'] ?? '').toString();
+        final (f, l) = splitName(fullName);
+        firstName = (profile['first_name'] ?? '').toString();
+        lastName = (profile['last_name'] ?? '').toString();
+        if (firstName.isEmpty && lastName.isEmpty) {
+          firstName = f;
+          lastName = l;
+        }
+        phone = (profile['phone'] ?? '').toString();
         prefs = ((profile['diet_prefs'] as List?) ?? []).map((e) => e.toString()).toSet();
       }
       final savedLevels = _decodeLevels(profile?['additive_levels']);
@@ -231,6 +253,9 @@ class AppState extends ChangeNotifier {
     userId = null;
     email = null;
     fullName = '';
+    firstName = '';
+    lastName = '';
+    phone = '';
     prefs = {};
     history = [];
     notifyListeners();
@@ -269,9 +294,11 @@ class AppState extends ChangeNotifier {
 
   /// Returns null when signed in straight away, 'CHECK_EMAIL' when Supabase sent a
   /// confirmation email, or an error message.
-  Future<String?> signUp(String name, String mail, String password) async {
+  Future<String?> signUp(String first, String last, String mail, String phoneNumber, String password) async {
+    final name = '$first $last'.trim();
     if (AppConfig.demo) {
       _demoUser(mail, name: name);
+      phone = phoneNumber;
       return null;
     }
     if (!AppConfig.hasSupabase) return 'Login is not set up yet (no Supabase keys in this build).';
@@ -279,12 +306,11 @@ class AppState extends ChangeNotifier {
       final res = await _db.auth.signUp(
         email: mail,
         password: password,
-        data: {'full_name': name},
+        data: {'full_name': name, 'first_name': first, 'last_name': last, 'phone': phoneNumber},
       );
       if (res.session == null) return 'CHECK_EMAIL';
-      fullName = name;
       await _loadUser(res.user!);
-      await saveProfile(name, prefs);
+      await saveContact(first, last, phoneNumber);
       await _setGuestMode(false);
       await _mergeGuestHistory();
       return null;
@@ -304,6 +330,9 @@ class AppState extends ChangeNotifier {
     userId = null;
     email = null;
     fullName = '';
+    firstName = '';
+    lastName = '';
+    phone = '';
     prefs = {};
     history = [];
     filters = IngredientFilters.defaults();
@@ -311,6 +340,26 @@ class AppState extends ChangeNotifier {
     guest = false;
     notifyListeners();
     await _setGuestMode(false);
+  }
+
+  /// Saves first name, last name and phone number to the user's profile.
+  Future<void> saveContact(String first, String last, String phoneNumber) async {
+    firstName = first.trim();
+    lastName = last.trim();
+    fullName = '$firstName $lastName'.trim();
+    phone = phoneNumber.trim();
+    notifyListeners();
+    if (AppConfig.hasSupabase && signedIn && !AppConfig.demo) {
+      await _db.from('profiles').upsert({
+        'id': userId,
+        'first_name': firstName,
+        'last_name': lastName,
+        'full_name': fullName,
+        'email': email,
+        'phone': phone,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+    }
   }
 
   Future<void> saveProfile(String name, Set<String> newPrefs) async {
@@ -444,7 +493,9 @@ class AppState extends ChangeNotifier {
     guest = false;
     userId = 'demo-user';
     email = mail.isEmpty ? 'karan@example.com' : mail;
-    fullName = name ?? 'Karan';
+    fullName = name ?? 'Karan Maru';
+    (firstName, lastName) = splitName(fullName);
+    phone = '+1 555 010 0100';
     prefs = {'vegetarian', 'palm_oil_free'};
     final now = DateTime.now();
     const codes = ['0000000000017', '0000000000055', '0000000000048', '0000000000031', '0000000000062'];

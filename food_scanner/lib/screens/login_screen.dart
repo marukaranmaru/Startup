@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/app_state.dart';
 import '../widgets/google_button.dart';
+import 'complete_profile_screen.dart';
 import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -15,7 +16,9 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   late bool _signUp = widget.startInSignUp;
   final _form = GlobalKey<FormState>();
-  final _name = TextEditingController();
+  final _first = TextEditingController();
+  final _last = TextEditingController();
+  final _phone = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
@@ -24,7 +27,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    _name.dispose();
+    _first.dispose();
+    _last.dispose();
+    _phone.dispose();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -38,7 +43,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     final s = AppState.I;
     final err = _signUp
-        ? await s.signUp(_name.text.trim(), _email.text.trim(), _password.text)
+        ? await s.signUp(_first.text.trim(), _last.text.trim(), _email.text.trim(), _phone.text.trim(), _password.text)
         : await s.signIn(_email.text.trim(), _password.text);
     if (!mounted) return;
     setState(() => _busy = false);
@@ -85,12 +90,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 28),
               if (_signUp) ...[
-                TextFormField(
-                  controller: _name,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Name', prefixIcon: Icon(Icons.person_outline)),
-                  validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter your name' : null,
-                ),
+                ContactFields(first: _first, last: _last, phone: _phone),
                 const SizedBox(height: 14),
               ],
               TextFormField(

@@ -11,6 +11,7 @@ import 'profile_screen.dart';
 import 'result_screen.dart';
 import 'scanner_screen.dart';
 import 'welcome_screen.dart';
+import 'complete_profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -21,9 +22,26 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _code = TextEditingController();
+  bool _askedPhone = false;
+
+  @override
+  void initState() {
+    super.initState();
+    AppState.I.addListener(_checkProfile);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkProfile());
+  }
+
+  /// Phone number is required: ask for it once if the account has none yet.
+  void _checkProfile() {
+    if (_askedPhone || !mounted || !AppState.I.needsPhone) return;
+    _askedPhone = true;
+    Navigator.of(context).push(MaterialPageRoute(
+        fullscreenDialog: true, builder: (_) => const CompleteProfileScreen()));
+  }
 
   @override
   void dispose() {
+    AppState.I.removeListener(_checkProfile);
     _code.dispose();
     super.dispose();
   }
