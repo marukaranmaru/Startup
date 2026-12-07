@@ -39,7 +39,7 @@ test/world_test.dart        bots can finish the race; a whole show ends with one
 
 **Bots:** each has a skill (speed 78-97% of yours, how reliably it jumps). In races they pick lanes, head for bridges before deep gaps, jump short gaps at the edge, steer round bumpers and try to jump spinning bars (sometimes too late). In Spin Out they wander the platform, back off the edge and jump the bars.
 
-**Build:** `.github/workflows/tumble-rush.yml` runs on every push that touches `tumble_rush/`: `flutter create` adds the Android files, then analyze, tests, release APK, published to the `tumble-rush-latest` release. A newer push cancels an older running build.
+**Build:** `.github/workflows/tumble-rush.yml` runs on every push that touches `tumble_rush/`: `flutter create` adds the Android files, then analyze, tests, release APK, published to the `tumble-rush-latest` release. A newer push cancels an older running build. Builds are kept fast with caches (Flutter SDK, Dart packages, Gradle) and by building for 64-bit ARM phones only (`android-arm64`), which covers current Android phones.
 
 ## Ideas for later
 

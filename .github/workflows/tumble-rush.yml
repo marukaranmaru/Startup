@@ -43,7 +43,8 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
-      - run: flutter build apk --release
+      # arm64 only: every current Android phone, and about half the build time of a 3-ABI fat APK.
+      - run: flutter build apk --release --target-platform android-arm64
       - uses: actions/upload-artifact@v4
         with:
           name: tumble-rush-apk
