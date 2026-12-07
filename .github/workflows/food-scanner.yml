@@ -24,7 +24,16 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-          cache: true
+          cache: true # reuses the Flutter SDK download between builds
+      # Reuse downloaded Dart packages and Android/Gradle dependencies between builds.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: deps-${{ runner.os }}-${{ hashFiles('food_scanner/pubspec.yaml', 'food_scanner/pubspec.lock') }}
+          restore-keys: deps-${{ runner.os }}-
       # Adds the missing platform folders; existing lib/, pubspec and AndroidManifest are kept.
       - run: flutter create --platforms=android,ios,web --project-name food_scanner --org com.karanmaru .
       - run: flutter pub get
@@ -54,6 +63,10 @@ jobs:
 
       # Demo web build -> screenshots for the README.
       - run: flutter build web --release --dart-define=DEMO=true
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-1.48.2
       - name: Screenshots
         run: |
           npm init -y >/dev/null
