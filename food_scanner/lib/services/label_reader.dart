@@ -26,6 +26,26 @@ class LabelReader {
     return t.replaceAll(RegExp(r'^[\s:;.,]+|[\s;,]+$'), '');
   }
 
+  /// The allergen statement on the label, e.g. "eggs, milk, wheat" from
+  /// "CONTAINS: EGGS, MILK, WHEAT." Empty when there is none. ("Contains 2% or
+  /// less of" inside the ingredients is not an allergen statement.)
+  static String extractContains(String raw) {
+    final t = raw.replaceAll('\r', '').replaceAll(RegExp(r'-\n'), '');
+    final m = RegExp(
+      r'\bcontains\s*:\s*|\bcontains\s+(?=(milk|wheat|soy|eggs?|peanuts?|tree nuts?|almonds?|fish|shellfish|sesame)\b)',
+      caseSensitive: false,
+    ).firstMatch(t);
+    if (m == null) return '';
+    var rest = t.substring(m.end);
+    final end = RegExp(
+      r'\.|\bmay contain\b|\bproduced\b|\bmanufactured\b|\bdistributed\b|\bnutrition\b|\bkeep\b|\bstore\b|\bbest\b|\n\s*\n',
+      caseSensitive: false,
+    ).firstMatch(rest);
+    if (end != null) rest = rest.substring(0, end.start);
+    if (rest.length > 120) rest = rest.substring(0, 120);
+    return rest.replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
   // US names for common additives -> E-number.
   static const _aliases = <String, String>{
     'yellow 5': 'e102', 'yellow #5': 'e102', 'tartrazine': 'e102',
@@ -182,9 +202,12 @@ class LabelReader {
   static Product buildProduct({
     required String name,
     required String ingredients,
+    String contains = '',
     NutritionRead? nutrition,
     double? servingGrams,
   }) {
+    // Allergens and diet also come from the "Contains:" statement.
+    final withContains = contains.trim().isEmpty ? ingredients : '$ingredients. Contains: $contains';
     final nutriments = <String, dynamic>{};
     final grams = servingGrams ?? nutrition?.servingGrams;
     final read = nutrition;
@@ -209,8 +232,9 @@ class LabelReader {
       'additives_tags': additiveTags(ingredients),
       'labels_tags': [if (RegExp(r'\borganic\b', caseSensitive: false).hasMatch(ingredients)) 'en:organic'],
       'categories_tags': <String>[],
-      'allergens_tags': allergenTags(ingredients),
-      'ingredients_analysis_tags': analysisTags(ingredients),
+      if (contains.trim().isNotEmpty) 'allergens_from_label': contains.trim(),
+      'allergens_tags': allergenTags(withContains),
+      'ingredients_analysis_tags': analysisTags(withContains),
       'source': 'photo',
     };
     return Product.fromOff(data);

@@ -5,10 +5,13 @@ import '../services/additives.dart';
 import '../services/app_state.dart';
 import '../services/catalog.dart';
 import '../services/ingredient_filters.dart';
+import '../services/label_reader.dart';
+import '../services/ocr.dart';
 import '../services/off_api.dart';
 import '../services/scoring.dart';
 import '../widgets/score_badge.dart';
 import 'filters_screen.dart';
+import 'label_camera_screen.dart';
 
 class ResultScreen extends StatefulWidget {
   final String barcode;
@@ -36,6 +39,72 @@ class _ResultScreenState extends State<ResultScreen> {
   bool _loading = true;
   bool _notFound = false;
   String? _error;
+  bool _readingPhoto = false;
+
+  /// A scanned product with no ingredient list: photograph the ingredients,
+  /// check the text, then rescore. Saved to the catalogue so the next scan has it.
+  Future<void> _ingredientsFromPhoto() async {
+    final p = _product;
+    if (p == null) return;
+    final photos = await Navigator.of(context).push<LabelPhotos>(
+        MaterialPageRoute(builder: (_) => const LabelCameraScreen(ingredientsOnly: true)));
+    final path = photos?.ingredients;
+    if (path == null || !mounted) return;
+    setState(() => _readingPhoto = true);
+    String raw;
+    try {
+      raw = await Ocr.read(path);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _readingPhoto = false);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not read the photo: $e')));
+      }
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _readingPhoto = false);
+    final ctrl = TextEditingController(text: LabelReader.extractIngredients(raw));
+    final contains = LabelReader.extractContains(raw);
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Ingredients read'),
+        content: TextField(
+          controller: ctrl,
+          minLines: 4,
+          maxLines: 10,
+          decoration: InputDecoration(
+            helperText: contains.isEmpty ? 'Fix any mistakes.' : 'Fix any mistakes. Contains: $contains',
+            helperMaxLines: 2,
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Use')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (text == null || text.isEmpty || !mounted) return;
+    final withContains = contains.isEmpty ? text : '$text. Contains: $contains';
+    final raw2 = <String, dynamic>{
+      ...p.raw,
+      'code': p.code.isEmpty ? widget.barcode : p.code,
+      'ingredients_text': text,
+      'ingredients_text_en': text,
+      'ingredients_source': 'photo',
+      if (contains.isNotEmpty) 'allergens_from_label': contains,
+      'additives_tags': {...p.additives, ...LabelReader.additiveTags(text)}.toList(),
+      'allergens_tags': {...p.allergens, ...LabelReader.allergenTags(withContains)}.toList(),
+      if (p.analysis.isEmpty) 'ingredients_analysis_tags': LabelReader.analysisTags(withContains),
+    };
+    final updated = Product.fromOff(raw2);
+    setState(() {
+      _product = updated;
+      _score = scoreProduct(updated, prefs: AppState.I.prefs, additiveLevels: AppState.I.additiveLevels);
+    });
+    AppState.I.recordProduct(updated, scoreProduct(updated).score);
+  }
 
   @override
   void initState() {
@@ -286,12 +355,23 @@ class _ResultScreenState extends State<ResultScreen> {
           ],
         ]),
         _Section(title: 'Ingredients', children: [
-          if (p.ingredientList.isEmpty)
-            const Text('No ingredient list available.', style: TextStyle(color: Colors.black54))
-          else
+          if (p.ingredientList.isEmpty) ...[
+            const Text('No ingredient list for this product yet.', style: TextStyle(color: Colors.black54)),
+            if (!widget.fromPhoto && Ocr.available) ...[
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: _readingPhoto ? null : _ingredientsFromPhoto,
+                icon: _readingPhoto
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.photo_camera_outlined),
+                label: const Text('Take a picture of the ingredients'),
+              ),
+            ],
+          ],
+          if (p.listItems.isNotEmpty)
             ListenableBuilder(
               listenable: AppState.I,
-              builder: (context, _) => _GroupedIngredients(p.ingredientList),
+              builder: (context, _) => _GroupedIngredients(p.listItems),
             ),
         ]),
         const SizedBox(height: 16),

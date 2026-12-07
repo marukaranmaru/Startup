@@ -52,8 +52,7 @@ class Product {
   factory Product.fromOff(Map<String, dynamic> p) {
     String name = (p['product_name_en'] ?? p['product_name'] ?? '').toString().trim();
     if (name.isEmpty) name = 'Unknown product';
-    final ingredients =
-        (p['ingredients_text_en'] ?? p['ingredients_text'] ?? '').toString().trim();
+    final ingredients = _ingredientsText(p);
     final brands = (p['brands'] ?? '').toString().split(',').first.trim();
     return Product(
       code: (p['code'] ?? '').toString(),
@@ -74,6 +73,30 @@ class Product {
       analysis: _tags(p['ingredients_analysis_tags']),
       raw: p,
     );
+  }
+
+  /// The ingredients text: English first, else the main text, else any other
+  /// language, else rebuilt from Open Food Facts' parsed `ingredients` list.
+  /// (An empty English field must not hide a filled-in main one.)
+  static String _ingredientsText(Map<String, dynamic> p) {
+    String s(dynamic v) => v?.toString().trim() ?? '';
+    for (final k in ['ingredients_text_en', 'ingredients_text']) {
+      if (s(p[k]).isNotEmpty) return s(p[k]);
+    }
+    for (final e in p.entries) {
+      if (e.key.startsWith('ingredients_text_') && !e.key.contains('debug') && !e.key.contains('allergens') && s(e.value).isNotEmpty) {
+        return s(e.value);
+      }
+    }
+    final list = p['ingredients'];
+    if (list is List) {
+      final names = [
+        for (final i in list)
+          if (i is Map && s(i['text']).isNotEmpty) s(i['text']),
+      ];
+      if (names.isNotEmpty) return names.join(', ');
+    }
+    return '';
   }
 
   /// Value per 100 g / 100 ml, or null when Open Food Facts does not have it.
@@ -105,26 +128,131 @@ class Product {
   bool get isOrganic =>
       labels.any((l) => l == 'en:organic' || l == 'en:eu-organic' || l == 'en:usda-organic');
 
-  /// Ingredient list split into readable items.
-  List<String> get ingredientList {
-    if (ingredientsText.isEmpty) return const [];
+  /// Ingredient list split into readable items, one per ingredient.
+  List<String> get ingredientList => splitIngredients(ingredientsText);
+
+  /// Allergens the label declares ("Contains: eggs, milk" or Open Food Facts'
+  /// allergen tags) that the ingredient list itself does not name, e.g.
+  /// "Eggs (allergen)". Shown with the ingredients so they land in the user's lists.
+  List<String> get allergenItems {
+    final text = ingredientsText.toLowerCase();
+    final out = <String>[];
+    for (final tag in allergens) {
+      final a = allergenNames[tag] ??
+          (tag.contains(':') ? tag.substring(tag.indexOf(':') + 1) : tag).replaceAll('-', ' ');
+      if (a.isEmpty) continue;
+      final word = a.toLowerCase().replaceAll(RegExp(r's$'), '');
+      if (RegExp('(?<![a-z])${RegExp.escape(word)}(s|es)?(?![a-z])').hasMatch(text)) continue;
+      final item = '${a[0].toUpperCase()}${a.substring(1)} (allergen)';
+      if (!out.contains(item)) out.add(item);
+    }
+    return out;
+  }
+
+  /// Ingredients plus declared allergens: what gets sorted into the user's lists.
+  List<String> get listItems => [...ingredientList, ...allergenItems];
+
+  static const allergenNames = <String, String>{
+    'en:milk': 'Milk',
+    'en:eggs': 'Eggs',
+    'en:gluten': 'Wheat',
+    'en:soybeans': 'Soy',
+    'en:peanuts': 'Peanuts',
+    'en:nuts': 'Tree nuts',
+    'en:fish': 'Fish',
+    'en:crustaceans': 'Shellfish',
+    'en:molluscs': 'Shellfish',
+    'en:sesame-seeds': 'Sesame',
+    'en:mustard': 'Mustard',
+    'en:celery': 'Celery',
+    'en:lupin': 'Lupin',
+    'en:sulphur-dioxide-and-sulphites': 'Sulphites',
+  };
+
+  /// Splits an ingredients text at its commas and semicolons. Short brackets
+  /// stay with their ingredient ("Enriched flour (wheat flour, niacin)"), but a
+  /// long sub-list ("Frosting (sugar, palm oil, water, corn syrup, ...)") or a
+  /// bracket that never closes (common in photos) is split into its own
+  /// ingredients too, so a whole list never ends up as one piece.
+  static List<String> splitIngredients(String text) {
+    var t = text.replaceAll('_', '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    t = t.replaceFirst(RegExp(r'^ingredients?\s*[:;.]?\s*', caseSensitive: false), '');
+    if (t.isEmpty) return const [];
+    final out = <String>[];
+    for (final piece in _topLevel(t)) {
+      out.addAll(_expand(piece));
+    }
+    return out.where((s) => s.isNotEmpty).toList();
+  }
+
+  static const _open = '([{';
+  static const _close = ')]}';
+
+  /// Splits at commas/semicolons outside brackets.
+  static List<String> _topLevel(String t) {
     final out = <String>[];
     var depth = 0;
     final buf = StringBuffer();
-    for (final ch in ingredientsText.split('')) {
-      if (ch == '(' || ch == '[') depth++;
-      if (ch == ')' || ch == ']') depth = depth > 0 ? depth - 1 : 0;
+    for (final ch in t.split('')) {
+      if (_open.contains(ch)) depth++;
+      if (_close.contains(ch)) depth = depth > 0 ? depth - 1 : 0;
       if ((ch == ',' || ch == ';') && depth == 0) {
-        final s = buf.toString().trim();
-        if (s.isNotEmpty) out.add(s);
+        out.add(buf.toString());
         buf.clear();
       } else {
         buf.write(ch);
       }
     }
-    final last = buf.toString().trim().replaceAll(RegExp(r'\.$'), '');
-    if (last.isNotEmpty) out.add(last);
-    return out.map((s) => s.replaceAll('_', '')).toList();
+    out.add(buf.toString());
+    return out;
+  }
+
+  static String _tidy(String s) {
+    var x = s.trim();
+    x = x.replaceAll(RegExp(r'^[\s:;.,*]+|[\s:;.,*]+$'), '');
+    // "contains 2% or less of: salt" -> "salt"
+    x = x.replaceFirst(
+        RegExp(r'^(and\s+)?(contains\s+)?(less than\s+\d+(\.\d+)?\s*%|\d+(\.\d+)?\s*%\s+or\s+less)\s+(of\s*)?(each\s+of\s*)?(the\s+following\s*)?[:\s]*',
+            caseSensitive: false),
+        '');
+    x = x.replaceFirst(RegExp(r'^and\s+', caseSensitive: false), '');
+    return x.trim();
+  }
+
+  static List<String> _expand(String piece) {
+    final p = _tidy(piece);
+    if (p.isEmpty) return const [];
+    var openAt = -1;
+    for (var i = 0; i < p.length; i++) {
+      if (_open.contains(p[i])) {
+        openAt = i;
+        break;
+      }
+    }
+    if (openAt < 0) return [p];
+    var depth = 0;
+    var closeAt = -1;
+    for (var i = openAt; i < p.length; i++) {
+      if (_open.contains(p[i])) depth++;
+      if (_close.contains(p[i])) {
+        depth--;
+        if (depth == 0) {
+          closeAt = i;
+          break;
+        }
+      }
+    }
+    final inner = p.substring(openAt + 1, closeAt < 0 ? p.length : closeAt);
+    final innerParts = splitIngredients(inner);
+    final unclosed = closeAt < 0;
+    if (!unclosed && innerParts.length <= 3) return [p];
+    final head = _tidy(p.substring(0, openAt));
+    final tail = unclosed ? '' : p.substring(closeAt + 1);
+    return [
+      if (head.isNotEmpty) head,
+      ...innerParts,
+      if (tail.trim().isNotEmpty) ...splitIngredients(tail),
+    ];
   }
 }
 

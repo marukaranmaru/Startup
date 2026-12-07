@@ -6,7 +6,7 @@ import '../services/demo_data.dart';
 import 'foods_screen.dart';
 import 'filters_screen.dart';
 import 'history_screen.dart';
-import 'label_scan_screen.dart';
+import 'label_camera_screen.dart';
 import 'profile_screen.dart';
 import 'result_screen.dart';
 import 'scanner_screen.dart';
@@ -63,14 +63,16 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (code == ScannerScreen.usePhotos) {
-      _openPhotos();
+      // Give the barcode scanner a moment to let go of the camera.
+      await Future.delayed(const Duration(milliseconds: 350));
+      if (mounted) _openPhotos();
     } else {
       _open(code);
     }
   }
 
-  void _openPhotos() =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LabelScanScreen()));
+  /// No barcode: opens the camera straight away (ingredients, then nutrition facts).
+  void _openPhotos() => openLabelScan(context);
 
   @override
   Widget build(BuildContext context) {

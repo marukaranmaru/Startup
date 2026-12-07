@@ -8,7 +8,7 @@ class ScannerScreen extends StatefulWidget {
   final bool listQr;
   const ScannerScreen({super.key, this.listQr = false});
 
-  /// Returned instead of a barcode when the user picks "No barcode? Use photos".
+  /// Returned instead of a barcode when the user picks "No barcode? Take a picture".
   static const usePhotos = '__photos__';
 
   @override
@@ -89,29 +89,35 @@ class _ScannerScreenState extends State<ScannerScreen> {
           Positioned(
             left: 24,
             right: 24,
-            bottom: 120,
+            bottom: 60,
             child: Text(
               widget.listQr ? 'Point at the QR code of a shared list' : 'Line the barcode up inside the frame',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white, fontSize: 16),
+              style: const TextStyle(color: Colors.white, fontSize: 16),
             ),
           ),
+          // No barcode? Big, bright button just above the barcode frame.
           if (!widget.listQr)
-          Positioned(
-            left: 24,
-            right: 24,
-            bottom: 40,
-            child: Center(
-              child: FilledButton.tonalIcon(
+            Positioned(
+              left: 20,
+              right: 20,
+              top: MediaQuery.of(context).padding.top + kToolbarHeight + 12,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: Theme.of(context).colorScheme.primary,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ),
                 onPressed: () {
                   _done = true;
                   Navigator.of(context).pop(ScannerScreen.usePhotos);
                 },
-                icon: const Icon(Icons.photo_camera_outlined),
-                label: const Text('No barcode? Photograph the label'),
+                icon: const Icon(Icons.photo_camera_rounded, size: 26),
+                label: const Text('No barcode? Take a picture of the ingredients'),
               ),
             ),
-          ),
         ],
       ),
     );

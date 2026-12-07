@@ -9,7 +9,10 @@ import 'result_screen.dart';
 /// For packages without a barcode: photograph the ingredients list (and,
 /// optionally, the nutrition facts), check the text the phone read, then score it.
 class LabelScanScreen extends StatefulWidget {
-  const LabelScanScreen({super.key});
+  /// Photos already taken on the label camera; read as soon as the page opens.
+  final String? ingredientsPhoto;
+  final String? nutritionPhoto;
+  const LabelScanScreen({super.key, this.ingredientsPhoto, this.nutritionPhoto});
 
   @override
   State<LabelScanScreen> createState() => _LabelScanScreenState();
@@ -22,6 +25,20 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
   NutritionRead? _nutrition;
   bool _readingIngredients = false;
   bool _readingNutrition = false;
+  /// The label's "Contains: ..." allergen statement, read from the ingredients photo.
+  String _contains = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final i = widget.ingredientsPhoto, n = widget.nutritionPhoto;
+    if (i == null && n == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (i != null) _readIngredientsFrom(() async => Ocr.read(i));
+      if (n != null) _readNutritionFrom(() async => Ocr.read(n));
+    });
+  }
 
   @override
   void dispose() {
@@ -37,12 +54,15 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     return Ocr.read(file.path);
   }
 
-  Future<void> _readIngredients(ImageSource source) async {
+  Future<void> _readIngredients(ImageSource source) => _readIngredientsFrom(() => _photoText(source));
+
+  Future<void> _readIngredientsFrom(Future<String?> Function() read) async {
     setState(() => _readingIngredients = true);
     try {
-      final text = await _photoText(source);
+      final text = await read();
       if (text == null || !mounted) return;
       final found = LabelReader.extractIngredients(text);
+      _contains = LabelReader.extractContains(text);
       if (found.isEmpty) {
         _toast('No text found. Try again closer, with good light and the list flat.');
       } else {
@@ -55,10 +75,12 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     }
   }
 
-  Future<void> _readNutrition(ImageSource source) async {
+  Future<void> _readNutrition(ImageSource source) => _readNutritionFrom(() => _photoText(source));
+
+  Future<void> _readNutritionFrom(Future<String?> Function() read) async {
     setState(() => _readingNutrition = true);
     try {
-      final text = await _photoText(source);
+      final text = await read();
       if (text == null || !mounted) return;
       _setNutrition(LabelReader.parseNutrition(text));
     } catch (e) {
@@ -85,10 +107,11 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
   }
 
   void _useSample() {
+    const label = 'INGREDIENTS: Whole grain oats, sugar, canola oil, rice flour, honey, salt, '
+        'soy lecithin, natural flavor, BHT for freshness. CONTAINS: SOY.';
     _name.text = 'Sample granola bar';
-    _ingredients.text = LabelReader.extractIngredients(
-        'INGREDIENTS: Whole grain oats, sugar, canola oil, rice flour, honey, salt, '
-        'soy lecithin, natural flavor, BHT for freshness. CONTAINS: SOY.');
+    _ingredients.text = LabelReader.extractIngredients(label);
+    _contains = LabelReader.extractContains(label);
     _setNutrition(LabelReader.parseNutrition('Nutrition Facts\nServing size 2 bars (42g)\nCalories 190\n'
         'Total Fat 7g\nSaturated Fat 1g\nSodium 180mg\nDietary Fiber 2g\nTotal Sugars 11g\nProtein 3g'));
   }
@@ -103,6 +126,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     final product = LabelReader.buildProduct(
       name: _name.text,
       ingredients: ingredients,
+      contains: _contains,
       nutrition: _nutrition,
       servingGrams: grams,
     );
@@ -143,8 +167,10 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
               minLines: 3,
               maxLines: 8,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: 'The ingredients the phone reads show here. Fix any mistakes, or type them.',
+                helperText: _contains.isEmpty ? null : 'Contains: $_contains',
+                helperMaxLines: 2,
               ),
             ),
           ),
