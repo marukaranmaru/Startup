@@ -47,7 +47,7 @@ The camera scanner screen isn't shown because it needs a real phone camera.
 | History | All your scans with their scores and your average score |
 | Profile | Name, plus diet and allergy settings that drive the warnings. Sign out |
 
-**Product catalogue:** every product anyone scans (guests too) is saved once per barcode in the `products` table, with the full Open Food Facts record, a scan count, and first/last scan times. It is written in the background, so scanning never waits on it.
+**Product catalogue:** every product anyone scans (guests too) is saved once per barcode in the `products` table, with the full Open Food Facts record, a scan count, and first/last scan times. Its ingredients go into an `ingredients` table (one row per ingredient, with diet: vegan / vegetarian / non-vegetarian / unknown, palm oil, additive and E-number, added sugar, likely allergens, product count) linked through `product_ingredients`. It is all written in one background call, so scanning never waits on it.
 
 **Guest vs signed in:** guests can scan everything, but their history only lasts until the app closes. Signed-in users get history and profile saved in Supabase, so they come back on any device.
 

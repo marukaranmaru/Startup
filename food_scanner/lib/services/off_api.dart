@@ -17,7 +17,7 @@ class OffApi {
   /// Extra details we keep in our own product catalogue (fetched for the scanned product only).
   static const _detailFields = '$_fields,nutriscore_grade,nova_group,ecoscore_grade,countries_tags,'
       'stores,origins,manufacturing_places,packaging_tags,traces_tags,image_ingredients_url,'
-      'image_nutrition_url,last_modified_t';
+      'image_nutrition_url,last_modified_t,ingredients';
   static const _headers = {'User-Agent': 'FoodScanner/0.1 (Flutter; github.com/marukaranmaru)'};
 
   /// Returns null when the barcode is not in the database.

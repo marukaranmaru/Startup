@@ -146,7 +146,12 @@ class AppState extends ChangeNotifier {
     if (!AppConfig.hasSupabase || p.raw.isEmpty || p.code.isEmpty) return;
     try {
       await _db.rpc('record_product_scan',
-          params: {'p_barcode': p.code, 'p_data': p.raw, 'p_score': score});
+          params: {
+        'p_barcode': p.code,
+        'p_data': p.raw,
+        'p_score': score,
+        'p_ingredients': p.ingredientList,
+      });
     } catch (err) {
       debugPrint('Saving product to catalogue failed: $err');
     }
