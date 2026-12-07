@@ -14,6 +14,8 @@ class Product {
   final List<String> categories; // e.g. ["en:beverages", ...]
   final List<String> allergens; // e.g. ["en:milk"]
   final List<String> analysis; // ingredients_analysis_tags, e.g. ["en:non-vegan"]
+  /// The Open Food Facts record exactly as received (saved to our product catalogue).
+  final Map<String, dynamic> raw;
 
   const Product({
     required this.code,
@@ -30,6 +32,7 @@ class Product {
     required this.categories,
     required this.allergens,
     required this.analysis,
+    this.raw = const {},
   });
 
   static List<String> _tags(dynamic v) =>
@@ -69,6 +72,7 @@ class Product {
       categories: _tags(p['categories_tags']),
       allergens: _tags(p['allergens_tags']),
       analysis: _tags(p['ingredients_analysis_tags']),
+      raw: p,
     );
   }
 

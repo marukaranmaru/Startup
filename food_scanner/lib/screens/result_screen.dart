@@ -52,6 +52,7 @@ class _ResultScreenState extends State<ResultScreen> {
         _score = sc;
         _loading = false;
       });
+      AppState.I.recordProduct(p, sc.score);
       AppState.I.addScan(ScanEntry(
         barcode: p.code.isEmpty ? widget.barcode : p.code,
         productName: p.name,

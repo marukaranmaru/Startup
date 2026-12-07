@@ -47,6 +47,8 @@ The camera scanner screen isn't shown because it needs a real phone camera.
 | History | All your scans with their scores and your average score |
 | Profile | Name, plus diet and allergy settings that drive the warnings. Sign out |
 
+**Product catalogue:** every product anyone scans (guests too) is saved once per barcode in the `products` table, with the full Open Food Facts record, a scan count, and first/last scan times. It is written in the background, so scanning never waits on it.
+
 **Guest vs signed in:** guests can scan everything, but their history only lasts until the app closes. Signed-in users get history and profile saved in Supabase, so they come back on any device.
 
 ## How the score works
@@ -100,7 +102,7 @@ under **Artifacts** as `food-scanner-apk` (a zip).
 Without Supabase keys the app still works in guest mode. To turn on accounts:
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor**, paste in `supabase/schema.sql`, and click **Run**.
+2. Open **SQL Editor**, paste in `supabase/schema.sql`, and click **Run**. (Run it again after updates; it only adds what is missing.)
 3. Under **Project Settings > API**, copy the **Project URL** and the **anon public** key.
 4. On GitHub, go to this repo's **Settings > Secrets and variables > Actions** and add `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The next APK build will include them.
 5. Optional: to let people sign in straight after signing up, turn off **Authentication > Providers > Email > Confirm email**. Otherwise they confirm by email first.

@@ -140,6 +140,18 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Saves the scanned product to the shared product catalogue (guests too).
+  /// Fire-and-forget: one small background call, the screen never waits for it.
+  Future<void> recordProduct(Product p, int score) async {
+    if (!AppConfig.hasSupabase || p.raw.isEmpty || p.code.isEmpty) return;
+    try {
+      await _db.rpc('record_product_scan',
+          params: {'p_barcode': p.code, 'p_data': p.raw, 'p_score': score});
+    } catch (err) {
+      debugPrint('Saving product to catalogue failed: $err');
+    }
+  }
+
   Future<void> addScan(ScanEntry e) async {
     history.removeWhere((h) => h.barcode == e.barcode);
     history.insert(0, e);

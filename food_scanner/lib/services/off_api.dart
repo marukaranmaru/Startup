@@ -14,12 +14,16 @@ class OffApi {
       'code,product_name,product_name_en,brands,image_front_url,image_front_small_url,quantity,serving_size,serving_quantity,'
       'ingredients_text,ingredients_text_en,nutriments,additives_tags,labels_tags,'
       'categories_tags,allergens_tags,ingredients_analysis_tags';
+  /// Extra details we keep in our own product catalogue (fetched for the scanned product only).
+  static const _detailFields = '$_fields,nutriscore_grade,nova_group,ecoscore_grade,countries_tags,'
+      'stores,origins,manufacturing_places,packaging_tags,traces_tags,image_ingredients_url,'
+      'image_nutrition_url,last_modified_t';
   static const _headers = {'User-Agent': 'FoodScanner/0.1 (Flutter; github.com/marukaranmaru)'};
 
   /// Returns null when the barcode is not in the database.
   static Future<Product?> fetch(String barcode) async {
     if (AppConfig.demo) return DemoData.product(barcode);
-    final uri = Uri.parse('$_base/api/v2/product/$barcode.json?fields=$_fields');
+    final uri = Uri.parse('$_base/api/v2/product/$barcode.json?fields=$_detailFields');
     final res = await http.get(uri, headers: _headers).timeout(const Duration(seconds: 15));
     if (res.statusCode == 404) return null;
     if (res.statusCode != 200) {
