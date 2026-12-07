@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/additives.dart';
 import '../services/app_state.dart';
 import '../services/ingredient_filters.dart';
+import '../services/ingredient_info.dart';
 import '../widgets/mic_button.dart';
 
 /// "My ingredient lists": the user's own lists (Non-veg, Egg, Dairy, Vegetarian,
@@ -258,6 +259,28 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
   final _word = TextEditingController();
   final _highlightKey = GlobalKey();
 
+  /// 'move' or 'copy' while the user is picking ingredients; null otherwise.
+  String? _mode;
+  final _selected = <String>{};
+
+  void _startSelect(String mode) => setState(() {
+        _mode = mode;
+        _selected.clear();
+      });
+
+  void _endSelect() => setState(() {
+        _mode = null;
+        _selected.clear();
+      });
+
+  Future<void> _next(IngredientFilter f) async {
+    if (_selected.isEmpty) return;
+    final move = _mode == 'move';
+    final terms = _selected.toList()..sort();
+    final done = await moveOrCopyIngredients(context, terms: terms, from: f, move: move);
+    if (done) _endSelect();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -372,7 +395,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                         'taken out of the other lists, and protect plant foods like "peanut butter" '
                         'from matching "butter".'
                     : 'Ingredients that contain any of these words go in ${f.name}. '
-                        'A word can be in more than one list. Tap a word to move or copy it to another list.',
+                        'A word can be in more than one list. Tap a word to learn about it; use Move or Copy to send words to other lists.',
                 style: const TextStyle(color: Colors.black54),
               ),
               const SizedBox(height: 14),
@@ -411,24 +434,83 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                 ),
               ),
               const SizedBox(height: 14),
+              if (terms.isNotEmpty && _mode == null)
+                Row(children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.drive_file_move_outline),
+                      label: const Text('Move'),
+                      onPressed: () => _startSelect('move'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      icon: const Icon(Icons.copy_rounded),
+                      label: const Text('Copy'),
+                      onPressed: () => _startSelect('copy'),
+                    ),
+                  ),
+                ]),
+              if (_mode != null)
+                Container(
+                  padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+                  decoration: BoxDecoration(
+                    color: Color(f.color).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(children: [
+                    Expanded(
+                      child: Text(
+                        _selected.isEmpty
+                            ? 'Select the ingredients to ${_mode == 'move' ? 'move' : 'copy'}'
+                            : '${_selected.length} selected',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => setState(() {
+                        if (_selected.length == terms.length) {
+                          _selected.clear();
+                        } else {
+                          _selected.addAll(terms);
+                        }
+                      }),
+                      child: Text(_selected.length == terms.length ? 'None' : 'All'),
+                    ),
+                    TextButton(onPressed: _endSelect, child: const Text('Cancel')),
+                    FilledButton(
+                      onPressed: _selected.isEmpty ? null : () => _next(f),
+                      child: const Text('Next'),
+                    ),
+                  ]),
+                ),
+              const SizedBox(height: 10),
               if (terms.isEmpty)
                 const Text('No words yet.', style: TextStyle(color: Colors.black45))
               else
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   for (final t in terms)
-                    t == widget.highlight
+                    _mode != null
+                        ? FilterChip(
+                            label: Text(t),
+                            selected: _selected.contains(t),
+                            selectedColor: Color(f.color).withValues(alpha: 0.25),
+                            onSelected: (on) => setState(() => on ? _selected.add(t) : _selected.remove(t)),
+                          )
+                        : t == widget.highlight
                         ? InputChip(
                             key: _highlightKey,
                             label: Text(t, style: const TextStyle(fontWeight: FontWeight.w800)),
                             backgroundColor: const Color(0xFFFFE082),
                             side: BorderSide(color: Color(f.color), width: 2),
-                            onPressed: () => showIngredientActionsSheet(context, term: t, from: f),
+                            onPressed: () => showIngredientInfoSheet(context, term: t, from: f),
                             onDeleted: () => _removeWord(t),
                           )
                         : InputChip(
                             label: Text(t),
                             backgroundColor: Color(f.color).withValues(alpha: 0.1),
-                            onPressed: () => showIngredientActionsSheet(context, term: t, from: f),
+                            onPressed: () => showIngredientInfoSheet(context, term: t, from: f),
                             onDeleted: () => _removeWord(t),
                           ),
                 ]),
@@ -476,122 +558,219 @@ Future<void> showAdditiveLevelSheet(BuildContext context, AdditiveInfo a) async 
   await AppState.I.setAdditiveLevel(a.key, r == appLevel ? null : r);
 }
 
-/// Tap on an ingredient in a product: move or copy it to another list.
-Future<void> showMoveIngredientSheet(BuildContext context, IngredientMatch m) =>
-    showIngredientActionsSheet(context, term: IngredientFilters.termFor(m), from: m.filter, label: m.text);
+/// Tap on an ingredient in a product: what it is.
+Future<void> showIngredientMatchInfo(BuildContext context, IngredientMatch m) =>
+    showIngredientInfoSheet(context, term: IngredientFilters.termFor(m), from: m.filter, label: m.text);
 
-/// Move or copy one ingredient word from the list [from] to another list (or a
-/// new one), then says where it is now. Applies to every product, for this user only.
-Future<void> showIngredientActionsSheet(BuildContext context,
+/// A short description of one ingredient: which of the user's lists it is in,
+/// its additive details if it is one, and a summary from Wikipedia.
+Future<void> showIngredientInfoSheet(BuildContext context,
     {required String term, required IngredientFilter from, String? label}) async {
   final t = IngredientFilters.clean(term);
   if (t.isEmpty) return;
-  final inLists = IngredientFilters.listsWith(AppState.I.filters, t).map((f) => f.name).toList();
-  if (!inLists.contains(from.name)) inLists.insert(0, from.name); // Vegan holds it without naming it
-  final action = await showModalBottomSheet<String>(
-    context: context,
-    showDragHandle: true,
-    builder: (context) => SafeArea(
-      child: ListView(shrinkWrap: true, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-          child: Text(label ?? t, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Text(
-            '"$t" is in ${inLists.join(', ')}. Changes apply to every product, for you only.',
-            style: const TextStyle(color: Colors.black54),
-          ),
-        ),
-        ListTile(
-          leading: const Icon(Icons.drive_file_move_outline),
-          title: const Text('Move'),
-          subtitle: Text('Take it out of ${from.name} and put it in another list'),
-          onTap: () => Navigator.of(context).pop('move'),
-        ),
-        ListTile(
-          leading: const Icon(Icons.copy_rounded),
-          title: const Text('Copy'),
-          subtitle: Text('Keep it in ${from.name} and also add it to another list'),
-          onTap: () => Navigator.of(context).pop('copy'),
-        ),
-        ListTile(
-          leading: const Icon(Icons.tune_rounded),
-          title: const Text('Edit my lists'),
-          onTap: () => Navigator.of(context).pop('edit'),
-        ),
-      ]),
-    ),
-  );
-  if (action == null || !context.mounted) return;
-  if (action == 'edit') {
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FiltersScreen()));
-    return;
-  }
-  final move = action == 'move';
-
-  // Pick the list: every current list except this one, or a new list.
-  final target = await showModalBottomSheet<String>(
+  final lists = IngredientFilters.listsWith(AppState.I.filters, t);
+  if (!lists.any((f) => f.id == from.id)) lists.insert(0, from); // Vegan holds it without naming it
+  final additive = additiveForIngredient(t);
+  final info = IngredientInfoApi.fetch(t);
+  await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (context) => SafeArea(
-      child: ListView(shrinkWrap: true, children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-          child: Text('${move ? 'Move' : 'Copy'} "$t" to…',
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        ),
-        for (final f in AppState.I.filters)
-          if (f.id != from.id)
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 16), children: [
+          Text(label ?? (t[0].toUpperCase() + t.substring(1)),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+          if (label != null && label.toLowerCase() != t)
+            Text('Matched word: "$t"', style: const TextStyle(color: Colors.black45, fontSize: 12)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final f in lists)
+              Chip(
+                avatar: CircleAvatar(radius: 6, backgroundColor: Color(f.color)),
+                label: Text(f.name),
+                visualDensity: VisualDensity.compact,
+              ),
+          ]),
+          if (additive != null) ...[
+            const SizedBox(height: 12),
+            Text('${additive.code}: ${additive.name}', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text('${additive.purpose} · ${additive.risk.label}', style: const TextStyle(color: Colors.black54)),
+            const SizedBox(height: 2),
+            Text(additive.note),
+          ],
+          const SizedBox(height: 12),
+          FutureBuilder<IngredientInfo?>(
+            future: info,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+                );
+              }
+              final i = snap.data;
+              if (i == null) {
+                return const Text('No description found for this ingredient.',
+                    style: TextStyle(color: Colors.black45));
+              }
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (i.description != null && i.description!.isNotEmpty)
+                  Text(i.description![0].toUpperCase() + i.description!.substring(1),
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                Text(i.extract, maxLines: 8, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 4),
+                Text('From Wikipedia: ${i.title}', style: const TextStyle(color: Colors.black45, fontSize: 12)),
+              ]);
+            },
+          ),
+        ]),
+      ),
+    ),
+  );
+}
+
+
+/// Asks which list(s) to send [terms] to, then moves or copies them.
+/// Move: pick one list. Copy: pick one or more lists. Either can make a new list.
+/// Shows a message saying where the ingredients are now. Returns true if done.
+Future<bool> moveOrCopyIngredients(BuildContext context,
+    {required List<String> terms, required IngredientFilter from, required bool move}) async {
+  final ts = [for (final t in terms) IngredientFilters.clean(t)]..removeWhere((t) => t.isEmpty);
+  if (ts.isEmpty) return false;
+  const newId = '__new__';
+  final what = ts.length == 1 ? '"${ts.first}"' : '${ts.length} ingredients';
+  final others = [for (final f in AppState.I.filters) if (f.id != from.id) f];
+  bool hasAll(IngredientFilter f) => ts.every(f.terms.contains);
+
+  List<String>? targets;
+  if (move) {
+    final id = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text('Move $what to…', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          ),
+          for (final f in others)
             ListTile(
               leading: CircleAvatar(radius: 8, backgroundColor: Color(f.color)),
               title: Text(f.name),
-              trailing: f.terms.contains(t)
-                  ? const Text('Already here', style: TextStyle(color: Colors.black45))
-                  : null,
-              enabled: move || !f.terms.contains(t),
+              trailing: hasAll(f) ? const Text('Already here', style: TextStyle(color: Colors.black45)) : null,
               onTap: () => Navigator.of(context).pop(f.id),
             ),
-        ListTile(
-          leading: const Icon(Icons.add_rounded),
-          title: const Text('New list'),
-          onTap: () => Navigator.of(context).pop('__new__'),
+          ListTile(
+            leading: const Icon(Icons.add_rounded),
+            title: const Text('New list'),
+            onTap: () => Navigator.of(context).pop(newId),
+          ),
+        ]),
+      ),
+    );
+    if (id != null) targets = [id];
+  } else {
+    final picked = <String>{};
+    targets = await showModalBottomSheet<List<String>>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheet) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: Text('Copy $what to…', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: Text('Pick one or more lists.', style: TextStyle(color: Colors.black54)),
+            ),
+            Flexible(
+              child: ListView(shrinkWrap: true, children: [
+                for (final f in others)
+                  CheckboxListTile(
+                    controlAffinity: ListTileControlAffinity.leading,
+                    secondary: CircleAvatar(radius: 8, backgroundColor: Color(f.color)),
+                    title: Text(f.name),
+                    subtitle: hasAll(f) ? const Text('Already here') : null,
+                    value: hasAll(f) || picked.contains(f.id),
+                    onChanged: hasAll(f)
+                        ? null
+                        : (on) => setSheet(() => on == true ? picked.add(f.id) : picked.remove(f.id)),
+                  ),
+                CheckboxListTile(
+                  controlAffinity: ListTileControlAffinity.leading,
+                  secondary: const Icon(Icons.add_rounded),
+                  title: const Text('New list'),
+                  value: picked.contains(newId),
+                  onChanged: (on) => setSheet(() => on == true ? picked.add(newId) : picked.remove(newId)),
+                ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: picked.isEmpty ? null : () => Navigator.of(context).pop(picked.toList()),
+                  child: Text(picked.isEmpty ? 'Copy' : 'Copy to ${picked.length} ${picked.length == 1 ? 'list' : 'lists'}'),
+                ),
+              ),
+            ),
+          ]),
         ),
-      ]),
-    ),
-  );
-  if (target == null || !context.mounted) return;
+      ),
+    );
+  }
+  if (targets == null || targets.isEmpty || !context.mounted) return false;
 
   var filters = AppState.I.filters;
-  var toId = target;
-  if (target == '__new__') {
-    final name = await _askText(context, title: 'New list', label: 'List name', hint: 'e.g. Avoid');
-    if (name == null || name.trim().isEmpty || !context.mounted) return;
-    final f = IngredientFilters.newList(filters, name);
-    filters = IngredientFilters.withList(filters, f);
-    toId = f.id;
+  final toIds = <String>[];
+  for (final id in targets) {
+    if (id == newId) {
+      final name = await _askText(context, title: 'New list', label: 'List name', hint: 'e.g. Avoid');
+      if (name == null || name.trim().isEmpty || !context.mounted) return false;
+      final f = IngredientFilters.newList(filters, name);
+      filters = IngredientFilters.withList(filters, f);
+      toIds.add(f.id);
+    } else {
+      toIds.add(id);
+    }
   }
-  if (move) {
-    filters = IngredientFilters.moveTerm(filters, t, toId, fromId: from.id);
-  } else {
-    // Vegan holds words no list names without listing them; name it there so
-    // the copy keeps it in Vegan too.
-    if (from.catchAll) filters = IngredientFilters.copyTerm(filters, t, from.id);
-    filters = IngredientFilters.copyTerm(filters, t, toId);
+  for (final t in ts) {
+    if (move) {
+      filters = IngredientFilters.moveTerm(filters, t, toIds.first, fromId: from.id);
+    } else {
+      // Vegan holds words no list names without listing them; name it there so
+      // the copy keeps it in Vegan too.
+      if (from.catchAll) filters = IngredientFilters.copyTerm(filters, t, from.id);
+      for (final id in toIds) {
+        filters = IngredientFilters.copyTerm(filters, t, id);
+      }
+    }
   }
   await AppState.I.saveFilters(filters);
-  if (!context.mounted) return;
-  final toName = AppState.I.filters.firstWhere((f) => f.id == toId).name;
-  final now = IngredientFilters.listsWith(AppState.I.filters, t).map((f) => f.name).toList();
-  final where = now.length == 1 ? 'Now in $toName.' : 'Now in ${now.length} lists: ${now.join(', ')}.';
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    duration: const Duration(seconds: 5),
-    content: Text(move
-        ? '"$t" moved from ${from.name} to $toName. $where'
-        : '"$t" copied to $toName. $where'),
-  ));
+  if (!context.mounted) return true;
+
+  final saved = AppState.I.filters;
+  final toNames = [for (final id in toIds) saved.firstWhere((f) => f.id == id).name].join(', ');
+  final String msg;
+  if (ts.length == 1) {
+    final now = IngredientFilters.listsWith(saved, ts.first).map((f) => f.name).toList();
+    final where = now.length == 1 ? 'Now in ${now.first}.' : 'Now in ${now.length} lists: ${now.join(', ')}.';
+    msg = move ? '$what moved from ${from.name} to $toNames. $where' : '$what copied to $toNames. $where';
+  } else {
+    msg = move
+        ? '$what moved from ${from.name} to $toNames: ${ts.join(', ')}.'
+        : '$what copied to $toNames (and kept in ${from.name}): ${ts.join(', ')}.';
+  }
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 6), content: Text(msg)));
+  return true;
 }
 
 Future<String?> _askText(BuildContext context,

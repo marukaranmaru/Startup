@@ -259,3 +259,17 @@ Map<String, String> additiveCodesByName() => {
       for (final e in _table.entries)
         e.value.name.replaceAll(RegExp(r'\s*\(.*?\)'), '').trim().toLowerCase(): e.key,
     };
+
+/// The additive an ingredient word names, by E-number ("e330", "E 330") or by
+/// name ("citric acid"). Null if it is not an additive in the table.
+AdditiveInfo? additiveForIngredient(String word) {
+  final w = word.toLowerCase().trim();
+  final code = _keyFor(w.replaceAll(' ', ''));
+  if (code != null) return _table[code];
+  for (final a in _table.values) {
+    final name = a.name.toLowerCase();
+    final plain = name.replaceAll(RegExp(r'\s*\(.*\)'), '');
+    if (name == w || plain == w) return a;
+  }
+  return null;
+}
