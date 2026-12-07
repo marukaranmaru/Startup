@@ -4,6 +4,7 @@ import '../config.dart';
 import '../services/app_state.dart';
 import '../services/demo_data.dart';
 import 'foods_screen.dart';
+import 'filters_screen.dart';
 import 'history_screen.dart';
 import 'label_scan_screen.dart';
 import 'profile_screen.dart';
@@ -188,6 +189,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context)
                       .push(MaterialPageRoute(builder: (_) => const FoodsScreen())),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  leading: const Icon(Icons.tune_rounded, color: Color(0xFF1E9E4A)),
+                  title: const Text('My ingredient lists', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Sort ingredients your way: Veg, Non-veg, Egg, Dairy or your own'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const FiltersScreen())),
                 ),
               ),
               const SizedBox(height: 26),

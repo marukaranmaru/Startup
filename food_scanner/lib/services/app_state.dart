@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config.dart';
 import '../models/product.dart';
 import 'demo_data.dart';
+import 'ingredient_filters.dart';
 import 'scoring.dart';
 
 /// Who is using the app, their profile, and their scan history.
@@ -26,6 +27,9 @@ class AppState extends ChangeNotifier {
   Set<String> prefs = {};
   List<ScanEntry> history = [];
 
+  /// The user's own ingredient lists (Non-veg, Egg, Dairy, Veg and any they add).
+  List<IngredientFilter> filters = IngredientFilters.defaults();
+
   bool get signedIn => userId != null;
   bool get canSaveHistory => signedIn;
 
@@ -35,6 +39,7 @@ class AppState extends ChangeNotifier {
   static const _kGuestMode = 'guest_mode';
   static const _kGuestHistory = 'guest_history';
   static const _kGuestPrefs = 'guest_prefs';
+  static const _kGuestFilters = 'guest_filters';
   static const _maxHistory = 200;
   SharedPreferences? _local;
 
@@ -158,6 +163,7 @@ class AppState extends ChangeNotifier {
       guest = true;
       history = await _readGuestHistory();
       prefs = (local?.getStringList(_kGuestPrefs) ?? const <String>[]).toSet();
+      filters = IngredientFilters.decode(local?.getString(_kGuestFilters)) ?? IngredientFilters.defaults();
       notifyListeners();
     }
   }
@@ -171,6 +177,13 @@ class AppState extends ChangeNotifier {
       if (profile != null) {
         fullName = (profile['full_name'] ?? '').toString();
         prefs = ((profile['diet_prefs'] as List?) ?? []).map((e) => e.toString()).toSet();
+      }
+      final saved = IngredientFilters.decode(profile?['ingredient_filters']);
+      if (saved != null) {
+        filters = saved;
+      } else if (IngredientFilters.encode(filters) != IngredientFilters.encode(IngredientFilters.defaults())) {
+        // First sign-in after changing the lists as a guest: keep those changes.
+        await _db.from('profiles').upsert({'id': user.id, 'ingredient_filters': jsonDecode(IngredientFilters.encode(filters))});
       }
       final rows = await _db
           .from('scans')
@@ -197,7 +210,9 @@ class AppState extends ChangeNotifier {
     () async {
       await _setGuestMode(true);
       history = await _readGuestHistory();
-      prefs = ((await _store())?.getStringList(_kGuestPrefs) ?? const <String>[]).toSet();
+      final local = await _store();
+      prefs = (local?.getStringList(_kGuestPrefs) ?? const <String>[]).toSet();
+      filters = IngredientFilters.decode(local?.getString(_kGuestFilters)) ?? IngredientFilters.defaults();
       notifyListeners();
     }();
   }
@@ -262,6 +277,7 @@ class AppState extends ChangeNotifier {
     fullName = '';
     prefs = {};
     history = [];
+    filters = IngredientFilters.defaults();
     guest = false;
     notifyListeners();
     await _setGuestMode(false);
@@ -281,6 +297,28 @@ class AppState extends ChangeNotifier {
         'diet_prefs': newPrefs.toList(),
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
+    }
+  }
+
+  /// Saves the user's ingredient lists: in their account when signed in,
+  /// on the phone as a guest.
+  Future<void> saveFilters(List<IngredientFilter> list) async {
+    filters = IngredientFilters.normalise(list);
+    notifyListeners();
+    if (AppConfig.demo) return;
+    if (!signedIn) {
+      await (await _store())?.setString(_kGuestFilters, IngredientFilters.encode(filters));
+    }
+    if (AppConfig.hasSupabase && signedIn) {
+      try {
+        await _db.from('profiles').upsert({
+          'id': userId,
+          'ingredient_filters': jsonDecode(IngredientFilters.encode(filters)),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        });
+      } catch (e) {
+        debugPrint('Saving ingredient lists failed: $e');
+      }
     }
   }
 

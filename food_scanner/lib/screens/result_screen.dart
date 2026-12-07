@@ -4,9 +4,11 @@ import '../models/product.dart';
 import '../services/additives.dart';
 import '../services/app_state.dart';
 import '../services/catalog.dart';
+import '../services/ingredient_filters.dart';
 import '../services/off_api.dart';
 import '../services/scoring.dart';
 import '../widgets/score_badge.dart';
+import 'filters_screen.dart';
 
 class ResultScreen extends StatefulWidget {
   final String barcode;
@@ -263,17 +265,10 @@ class _ResultScreenState extends State<ResultScreen> {
           if (p.ingredientList.isEmpty)
             const Text('No ingredient list available.', style: TextStyle(color: Colors.black54))
           else
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              for (final i in p.ingredientList)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F3EE),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(i, style: const TextStyle(fontSize: 13)),
-                ),
-            ]),
+            ListenableBuilder(
+              listenable: AppState.I,
+              builder: (context, _) => _GroupedIngredients(p.ingredientList),
+            ),
         ]),
         const SizedBox(height: 16),
         Text(
@@ -513,4 +508,59 @@ class _RiskLegend extends StatelessWidget {
             ),
         ]),
       );
+}
+
+/// Ingredients sorted into the user's own lists (Non-veg, Egg, Dairy, Veg...).
+/// Tap an ingredient to move it to another list.
+class _GroupedIngredients extends StatelessWidget {
+  final List<String> ingredients;
+  const _GroupedIngredients(this.ingredients);
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = IngredientFilters.group(ingredients, AppState.I.filters);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (final (f, items) in groups) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 6),
+          child: Row(children: [
+            Container(width: 10, height: 10, decoration: BoxDecoration(color: Color(f.color), shape: BoxShape.circle)),
+            const SizedBox(width: 8),
+            Text('${f.name} (${items.length})',
+                style: TextStyle(fontWeight: FontWeight.w700, color: Color(f.color))),
+          ]),
+        ),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final m in items)
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => showMoveIngredientSheet(context, m),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Color(f.color).withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Color(f.color).withValues(alpha: 0.35)),
+                ),
+                child: Text(m.text, style: const TextStyle(fontSize: 13)),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 6),
+      ],
+      const SizedBox(height: 4),
+      Row(children: [
+        const Expanded(
+          child: Text('Tap an ingredient to move it to another list.',
+              style: TextStyle(color: Colors.black45, fontSize: 12)),
+        ),
+        TextButton.icon(
+          onPressed: () =>
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FiltersScreen())),
+          icon: const Icon(Icons.tune_rounded, size: 18),
+          label: const Text('My lists'),
+        ),
+      ]),
+    ]);
+  }
 }

@@ -9,6 +9,10 @@ create table if not exists public.profiles (
   updated_at  timestamptz not null default now()
 );
 
+-- The user's own ingredient lists (Non-veg, Egg, Dairy, Veg and any they add),
+-- as JSON: [{"id","name","color","terms":[...],"catch_all"}]. Null = the app's defaults.
+alter table public.profiles add column if not exists ingredient_filters jsonb;
+
 create table if not exists public.scans (
   id            bigint generated always as identity primary key,
   user_id       uuid not null references auth.users(id) on delete cascade,

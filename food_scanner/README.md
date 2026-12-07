@@ -44,16 +44,19 @@ The camera scanner screen isn't shown because it needs a real phone camera.
 | Home | Big **Scan** button, type a barcode by hand, **No barcode? Photograph the ingredients**, recent scans |
 | Scanner | Camera barcode reader (EAN-13, EAN-8, UPC-A/E, Code 128), torch, camera switch, and a **No barcode? Photograph the label** button |
 | No barcode | For packages without a barcode. **1.** Photograph the ingredients list (camera or gallery); the text the phone reads is shown so you can fix mistakes or type it. **2.** Optionally photograph the Nutrition Facts panel; the values read are shown, with the serving size in grams. Add a name if you like, then **Check how healthy it is** opens the usual result (score, suggestions, nutrition facts, additives, ingredients, diet and allergy warnings). Not saved to history or the catalogue, since there is no barcode |
-| Result | Score ring, score breakdown, suggestions, **healthier alternatives** (with why each is better), nutrition facts **per serving** (matches the US label) and per 100 g/ml, listed **worst first: red, then orange, then green**, **additives in plain words** (code and name, what it does, a one-line note and its concern level, with a key explaining the levels), ingredients |
+| Result | Score ring, score breakdown, suggestions, **healthier alternatives** (with why each is better), nutrition facts **per serving** (matches the US label) and per 100 g/ml, listed **worst first: red, then orange, then green**, **ingredients sorted into your lists** (tap one to move it), **additives in plain words** (code and name, what it does, a one-line note and its concern level, with a key explaining the levels), ingredients |
 | Food Explorer | Every product anyone has scanned (from the shared `products` table), with its score and verdict, brand, category, Nutri-Score, NOVA group, vegan/vegetarian, palm oil and how often it was scanned. Search by name, brand, category or barcode; filter by food group (Drinks, Dairy, Snacks, Sweets...); sort by most scanned, healthiest, least healthy or most recent; pull to refresh. Tap a food to open its full result. Opened from the list icon on Home or the Food Explorer card |
 | History | All your scans with their scores and your average score |
-| Profile | Name, plus diet and allergy settings that drive the warnings. Sign out |
+| Profile | Name, plus diet and allergy settings that drive the warnings, **My ingredient lists**. Sign out |
+| My ingredient lists | The user's own lists for sorting ingredients: **Non-veg, Egg, Dairy, Veg** to start, plus any they add (e.g. *Onion & garlic*, *Gluten*). Open a list to add or remove words, rename it, reset a built-in list or delete your own. Move lists up to change which one wins. Also opened from Home and from **My lists** under a product's ingredients |
 
 **Product catalogue:** every product anyone scans (guests too) is saved once per barcode in the `products` table, with the full Open Food Facts record, a scan count, and first/last scan times. Its ingredients go into an `ingredients` table (one row per ingredient, with diet: vegan / vegetarian / non-vegetarian / unknown, palm oil, additive and E-number, added sugar, likely allergens, product count) linked through `product_ingredients`. It is all written in one background call, so scanning never waits on it.
 
 **Healthier alternatives:** searches Open Food Facts for products in the same category (most specific first, US products preferred, then any country, then the parent category) rated Nutri-Score A–C, and keeps up to 3 that beat the scanned product's score and have nutrition facts. Each shows why it is better (less sugar, fewer additives, more fibre...).
 
 **No barcode (photos):** the phone reads the text with Google ML Kit text recognition (free, on the phone, works offline, Latin script). `services/label_reader.dart` then cuts out the ingredients (from "Ingredients:" up to "Contains:" / "May contain" / other label text), finds additives by E-number or US name (Red 40, sodium benzoate, BHT, sucralose...), guesses allergens and vegan/vegetarian/palm oil from ingredient names, and reads the Nutrition Facts panel: US labels per serving (scaled to 100 g using the serving size, e.g. "(55g)") or EU labels per 100 g. With ingredients only, the nutrition part of the score is neutral (50) and the additive and organic parts still count. Healthier alternatives are not shown, since there is no category. Release builds keep `android/app/proguard-rules.pro`, which lets R8 ignore ML Kit's unused Chinese/Japanese/Korean/Devanagari models.
+
+**Ingredient lists:** every product's ingredients are shown grouped into the user's lists. Each ingredient goes into the **first list (top to bottom) that names it**; anything not named goes to **Veg**. A word inside a longer phrase from any list doesn't count, so *peanut butter* and *cocoa butter* (in Veg) aren't Dairy *butter*, and *egg yolk* stays in Egg even if *egg* is moved. Tap an ingredient to **move** it: its word (e.g. *egg*) moves to the chosen list for every product, for that user only, and a word is only ever in one list. Defaults are in `lib/services/ingredient_filters.dart`. Lists are saved in the account (`profiles.ingredient_filters`, JSON; empty means the defaults) or on the phone for guests; changes made as a guest are kept on first sign-in.
 
 **Nutrition facts:** Open Food Facts stores values per 100 g/ml; US labels show them per serving. The app shows both columns, using Open Food Facts' per-serving values or scaling by the serving size. The score itself is still worked out per 100 g.
 
@@ -88,16 +91,18 @@ food_scanner/
       catalog.dart          reads the shared product catalogue for Food Explorer; food groups
       scoring.dart          health score, nutrient levels, suggestions, diet warnings
       additives.dart        additive concern table
+      ingredient_filters.dart  the user's ingredient lists: defaults, sorting, moving words
       label_reader.dart     no-barcode photos: ingredients, additives, allergens and nutrition facts from label text
       ocr.dart              reads text in a photo (ML Kit on Android; stub on web)
       app_state.dart        login, guest mode, profile, history (Supabase; guest history on the phone), product catalogue saves
       demo_data.dart        sample products for DEMO builds
-    screens/                welcome, login, home, scanner, label_scan (no barcode), result, foods (Food Explorer), history, profile
+    screens/                welcome, login, home, scanner, label_scan (no barcode), filters (ingredient lists), result, foods (Food Explorer), history, profile
     widgets/score_badge.dart
   android/app/src/main/AndroidManifest.xml   camera + internet permissions
   supabase/schema.sql       tables + row-level security
   test/widget_test.dart     score tests
-  test/label_reader_test.dart   reading labels from photo text
+  test/label_reader_test.dart   reading labels from photo text; additive names
+  test/ingredient_filters_test.dart   sorting ingredients into lists
   tool/screenshots.mjs      README screenshots (used by CI)
 ```
 

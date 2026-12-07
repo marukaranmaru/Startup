@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/product.dart';
 import '../services/app_state.dart';
+import 'filters_screen.dart';
 import 'welcome_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -86,6 +87,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 }),
               ),
           ]),
+          const SizedBox(height: 20),
+          Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            child: ListTile(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              leading: const Icon(Icons.tune_rounded),
+              title: const Text('My ingredient lists', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Veg, Non-veg, Egg, Dairy and your own lists'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const FiltersScreen())),
+            ),
+          ),
           const SizedBox(height: 28),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
