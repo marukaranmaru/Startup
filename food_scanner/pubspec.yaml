@@ -1,0 +1,21 @@
+name: food_scanner
+description: Food Scanner - scan a food barcode, see the ingredients and a health score with suggestions. Android first.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.4.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: ^2.8.0
+  mobile_scanner: '>=6.0.0 <8.0.0'
+  http: ^1.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

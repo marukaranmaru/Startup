@@ -1,0 +1,81 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'config.dart';
+import 'screens/history_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/login_screen.dart';
+import 'screens/profile_screen.dart';
+import 'screens/result_screen.dart';
+import 'screens/welcome_screen.dart';
+import 'services/app_state.dart';
+
+const brandGreen = Color(0xFF1E9E4A);
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (AppConfig.hasSupabase) {
+    await Supabase.initialize(url: AppConfig.supabaseUrl, anonKey: AppConfig.supabaseAnonKey);
+  }
+  await AppState.I.restore();
+  runApp(const FoodScannerApp());
+}
+
+class FoodScannerApp extends StatelessWidget {
+  const FoodScannerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: AppConfig.appName,
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: brandGreen, primary: brandGreen),
+        scaffoldBackgroundColor: const Color(0xFFF7F8F5),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFFF7F8F5),
+          surfaceTintColor: Colors.transparent,
+          centerTitle: false,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      ),
+      home: _startScreen(),
+    );
+  }
+
+  /// In DEMO builds, ?shot=<screen> opens a given screen directly (used for screenshots).
+  Widget _startScreen() {
+    if (AppConfig.demo) {
+      final q = Uri.base.queryParameters;
+      final shot = q['shot'];
+      if (shot != null && shot != 'welcome' && shot != 'login') {
+        if (q['guest'] == '1') {
+          AppState.I.continueAsGuest();
+        } else {
+          AppState.I.signIn('karan@example.com', 'demo');
+        }
+      }
+      switch (shot) {
+        case 'login':
+          return const LoginScreen();
+        case 'signup':
+          return const LoginScreen(startInSignUp: true);
+        case 'home':
+          return const HomeScreen();
+        case 'history':
+          return const HistoryScreen();
+        case 'profile':
+          return const ProfileScreen();
+        case 'result':
+          return ResultScreen(barcode: q['code'] ?? '0000000000017');
+      }
+    }
+    final s = AppState.I;
+    return (s.signedIn || s.guest) ? const HomeScreen() : const WelcomeScreen();
+  }
+}

@@ -1,0 +1,125 @@
+# Food Scanner
+
+A Yuka-style Flutter app (Android first). Scan a food barcode and it shows:
+
+- the **ingredient list**
+- a **health score out of 100** (Excellent / Good / Poor / Bad)
+- **suggestions**: what's high or low, which additives to watch, and **healthier products** from the same category
+- **warnings** when a product clashes with your diet or allergy settings (vegan, no palm oil, no gluten, no nuts…)
+
+Product data comes from [Open Food Facts](https://world.openfoodfacts.org), which is free with no API key.
+
+## Screenshots
+
+These are taken automatically by GitHub Actions from the demo build, which uses sample products.
+
+| Welcome | Sign up | Sign in |
+|---|---|---|
+| ![](docs/screenshots/01-welcome.png) | ![](docs/screenshots/02-sign-up.png) | ![](docs/screenshots/03-sign-in.png) |
+
+| Home | Guest mode | History |
+|---|---|---|
+| ![](docs/screenshots/04-home.png) | ![](docs/screenshots/13-guest-home.png) | ![](docs/screenshots/11-history.png) |
+
+| Result: spread | Suggestions and nutrition | Additives, ingredients and swaps |
+|---|---|---|
+| ![](docs/screenshots/05-result-spread.png) | ![](docs/screenshots/06-result-spread-details.png) | ![](docs/screenshots/07-result-spread-more.png) |
+
+| Result: oats | Result: cola | Result: ham |
+|---|---|---|
+| ![](docs/screenshots/08-result-oats.png) | ![](docs/screenshots/09-result-cola.png) | ![](docs/screenshots/10-result-ham.png) |
+
+| Profile: diet and allergies |
+|---|
+| ![](docs/screenshots/12-profile.png) |
+
+The camera scanner screen isn't shown because it needs a real phone camera.
+
+## Screens
+
+| Screen | What it does |
+|---|---|
+| Welcome | Create an account, sign in, or **continue as guest** |
+| Sign in / Sign up | Email and password through Supabase Auth |
+| Home | Big **Scan** button, type a barcode by hand, recent scans |
+| Scanner | Camera barcode reader (EAN-13, EAN-8, UPC-A/E, Code 128), torch, camera switch |
+| Result | Score ring, score breakdown, suggestions, nutrition per 100 g/ml, additives, ingredients, healthier choices |
+| History | All your scans with their scores and your average score |
+| Profile | Name, plus diet and allergy settings that drive the warnings. Sign out |
+
+**Guest vs signed in:** guests can scan everything, but their history only lasts until the app closes. Signed-in users get history and profile saved in Supabase, so they come back on any device.
+
+## How the score works
+
+`lib/services/scoring.dart`
+
+| Part | Weight | Based on |
+|---|---|---|
+| Nutrition | 60% | Nutri-Score style points per 100 g: calories, sugar, saturated fat and salt count against; fibre, protein and fruit/veg/nuts count for. Drinks use stricter limits. |
+| Additives | 30% | Starts at 100: minus 35 for each high-concern additive, 15 for each moderate one and 5 for each limited one |
+| Organic | 10% | Organic label |
+
+Any high-concern additive caps the total at 49. The additive concern levels are in `lib/services/additives.dart`. It's a short starter table you can edit, not medical advice.
+
+## Project layout
+
+```
+food_scanner/
+  lib/
+    main.dart               app start, theme, demo routing
+    config.dart             build settings (Supabase keys, DEMO)
+    models/product.dart     Product, ScanEntry, diet options
+    services/
+      off_api.dart          Open Food Facts lookup + healthier alternatives
+      scoring.dart          health score, nutrient levels, suggestions, diet warnings
+      additives.dart        additive concern table
+      app_state.dart        login, guest mode, profile, history (Supabase)
+      demo_data.dart        sample products for DEMO builds
+    screens/                welcome, login, home, scanner, result, history, profile
+    widgets/score_badge.dart
+  android/app/src/main/AndroidManifest.xml   camera + internet permissions
+  supabase/schema.sql       tables + row-level security
+  test/widget_test.dart     score tests
+  tool/screenshots.mjs      README screenshots (used by CI)
+```
+
+## Get the APK (no setup)
+
+Every push to `main` that touches `food_scanner/` runs **Food Scanner (APK + screenshots)** in GitHub Actions.
+
+1. Go to **Actions** and open the latest **Food Scanner** run.
+2. Under **Artifacts**, download `food-scanner-apk`, then unzip it to get `app-release.apk`.
+3. Copy it to your phone and install it. Allow "Install unknown apps" when Android asks.
+
+## Turn on login (Supabase)
+
+Without Supabase keys the app still works in guest mode. To turn on accounts:
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor**, paste in `supabase/schema.sql`, and click **Run**.
+3. Under **Project Settings > API**, copy the **Project URL** and the **anon public** key.
+4. On GitHub, go to this repo's **Settings > Secrets and variables > Actions** and add `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The next APK build will include them.
+5. Optional: to let people sign in straight after signing up, turn off **Authentication > Providers > Email > Confirm email**. Otherwise they confirm by email first.
+
+## Run it on Windows (IntelliJ)
+
+1. Install Flutter and Android Studio, and add the Flutter and Dart plugins to IntelliJ. Then run `flutter doctor`.
+2. In a terminal:
+   ```
+   git clone https://github.com/marukaranmaru/startup
+   cd startup\food_scanner
+   flutter create --platforms=android,ios,web --project-name food_scanner --org com.karanmaru .
+   flutter pub get
+   flutter run --dart-define=SUPABASE_URL=https://xxxx.supabase.co --dart-define=SUPABASE_ANON_KEY=your-anon-key
+   ```
+   The `flutter create .` step only adds the missing platform folders. It keeps `lib/`, `pubspec.yaml` and the Android manifest.
+3. To try it with no internet or Supabase, use the sample products: `flutter run --dart-define=DEMO=true`.
+4. In IntelliJ, open `startup/food_scanner` (the folder inside your clone), then put the same `--dart-define` flags in **Run > Edit Configurations > Additional run args**.
+
+## Ideas for later
+
+- Your own differentiating features
+- Offline cache of scanned products
+- Search by product name
+- Scan photos of ingredient labels (OCR) when a product isn't in the database
+- iPhone build (needs a Mac or a cloud build service)

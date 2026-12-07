@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+
+import '../models/product.dart';
+import '../services/app_state.dart';
+import 'welcome_screen.dart';
+
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  late final _name = TextEditingController(text: AppState.I.fullName);
+  late Set<String> _prefs = {...AppState.I.prefs};
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await AppState.I.saveProfile(_name.text.trim(), _prefs);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profile saved')));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not save: $e')));
+      }
+    }
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.I;
+    final t = Theme.of(context).textTheme;
+    final initial = (s.fullName.isNotEmpty ? s.fullName : (s.email ?? '?')).substring(0, 1).toUpperCase();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profile')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
+        children: [
+          Row(children: [
+            CircleAvatar(
+              radius: 32,
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              child: Text(initial, style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(s.fullName.isEmpty ? 'Your profile' : s.fullName,
+                    style: t.titleLarge!.copyWith(fontWeight: FontWeight.w800)),
+                Text(s.email ?? '', style: t.bodyMedium!.copyWith(color: Colors.black54)),
+                Text('${s.history.length} scans saved', style: t.bodySmall),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 24),
+          TextField(
+            controller: _name,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Name', prefixIcon: Icon(Icons.person_outline)),
+          ),
+          const SizedBox(height: 24),
+          Text('Diet & allergies', style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text('We\'ll warn you when a scanned product doesn\'t match.',
+              style: t.bodyMedium!.copyWith(color: Colors.black54)),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final e in DietPrefs.options.entries)
+              FilterChip(
+                label: Text(e.value),
+                selected: _prefs.contains(e.key),
+                onSelected: (on) => setState(() {
+                  _prefs = {..._prefs};
+                  on ? _prefs.add(e.key) : _prefs.remove(e.key);
+                }),
+              ),
+          ]),
+          const SizedBox(height: 28),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+            onPressed: _saving ? null : _save,
+            child: Text(_saving ? 'Saving…' : 'Save profile'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+            icon: const Icon(Icons.logout_rounded),
+            label: const Text('Sign out'),
+            onPressed: () async {
+              await AppState.I.signOut();
+              if (!context.mounted) return;
+              Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
