@@ -44,7 +44,7 @@ The camera scanner screen isn't shown because it needs a real phone camera.
 | Home | Big **Scan** button, type a barcode by hand, **No barcode? Photograph the ingredients**, recent scans |
 | Scanner | Camera barcode reader (EAN-13, EAN-8, UPC-A/E, Code 128), torch, camera switch, and a **No barcode? Photograph the label** button |
 | No barcode | For packages without a barcode. **1.** Photograph the ingredients list (camera or gallery); the text the phone reads is shown so you can fix mistakes or type it. **2.** Optionally photograph the Nutrition Facts panel; the values read are shown, with the serving size in grams. Add a name if you like, then **Check how healthy it is** opens the usual result (score, suggestions, nutrition facts, additives, ingredients, diet and allergy warnings). Not saved to history or the catalogue, since there is no barcode |
-| Result | Score ring, score breakdown, suggestions, **healthier alternatives** (with why each is better), nutrition facts **per serving** (matches the US label) and per 100 g/ml, listed **worst first: red, then orange, then green**, additives, ingredients |
+| Result | Score ring, score breakdown, suggestions, **healthier alternatives** (with why each is better), nutrition facts **per serving** (matches the US label) and per 100 g/ml, listed **worst first: red, then orange, then green**, **additives in plain words** (code and name, what it does, a one-line note and its concern level, with a key explaining the levels), ingredients |
 | Food Explorer | Every product anyone has scanned (from the shared `products` table), with its score and verdict, brand, category, Nutri-Score, NOVA group, vegan/vegetarian, palm oil and how often it was scanned. Search by name, brand, category or barcode; filter by food group (Drinks, Dairy, Snacks, Sweets...); sort by most scanned, healthiest, least healthy or most recent; pull to refresh. Tap a food to open its full result. Opened from the list icon on Home or the Food Explorer card |
 | History | All your scans with their scores and your average score |
 | Profile | Name, plus diet and allergy settings that drive the warnings. Sign out |
@@ -70,10 +70,10 @@ Opening a food from Food Explorer or History does not count as a scan and does n
 | Part | Weight | Based on |
 |---|---|---|
 | Nutrition | 60% | Nutri-Score style points per 100 g: calories, sugar, saturated fat and salt count against; fibre, protein and fruit/veg/nuts count for. Drinks use stricter limits. |
-| Additives | 30% | Starts at 100: minus 35 for each high-concern additive, 15 for each moderate one and 5 for each limited one |
+| Additives | 30% | Starts at 100: minus 35 for each **Best avoided** additive, 15 for each **Some concern** one and 5 for each **Low concern** or not-yet-rated one. **No concern** additives cost nothing |
 | Organic | 10% | Organic label |
 
-Any high-concern additive caps the total at 49. The additive concern levels are in `lib/services/additives.dart`. It's a short starter table you can edit, not medical advice.
+Any high-concern additive caps the total at 49. **Additives** are listed with their plain name, what they are used for, a one-line note and a concern level: **No concern** (safe at food amounts), **Low concern** (safe in normal amounts; some may want to limit it), **Some concern** (allowed, but studies raise questions) and **Best avoided** (linked to health concerns). The table of about 160 common E-numbers is in `lib/services/additives.dart` (based on general EU/US food-safety assessments; editable, not medical advice). Sub-types count once (E336 and E336i show as one, *Potassium tartrates (cream of tartar)*). Codes not in the table show as **Not rated** and count as low concern.
 
 ## Project layout
 

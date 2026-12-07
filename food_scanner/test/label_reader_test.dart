@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:food_scanner/services/additives.dart';
 import 'package:food_scanner/services/label_reader.dart';
 import 'package:food_scanner/services/scoring.dart';
 
@@ -52,5 +53,16 @@ void main() {
     final s = scoreProduct(p);
     expect(s.score, lessThanOrEqualTo(49)); // nitrite is high concern
     expect(p.analysis, contains('en:non-vegetarian'));
+  });
+
+  test('additives have plain names and sub-types show once', () {
+    final a = lookupAdditives(['en:e336', 'en:e336i', 'en:e332', 'en:e9999']);
+    expect(a.map((x) => x.code), unorderedEquals(['E9999', 'E336', 'E332']));
+    expect(a.first.code, 'E9999'); // not rated sorts as low concern, above no concern
+    final tartar = a.firstWhere((x) => x.code == 'E336');
+    expect(tartar.name, contains('cream of tartar'));
+    expect(tartar.risk, Risk.none);
+    expect(tartar.risk.label, 'No concern');
+    expect(a.first.known, isFalse);
   });
 }

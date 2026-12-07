@@ -257,6 +257,7 @@ class _ResultScreenState extends State<ResultScreen> {
             const _Bullet(icon: Icons.check_circle_outline_rounded, color: Color(0xFF1E9E4A), text: 'No additives listed.')
           else
             for (final a in s.additives) _AdditiveRow(a),
+          if (s.additives.isNotEmpty) const _RiskLegend(),
         ]),
         _Section(title: 'Ingredients', children: [
           if (p.ingredientList.isEmpty)
@@ -451,23 +452,65 @@ class _NutrientRow extends StatelessWidget {
 class _AdditiveRow extends StatelessWidget {
   final AdditiveInfo a;
   const _AdditiveRow(this.a);
+
+  static Color colorFor(Risk r) => switch (r) {
+        Risk.none => const Color(0xFF1E9E4A),
+        Risk.limited => const Color(0xFF7CC242),
+        Risk.moderate => const Color(0xFFF29A2E),
+        Risk.high => const Color(0xFFE0453A),
+      };
+
   @override
   Widget build(BuildContext context) {
-    final (color, word) = switch (a.risk) {
-      Risk.none => (const Color(0xFF1E9E4A), 'No concern'),
-      Risk.limited => (const Color(0xFF7CC242), 'Limited'),
-      Risk.moderate => (const Color(0xFFF29A2E), 'Moderate'),
-      Risk.high => (const Color(0xFFE0453A), 'High'),
-    };
+    final color = colorFor(a.risk);
+    final word = a.known ? a.risk.label : 'Not rated';
+    final what = [if (a.purpose.isNotEmpty) a.purpose, a.note].join(' · ');
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(children: [
-        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 5),
+          child: Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        ),
         const SizedBox(width: 10),
-        SizedBox(width: 54, child: Text(a.code, style: const TextStyle(fontWeight: FontWeight.w700))),
-        Expanded(child: Text(a.name)),
-        Text(word, style: TextStyle(color: color, fontSize: 13)),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(a.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            Text(what, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(word, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
+        ),
       ]),
     );
   }
+}
+
+/// What the concern levels mean, shown under the additive list.
+class _RiskLegend extends StatelessWidget {
+  const _RiskLegend();
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final r in Risk.values)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Text.rich(TextSpan(children: [
+                TextSpan(
+                    text: '${r.label}: ',
+                    style: TextStyle(color: _AdditiveRow.colorFor(r), fontWeight: FontWeight.w600, fontSize: 12)),
+                TextSpan(text: r.meaning, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+              ])),
+            ),
+        ]),
+      );
 }
