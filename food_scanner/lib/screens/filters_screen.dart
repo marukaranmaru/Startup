@@ -30,11 +30,11 @@ class FiltersScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _moveUp(int i) async {
+  Future<void> _reorder(int oldIndex, int newIndex) async {
     final l = [...AppState.I.filters];
-    if (i <= 0 || l[i].catchAll) return;
-    final x = l.removeAt(i);
-    l.insert(i - 1, x);
+    if (newIndex > oldIndex) newIndex--;
+    final x = l.removeAt(oldIndex);
+    l.insert(newIndex, x);
     await AppState.I.saveFilters(l);
   }
 
@@ -51,45 +51,60 @@ class FiltersScreen extends StatelessWidget {
             icon: const Icon(Icons.add_rounded),
             label: const Text('New list'),
           ),
-          body: ListView(
+          body: ReorderableListView.builder(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-            children: [
-              const Text(
-                'Ingredients on every product are sorted into these lists. Each ingredient goes into the '
-                'first list that names it, top to bottom; anything not named goes to Vegan (plant foods). '
-                'Change a list to suit you, for example move egg from Egg to Vegetarian or Non-veg. '
+            buildDefaultDragHandles: false,
+            onReorder: _reorder,
+            header: const Padding(
+              padding: EdgeInsets.only(bottom: 12),
+              child: Text(
+                'Ingredients on every product are sorted into these lists and shown in this order. '
+                'Drag the handle to change the order: if an ingredient is in two lists, the higher one wins. '
+                'Anything no list names goes to Vegan (plant foods). Tap a list to change its words or colour. '
                 'It only changes your lists.',
                 style: TextStyle(color: Colors.black54),
               ),
-              const SizedBox(height: 12),
-              for (var i = 0; i < list.length; i++)
-                Container(
-                  margin: const EdgeInsets.symmetric(vertical: 4),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-                  child: ListTile(
-                    leading: CircleAvatar(radius: 8, backgroundColor: Color(list[i].color)),
-                    title: Text(list[i].name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(
-                      list[i].catchAll
-                          ? 'Everything not in another list${list[i].terms.isEmpty ? '' : ', plus ${list[i].terms.length} words'}'
-                          : '${list[i].terms.length} ${list[i].terms.length == 1 ? 'word' : 'words'}'
-                              '${list[i].terms.isEmpty ? '' : ': ${list[i].terms.take(4).join(', ')}${list[i].terms.length > 4 ? '…' : ''}'}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (!list[i].catchAll && i > 0)
-                        IconButton(
-                          tooltip: 'Move up',
-                          icon: const Icon(Icons.arrow_upward_rounded),
-                          onPressed: () => _moveUp(i),
-                        ),
-                      const Icon(Icons.chevron_right_rounded),
-                    ]),
-                    onTap: () => Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => FilterEditScreen(id: list[i].id))),
-                  ),
+            ),
+            itemCount: list.length,
+            itemBuilder: (context, i) {
+              final f = list[i];
+              return Container(
+                key: ValueKey(f.id),
+                margin: const EdgeInsets.symmetric(vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border(left: BorderSide(color: Color(f.color), width: 5)),
                 ),
+                child: ListTile(
+                  leading: CircleAvatar(
+                    radius: 14,
+                    backgroundColor: Color(f.color).withValues(alpha: 0.15),
+                    child: Text('${i + 1}',
+                        style: TextStyle(color: Color(f.color), fontWeight: FontWeight.w800, fontSize: 13)),
+                  ),
+                  title: Text(f.name, style: TextStyle(fontWeight: FontWeight.w700, color: Color(f.color))),
+                  subtitle: Text(
+                    f.catchAll
+                        ? 'Everything not in another list${f.terms.isEmpty ? '' : ', plus ${f.terms.length} words'}'
+                        : '${f.terms.length} ${f.terms.length == 1 ? 'word' : 'words'}'
+                            '${f.terms.isEmpty ? '' : ': ${f.terms.take(4).join(', ')}${f.terms.length > 4 ? '…' : ''}'}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: ReorderableDragStartListener(
+                    index: i,
+                    child: const Padding(
+                      padding: EdgeInsets.all(8),
+                      child: Icon(Icons.drag_handle_rounded),
+                    ),
+                  ),
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => FilterEditScreen(id: f.id))),
+                ),
+              );
+            },
+            footer: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const SizedBox(height: 20),
               const Text('My additive levels', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               const SizedBox(height: 4),
@@ -109,19 +124,16 @@ class FiltersScreen extends StatelessWidget {
                   ),
               ]),
               const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  icon: const Icon(Icons.restore_rounded),
-                  label: const Text('Reset all lists to the defaults'),
-                  onPressed: () async {
-                    final ok = await _confirm(context, 'Reset all lists?',
-                        'Your own lists and every change you made will be removed.');
-                    if (ok) await AppState.I.saveFilters(IngredientFilters.defaults());
-                  },
-                ),
+              TextButton.icon(
+                icon: const Icon(Icons.restore_rounded),
+                label: const Text('Reset all lists to the defaults'),
+                onPressed: () async {
+                  final ok = await _confirm(context, 'Reset all lists?',
+                      'Your own lists and every change you made will be removed.');
+                  if (ok) await AppState.I.saveFilters(IngredientFilters.defaults());
+                },
               ),
-            ],
+            ]),
           ),
         );
       },
@@ -129,7 +141,7 @@ class FiltersScreen extends StatelessWidget {
   }
 }
 
-/// Edit one list: its name and words.
+/// Edit one list: its name, colour and words.
 class FilterEditScreen extends StatefulWidget {
   final String id;
   const FilterEditScreen({super.key, required this.id});
@@ -173,6 +185,10 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
         x.id == f.id ? x.copyWith(terms: x.terms.where((w) => w != t).toList()) : x,
     ]);
   }
+
+  Future<void> _setColor(int c) => AppState.I.saveFilters([
+        for (final x in AppState.I.filters) x.id == widget.id ? x.copyWith(color: c) : x,
+      ]);
 
   Future<void> _rename() async {
     final f = _f!;
@@ -232,7 +248,28 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                         'A word can be in one list only: adding it here takes it out of the others.',
                 style: const TextStyle(color: Colors.black54),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
+              const Text('Colour', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 10, runSpacing: 10, children: [
+                for (final c in IngredientFilters.colors)
+                  InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => _setColor(c),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: Color(c),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: c == f.color ? Colors.black87 : Colors.transparent, width: 3),
+                      ),
+                      child: c == f.color ? const Icon(Icons.check_rounded, color: Colors.white, size: 20) : null,
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 16),
               TextField(
                 controller: _word,
                 textInputAction: TextInputAction.done,

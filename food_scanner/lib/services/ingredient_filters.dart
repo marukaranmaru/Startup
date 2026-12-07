@@ -58,9 +58,10 @@ class IngredientMatch {
 class IngredientFilters {
   static const defaultIds = {'nonveg', 'egg', 'dairy', 'vegetarian', 'veg'};
 
+  /// Colours a list can have.
   static const colors = <int>[
-    0xFFE0453A, 0xFFF29A2E, 0xFF3B82F6, 0xFF1E9E4A,
-    0xFF8E44AD, 0xFF00897B, 0xFFB7791F, 0xFFD81B60, 0xFF546E7A,
+    0xFFE0453A, 0xFFF29A2E, 0xFFF2C12E, 0xFF7CC242, 0xFF1E9E4A, 0xFF00897B,
+    0xFF3B82F6, 0xFF3949AB, 0xFF8E44AD, 0xFFD81B60, 0xFFB7791F, 0xFF546E7A,
   ];
 
   static List<IngredientFilter> defaults() => const [
@@ -97,12 +98,9 @@ class IngredientFilters {
         ]),
       ];
 
-  /// Puts the Vegan (catch-all) list last, adds it back if missing.
-  static List<IngredientFilter> normalise(List<IngredientFilter> list) {
-    final others = list.where((f) => !f.catchAll).toList();
-    final veg = list.where((f) => f.catchAll).toList();
-    return [...others, veg.isNotEmpty ? veg.first : defaults().last];
-  }
+  /// Keeps the user's order and adds the Vegan (catch-all) list back if missing.
+  static List<IngredientFilter> normalise(List<IngredientFilter> list) =>
+      list.any((f) => f.catchAll) ? list : [...list, defaults().last];
 
   static String encode(List<IngredientFilter> list) =>
       jsonEncode([for (final f in list) f.toJson()]);
