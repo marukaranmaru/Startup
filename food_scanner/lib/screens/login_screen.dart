@@ -153,7 +153,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   Navigator.of(context).pushAndRemoveUntil(
                       MaterialPageRoute(builder: (_) => const HomeScreen()), (_) => false);
                 },
-                label: const Text('Continue as guest (scans are not saved)'),
+                label: const Text('Continue as guest (scans stay on this phone)'),
               ),
             ],
           ),

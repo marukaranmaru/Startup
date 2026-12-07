@@ -143,7 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const Icon(Icons.info_outline_rounded, color: Color(0xFFB7791F)),
                     const SizedBox(width: 10),
                     const Expanded(
-                        child: Text('You\'re in guest mode. Create an account to save your scans.')),
+                        child: Text('You\'re in guest mode. Scans are saved on this phone. Create an account to keep them on any device.')),
                     TextButton(
                       onPressed: () => Navigator.of(context).pushAndRemoveUntil(
                           MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false),

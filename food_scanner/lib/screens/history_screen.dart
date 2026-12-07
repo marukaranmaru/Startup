@@ -48,7 +48,7 @@ class HistoryScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(32),
                     child: Text(
                       s.guest
-                          ? 'Guest scans are only kept until you close the app. Create an account to save them.'
+                          ? 'Your scans are saved on this phone. Create an account to keep them on any device.'
                           : 'Your scanned products will show up here.',
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: Colors.black54),
@@ -76,7 +76,7 @@ class HistoryScreen extends StatelessWidget {
                             Text('Average score $avg/100',
                                 style: const TextStyle(color: Colors.black54)),
                             if (s.guest)
-                              const Text('Guest mode: not saved', style: TextStyle(color: Color(0xFFB7791F))),
+                              const Text('Guest mode: saved on this phone only', style: TextStyle(color: Color(0xFFB7791F))),
                           ]),
                         ),
                       ]),

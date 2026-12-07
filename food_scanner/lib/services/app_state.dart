@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
@@ -9,7 +12,8 @@ import 'scoring.dart';
 /// Who is using the app, their profile, and their scan history.
 ///
 /// Signed in (Supabase): history and profile are saved to the cloud.
-/// Guest: history is kept only while the app is open; nothing is saved.
+/// Guest: history and diet preferences are kept on the phone (shared_preferences),
+/// so they survive closing the app. Signing in moves the guest history into the account.
 class AppState extends ChangeNotifier {
   AppState._();
   static final AppState I = AppState._();
@@ -26,11 +30,77 @@ class AppState extends ChangeNotifier {
 
   SupabaseClient get _db => Supabase.instance.client;
 
+  // ---- on-phone storage for guests ----
+  static const _kGuestMode = 'guest_mode';
+  static const _kGuestHistory = 'guest_history';
+  static const _kGuestPrefs = 'guest_prefs';
+  static const _maxHistory = 200;
+  SharedPreferences? _local;
+
+  Future<SharedPreferences?> _store() async {
+    try {
+      return _local ??= await SharedPreferences.getInstance();
+    } catch (e) {
+      debugPrint('Phone storage unavailable: $e');
+      return null;
+    }
+  }
+
+  Future<List<ScanEntry>> _readGuestHistory() async {
+    final raw = (await _store())?.getString(_kGuestHistory);
+    if (raw == null || raw.isEmpty) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .map((e) => ScanEntry.fromRow(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _writeGuestHistory() async {
+    await (await _store())
+        ?.setString(_kGuestHistory, jsonEncode(history.map((e) => e.toJson()).toList()));
+  }
+
+  Future<void> _setGuestMode(bool on) async => (await _store())?.setBool(_kGuestMode, on);
+
+  /// After signing in: copy scans made as a guest into the account, then clear them from the phone.
+  Future<void> _mergeGuestHistory() async {
+    final local = await _readGuestHistory();
+    if (local.isEmpty || !signedIn) return;
+    final known = history.map((h) => h.barcode).toSet();
+    final fresh = local.where((e) => !known.contains(e.barcode)).toList();
+    try {
+      if (fresh.isNotEmpty) {
+        await _db.from('scans').insert(fresh.map((e) => e.toRow(userId!)).toList());
+      }
+      await (await _store())?.remove(_kGuestHistory);
+      history = [...history, ...fresh]..sort((a, b) => b.scannedAt.compareTo(a.scannedAt));
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Moving guest history into the account failed: $e');
+    }
+  }
+
   /// Called once at start-up: restores a saved Supabase session if there is one.
+  /// Otherwise, if the phone was last used as a guest, reopens guest mode with its history.
   Future<void> restore() async {
-    if (AppConfig.demo || !AppConfig.hasSupabase) return;
-    final user = _db.auth.currentUser;
-    if (user != null) await _loadUser(user);
+    if (AppConfig.demo) return;
+    if (AppConfig.hasSupabase) {
+      final user = _db.auth.currentUser;
+      if (user != null) {
+        await _loadUser(user);
+        return;
+      }
+    }
+    final local = await _store();
+    if (local?.getBool(_kGuestMode) ?? false) {
+      guest = true;
+      history = await _readGuestHistory();
+      prefs = (local?.getStringList(_kGuestPrefs) ?? const <String>[]).toSet();
+      notifyListeners();
+    }
   }
 
   Future<void> _loadUser(User user) async {
@@ -64,6 +134,13 @@ class AppState extends ChangeNotifier {
     prefs = {};
     history = [];
     notifyListeners();
+    if (AppConfig.demo) return;
+    () async {
+      await _setGuestMode(true);
+      history = await _readGuestHistory();
+      prefs = ((await _store())?.getStringList(_kGuestPrefs) ?? const <String>[]).toSet();
+      notifyListeners();
+    }();
   }
 
   /// Returns null on success, or a message to show.
@@ -77,6 +154,8 @@ class AppState extends ChangeNotifier {
       final res = await _db.auth.signInWithPassword(email: mail, password: password);
       if (res.user == null) return 'Sign-in failed.';
       await _loadUser(res.user!);
+      await _setGuestMode(false);
+      await _mergeGuestHistory();
       return null;
     } on AuthException catch (e) {
       return e.message;
@@ -103,6 +182,8 @@ class AppState extends ChangeNotifier {
       fullName = name;
       await _loadUser(res.user!);
       await saveProfile(name, prefs);
+      await _setGuestMode(false);
+      await _mergeGuestHistory();
       return null;
     } on AuthException catch (e) {
       return e.message;
@@ -124,12 +205,16 @@ class AppState extends ChangeNotifier {
     history = [];
     guest = false;
     notifyListeners();
+    await _setGuestMode(false);
   }
 
   Future<void> saveProfile(String name, Set<String> newPrefs) async {
     fullName = name;
     prefs = newPrefs;
     notifyListeners();
+    if (guest && !AppConfig.demo) {
+      await (await _store())?.setStringList(_kGuestPrefs, newPrefs.toList());
+    }
     if (AppConfig.hasSupabase && signedIn) {
       await _db.from('profiles').upsert({
         'id': userId,
@@ -160,7 +245,9 @@ class AppState extends ChangeNotifier {
   Future<void> addScan(ScanEntry e) async {
     history.removeWhere((h) => h.barcode == e.barcode);
     history.insert(0, e);
+    if (history.length > _maxHistory) history = history.sublist(0, _maxHistory);
     notifyListeners();
+    if (guest && !signedIn && !AppConfig.demo) await _writeGuestHistory();
     if (AppConfig.hasSupabase && signedIn) {
       try {
         await _db.from('scans').insert(e.toRow(userId!));
@@ -173,6 +260,7 @@ class AppState extends ChangeNotifier {
   Future<void> clearHistory() async {
     history = [];
     notifyListeners();
+    if (guest && !AppConfig.demo) await (await _store())?.remove(_kGuestHistory);
     if (AppConfig.hasSupabase && signedIn) {
       await _db.from('scans').delete().eq('user_id', userId!);
     }

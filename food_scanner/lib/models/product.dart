@@ -155,6 +155,16 @@ class ScanEntry {
         scannedAt: DateTime.tryParse(r['scanned_at']?.toString() ?? '') ?? DateTime.now(),
       );
 
+  /// For the on-phone guest history.
+  Map<String, dynamic> toJson() => {
+        'barcode': barcode,
+        'product_name': productName,
+        'brand': brand,
+        'image_url': imageUrl,
+        'score': score,
+        'scanned_at': scannedAt.toUtc().toIso8601String(),
+      };
+
   Map<String, dynamic> toRow(String userId) => {
         'user_id': userId,
         'barcode': barcode,
