@@ -101,7 +101,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: ListTile(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               leading: const Icon(Icons.tune_rounded),
-              title: const Text('My ingredient lists', style: TextStyle(fontWeight: FontWeight.w700)),
+              title: const Text('My Ingredient Rules', style: TextStyle(fontWeight: FontWeight.w700)),
               subtitle: const Text('Ingredient lists and your additive concern levels'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.of(context)

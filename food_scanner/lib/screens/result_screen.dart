@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/product.dart';
 import '../services/additives.dart';
@@ -7,6 +8,7 @@ import '../services/catalog.dart';
 import '../services/ingredient_filters.dart';
 import '../services/label_reader.dart';
 import '../services/ocr.dart';
+import '../services/price_lookup.dart';
 import '../services/off_api.dart';
 import '../services/scoring.dart';
 import '../widgets/score_badge.dart';
@@ -40,6 +42,8 @@ class _ResultScreenState extends State<ResultScreen> {
   bool _notFound = false;
   String? _error;
   bool _readingPhoto = false;
+  PriceEstimate? _price;
+  bool _priceLoading = true;
 
   /// A scanned product with no ingredient list: photograph the ingredients,
   /// check the text, then rescore. Saved to the catalogue so the next scan has it.
@@ -151,9 +155,20 @@ class _ResultScreenState extends State<ResultScreen> {
         ));
       }
       if (widget.fromPhoto) {
-        setState(() => _altsLoading = false);
+        setState(() {
+          _altsLoading = false;
+          _priceLoading = false;
+        });
         return;
       }
+      PriceLookup.estimate(p.code.isEmpty ? widget.barcode : p.code).then((v) {
+        if (mounted) {
+          setState(() {
+            _price = v;
+            _priceLoading = false;
+          });
+        }
+      });
       final alts = await OffApi.alternatives(p, sc.score).catchError((_) => <(Product, int)>[]);
       if (mounted) {
         setState(() {
@@ -217,6 +232,75 @@ class _ResultScreenState extends State<ResultScreen> {
     ));
   }
 
+  /// Estimated price (Open Prices, reported by shoppers) and a Compare prices button.
+  Widget _priceCard(Product p) {
+    final e = _price;
+    final String line;
+    final String? sub;
+    if (_priceLoading) {
+      line = 'Looking up the price…';
+      sub = null;
+    } else if (e == null) {
+      line = 'No price reported yet';
+      sub = 'Compare prices at stores near you.';
+    } else {
+      line = 'Estimated price: ${e.typicalText}';
+      final when = e.latest == null ? '' : ', latest ${e.latest!.month}/${e.latest!.year}';
+      sub = '${e.reports == 1 ? '1 shopper report' : '${e.reports} shopper reports'}'
+          '${e.reports > 1 ? ' · ${e.range}' : ''}$when'
+          '${e.latestStore != null ? ' at ${e.latestStore}' : ''}';
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: _Card(
+        child: Row(children: [
+          const Icon(Icons.sell_outlined, color: Color(0xFF1E9E4A)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(line, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              if (sub != null) Text(sub, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+            ]),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(onPressed: () => _comparePrices(p), child: const Text('Compare prices')),
+        ]),
+      ),
+    );
+  }
+
+  Future<void> _comparePrices(Product p) async {
+    final links = PriceLookup.links(name: p.name, brand: p.brand, barcode: p.code.isEmpty ? widget.barcode : p.code);
+    final url = await showModalBottomSheet<Uri>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
+            child: Text('Compare prices', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text('Opens the store\'s search for this product.', style: TextStyle(color: Colors.black54)),
+          ),
+          for (final l in links)
+            ListTile(
+              leading: const Icon(Icons.storefront_outlined),
+              title: Text(l.shop),
+              trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+              onTap: () => Navigator.of(context).pop(l.url),
+            ),
+        ]),
+      ),
+    );
+    if (url == null) return;
+    final ok = await launchUrl(url, mode: LaunchMode.externalApplication).catchError((_) => false);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the store page.')));
+    }
+  }
+
   Widget _message(IconData icon, String title, String text, {bool retry = false}) => Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -273,6 +357,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 ),
             ]),
           ),
+        if (!widget.fromPhoto) _priceCard(p),
         // Score breakdown
         _Section(title: 'Score breakdown', children: [
           _Bar(label: 'Nutrition (60%)', value: s.nutrition),

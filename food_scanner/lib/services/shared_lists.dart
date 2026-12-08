@@ -23,7 +23,7 @@ class SharedLists {
 
   static String shareText(String listName, String code) =>
       'Here is my "$listName" ingredient list for Food Scanner. '
-      'In the app go to My ingredient lists > Import and enter code $code (or scan the QR code).';
+      'In the app go to My Ingredient Rules > Import and enter code $code (or scan the QR code).';
 
   static void _check() {
     if (AppConfig.demo || !AppConfig.hasSupabase) {

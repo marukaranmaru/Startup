@@ -145,7 +145,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
         final list = AppState.I.filters;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('My ingredient lists'),
+            title: const Text('My Ingredient Rules'),
             actions: [
               IconButton(
                 tooltip: 'Ready-made lists',
@@ -908,7 +908,7 @@ Future<void> showShareCodeDialog(BuildContext context, IngredientFilter f, Strin
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Text('Anyone with Food Scanner can add a copy of this list: '
-                'My ingredient lists > Import, then enter the code or scan the QR code. '
+                'My Ingredient Rules > Import, then enter the code or scan the QR code. '
                 'Their changes won\'t affect yours.'),
             const SizedBox(height: 16),
             Container(

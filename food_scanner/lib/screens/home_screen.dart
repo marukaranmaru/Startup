@@ -72,6 +72,29 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _typeBarcode() async {
+    _code.clear();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Type a barcode'),
+        content: TextField(
+          controller: _code,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.search,
+          decoration: const InputDecoration(hintText: 'e.g. 0123456789012'),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, _code.text), child: const Text('Look up')),
+        ],
+      ),
+    );
+    if (code != null && mounted) _open(code);
+  }
+
   /// No barcode: opens the camera straight away (ingredients, then nutrition facts).
   void _openPhotos() => openLabelScan(context);
 
@@ -203,24 +226,61 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              TextField(
-                controller: _code,
-                keyboardType: TextInputType.number,
-                textInputAction: TextInputAction.search,
-                onSubmitted: _open,
-                decoration: InputDecoration(
-                  hintText: 'Or type the barcode number',
-                  prefixIcon: const Icon(Icons.keyboard_outlined),
-                  suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward_rounded), onPressed: () => _open(_code.text)),
+              // The app's main feature: the user's own ingredient rules.
+              Material(
+                color: const Color(0xFFFFF4E0),
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const FiltersScreen())),
+                  child: Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFF29A2E), width: 1.5),
+                    ),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF29A2E).withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(Icons.rule_rounded, color: Color(0xFFB7791F), size: 28),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text('My Ingredient Rules',
+                              style: t.titleLarge!.copyWith(fontWeight: FontWeight.w800)),
+                        ),
+                        const Icon(Icons.chevron_right_rounded, color: Color(0xFFB7791F)),
+                      ]),
+                      const SizedBox(height: 8),
+                      Text('Choose the ingredients you avoid, and we\'ll flag them on every scan.',
+                          style: t.bodyMedium!.copyWith(color: Colors.black87)),
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 6, runSpacing: 6, children: [
+                        for (final f in s.filters.take(6))
+                          Chip(
+                            label: Text(f.name),
+                            visualDensity: VisualDensity.compact,
+                            backgroundColor: Colors.white,
+                            side: BorderSide(color: Color(f.color), width: 1.2),
+                          ),
+                        if (s.filters.length > 6)
+                          Chip(
+                            label: Text('+${s.filters.length - 6} more'),
+                            visualDensity: VisualDensity.compact,
+                            backgroundColor: Colors.white,
+                          ),
+                      ]),
+                    ]),
+                  ),
                 ),
               ),
-              if (AppConfig.demo) ...[
-                const SizedBox(height: 8),
-                Wrap(spacing: 6, children: [
-                  for (final c in DemoData.codes)
-                    ActionChip(label: Text(DemoData.product(c)!.name), onPressed: () => _open(c)),
-                ]),
-              ],
               if (s.guest) ...[
                 const SizedBox(height: 16),
                 Container(
@@ -256,20 +316,6 @@ class _HomeScreenState extends State<HomeScreen> {
                       .push(MaterialPageRoute(builder: (_) => const FoodsScreen())),
                 ),
               ),
-              const SizedBox(height: 10),
-              Material(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                child: ListTile(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  leading: const Icon(Icons.tune_rounded, color: Color(0xFF1E9E4A)),
-                  title: const Text('My ingredient lists', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Sort ingredients and additives your way'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const FiltersScreen())),
-                ),
-              ),
               const SizedBox(height: 26),
               Row(children: [
                 Text('Recent scans', style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
@@ -293,6 +339,21 @@ class _HomeScreenState extends State<HomeScreen> {
                 )
               else
                 for (final h in s.history.take(4)) HistoryTile(entry: h),
+              // Typing a barcode is rare, so it's a small link at the bottom.
+              const SizedBox(height: 8),
+              Center(
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: Colors.black54),
+                  onPressed: _typeBarcode,
+                  icon: const Icon(Icons.keyboard_outlined, size: 18),
+                  label: const Text('Type a barcode number instead'),
+                ),
+              ),
+              if (AppConfig.demo)
+                Wrap(spacing: 6, children: [
+                  for (final c in DemoData.codes)
+                    ActionChip(label: Text(DemoData.product(c)!.name), onPressed: () => _open(c)),
+                ]),
             ],
           ),
           // Two floating buttons that stay on screen while scrolling:
