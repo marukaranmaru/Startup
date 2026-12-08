@@ -29,11 +29,16 @@ class AppState extends ChangeNotifier {
   String firstName = '';
   String lastName = '';
   String phone = '';
+  /// True once the user saved or skipped "Finish your profile" (profiles.profile_prompted_at).
+  bool profilePrompted = false;
 
-  /// Signed in but no first or last name saved (Google didn't share one): the
-  /// app asks for it once. The phone number is optional, so it never triggers this.
+  /// Show "Finish your profile": always when a first or last name is missing,
+  /// and once (until saved or skipped) when there's no phone number yet, e.g. a
+  /// first Google sign-in, so users can add the optional phone number.
   bool get needsProfile =>
-      signedIn && !AppConfig.demo && (firstName.trim().isEmpty || lastName.trim().isEmpty);
+      signedIn &&
+      !AppConfig.demo &&
+      (firstName.trim().isEmpty || lastName.trim().isEmpty || (phone.trim().isEmpty && !profilePrompted));
 
   /// Splits "Karan Maru" into first and last name.
   static (String, String) splitName(String full) {
@@ -146,12 +151,6 @@ class AppState extends ChangeNotifier {
       await _loadUser(user);
       await _setGuestMode(false);
       await _mergeGuestHistory();
-      // A brand-new Google account (made in the last 10 minutes) gets the
-      // welcome right away, since there is no sign-up form to finish.
-      final created = DateTime.tryParse(user.createdAt);
-      if (created != null && DateTime.now().toUtc().difference(created.toUtc()).inMinutes < 10 && !needsProfile) {
-        welcome();
-      }
       onExternalSignIn?.call();
     });
   }
@@ -228,6 +227,7 @@ class AppState extends ChangeNotifier {
           lastName = l;
         }
         phone = (profile['phone'] ?? '').toString();
+        profilePrompted = profile['profile_prompted_at'] != null;
         prefs = ((profile['diet_prefs'] as List?) ?? []).map((e) => e.toString()).toSet();
       }
       final savedLevels = _decodeLevels(profile?['additive_levels']);
@@ -351,7 +351,7 @@ class AppState extends ChangeNotifier {
     await _setGuestMode(false);
   }
 
-  /// Welcome after signing up (or on a new Google account's first sign-in):
+  /// Welcome after signing up (or after a Google user saves or skips Finish your profile):
   /// a notification on the phone, plus a one-time welcome email sent by the
   /// `welcome-email` Supabase function. Runs in the background; never throws.
   void welcome() {
@@ -374,6 +374,7 @@ class AppState extends ChangeNotifier {
     lastName = last.trim();
     fullName = '$firstName $lastName'.trim();
     phone = phoneNumber.trim();
+    profilePrompted = true;
     notifyListeners();
     if (AppConfig.hasSupabase && signedIn && !AppConfig.demo) {
       await _db.from('profiles').upsert({
@@ -383,6 +384,7 @@ class AppState extends ChangeNotifier {
         'full_name': fullName,
         'email': email,
         'phone': phone,
+        'profile_prompted_at': DateTime.now().toUtc().toIso8601String(),
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
     }

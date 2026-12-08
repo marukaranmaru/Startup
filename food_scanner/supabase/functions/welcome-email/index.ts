@@ -1,5 +1,5 @@
 // Sends the signed-in user a one-time welcome email through Resend (free tier).
-// Called by the app right after sign-up (or on a new Google account's first sign-in).
+// Called by the app right after sign-up (or after a Google user finishes or skips their profile).
 // Secrets (Supabase > Edge Functions > Secrets):
 //   RESEND_API_KEY  required; without it the function does nothing ("not_configured")
 //   WELCOME_FROM    optional, e.g. "Food Scanner <hello@yourdomain.com>" (domain verified in Resend).

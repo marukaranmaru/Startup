@@ -63,9 +63,10 @@ class ContactFields extends StatelessWidget {
   }
 }
 
-/// Shown after signing in only when the account has no first or last name
-/// (Google didn't share one). Names are required, so there is no skip; the user
-/// can sign out instead. The phone number here is optional.
+/// "Finish your profile": shown once after a first Google sign-in (or for any
+/// account with no phone number that hasn't seen it), with the name filled in
+/// from Google and an optional phone number. "Skip for now" saves the names
+/// only. If a name is missing it must be filled in (or the user signs out).
 class CompleteProfileScreen extends StatefulWidget {
   const CompleteProfileScreen({super.key});
 
@@ -89,7 +90,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     super.dispose();
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool skip = false}) async {
+    if (skip) _phone.clear();
     if (!_form.currentState!.validate()) return;
     setState(() {
       _busy = true;
@@ -118,7 +120,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
             child: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), children: [
               Text('Finish your profile', style: t.headlineSmall!.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              Text('Add your name to continue.${AppState.I.email == null ? '' : ' Signed in as ${AppState.I.email}.'}',
+              Text('Check your name and add a phone number if you like (optional).${AppState.I.email == null ? '' : ' Signed in as ${AppState.I.email}.'}',
                   style: t.bodyLarge!.copyWith(color: Colors.black54)),
               const SizedBox(height: 24),
               ContactFields(first: _first, last: _last, phone: _phone),
@@ -131,6 +133,12 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
                 onPressed: _busy ? null : _save,
                 child: Text(_busy ? 'Saving…' : 'Continue', style: const TextStyle(fontSize: 16)),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: _busy ? null : () => _save(skip: true),
+                child: const Text('Skip for now'),
               ),
               const SizedBox(height: 8),
               TextButton(
