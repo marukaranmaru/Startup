@@ -47,7 +47,7 @@ Most scanner apps give a **fixed verdict** (Yuka: a score; Bobby Approved: appro
 - **+** adds a food to your history.
 
 ### Accounts and data
-- **Continue with Google**, **email sign-up** (first name, last name, email, **phone required**, password), or **guest mode** (no login, data stays on the phone).
+- **Sign in with Google** (new users get an account automatically), **email sign-up** (first name, last name, email, **phone required**, password), or **guest mode** (no login, data stays on the phone).
 - *Finish your profile* step for Google users without a phone number.
 - **History** of scans with average score; saved to the account, or on the phone for guests (moved into the account on first sign-in).
 - **Welcome notification** after sign-up (free, on the phone). **Welcome email** through Resend is ready but needs an API key, plus a domain to reach real users.
