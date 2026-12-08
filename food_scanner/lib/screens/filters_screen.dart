@@ -467,9 +467,13 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     final t = IngredientFilters.clean(_word.text);
     if (t.isEmpty) return;
     final f = _f!;
-    if (f.terms.contains(t)) {
+    final already = IngredientFilters.existing(f.terms, t);
+    if (already != null) {
       _word.clear();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('"$t" is already in ${f.name}')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(already == t
+              ? '"$t" is already in ${f.name}'
+              : '"$already" is already in ${f.name} and covers "$t" too')));
       return;
     }
     // An ingredient can be in several lists: adding it here keeps it in the others.

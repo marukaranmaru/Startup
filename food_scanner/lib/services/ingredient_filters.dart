@@ -160,6 +160,23 @@ class IngredientFilters {
   static String clean(String term) =>
       term.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
 
+  /// True when [a] and [b] are the same word, allowing a plural ending
+  /// ("egg" / "eggs", "tomato" / "tomatoes"), the same way matching does.
+  static bool sameWord(String a, String b) {
+    if (a == b) return true;
+    final s = a.length < b.length ? a : b, l = a.length < b.length ? b : a;
+    return l == '${s}s' || l == '${s}es';
+  }
+
+  /// The word already in [terms] that is the same as [term], if any.
+  static String? existing(List<String> terms, String term) {
+    final t = clean(term);
+    for (final x in terms) {
+      if (sameWord(x, t)) return x;
+    }
+    return null;
+  }
+
   static RegExp _pattern(String term) =>
       RegExp('(?<![a-z])${RegExp.escape(term)}(s|es)?(?![a-z])');
 
@@ -266,7 +283,7 @@ class IngredientFilters {
   /// The lists whose words include [term], in the user's order.
   static List<IngredientFilter> listsWith(List<IngredientFilter> filters, String term) {
     final t = clean(term);
-    return [for (final f in filters) if (f.terms.contains(t)) f];
+    return [for (final f in filters) if (existing(f.terms, t) != null) f];
   }
 
   /// Search the words of every list. Returns each list that has a matching
@@ -305,7 +322,7 @@ class IngredientFilters {
     return [
       for (final f in filters)
         if (f.id == toId)
-          f.copyWith(terms: f.terms.contains(t) ? f.terms : [...f.terms, t])
+          f.copyWith(terms: existing(f.terms, t) != null ? f.terms : [...f.terms, t])
         else if (fromId == null || f.id == fromId)
           f.copyWith(terms: f.terms.where((x) => x != t).toList())
         else
@@ -319,7 +336,7 @@ class IngredientFilters {
     if (t.isEmpty) return filters;
     return [
       for (final f in filters)
-        f.id == toId && !f.terms.contains(t) ? f.copyWith(terms: [...f.terms, t]) : f,
+        f.id == toId && existing(f.terms, t) == null ? f.copyWith(terms: [...f.terms, t]) : f,
     ];
   }
 
