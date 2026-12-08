@@ -186,45 +186,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
-              // Second way in, for packages without a barcode.
-              Material(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: _openPhotos,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: green.withValues(alpha: 0.45), width: 1.5),
-                    ),
-                    child: Row(children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: green.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(Icons.photo_camera_outlined, color: green, size: 26),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('No barcode?',
-                              style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 2),
-                          Text('Take a photo of the ingredients',
-                              style: t.bodyMedium!.copyWith(color: Colors.black54)),
-                        ]),
-                      ),
-                      Icon(Icons.chevron_right_rounded, color: green),
-                    ]),
-                  ),
-                ),
-              ),
               const SizedBox(height: 16),
               // The app's main feature: the user's own ingredient rules.
               Material(
@@ -357,10 +318,10 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           // Two floating buttons that stay on screen while scrolling:
-          // No barcode just above Scan, same size and style.
+          // No barcode just above Scan; both compact and right-aligned.
           floatingActionButton: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               FloatingActionButton.extended(
                 heroTag: 'noBarcode',
