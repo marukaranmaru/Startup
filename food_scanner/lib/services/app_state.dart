@@ -12,7 +12,6 @@ import 'additives.dart';
 import 'demo_data.dart';
 import 'ingredient_filters.dart';
 import 'notifications.dart';
-import 'off_api.dart';
 import 'scoring.dart';
 
 /// Who is using the app, their profile, and their scan history.
@@ -515,13 +514,11 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Background refresh of a saved product that is over 30 days old: refetches it
-  /// from Open Food Facts and updates the same row (and its last-fetched date).
-  Future<void> refreshProduct(String barcode) async {
-    if (!AppConfig.hasSupabase || barcode.isEmpty) return;
+  /// Background save of fresh Open Food Facts data for a saved product that was over
+  /// 30 days old: updates the same row (and its last-fetched date), no scan counted.
+  Future<void> refreshProduct(Product p, String barcode) async {
+    if (!AppConfig.hasSupabase || barcode.isEmpty || p.raw.isEmpty) return;
     try {
-      final p = await OffApi.fetch(barcode);
-      if (p == null || p.raw.isEmpty) return;
       await _db.rpc('refresh_product', params: {
         'p_barcode': p.code.isEmpty ? barcode : p.code,
         'p_data': p.raw,

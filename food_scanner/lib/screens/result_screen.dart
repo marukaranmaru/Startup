@@ -173,15 +173,18 @@ class _ResultScreenState extends State<ResultScreen> {
     });
     try {
       // Our own table first; Open Food Facts only when we don't have the product.
-      // A saved product over 30 days old is still shown at once, then refetched
-      // from Open Food Facts in the background to update the same row.
+      // A saved product over 30 days old may be out of date, so it is fetched fresh
+      // from Open Food Facts and shown, and the same row is updated in the background.
+      // If Open Food Facts can't be reached, the saved copy is shown instead.
       final saved = (widget.product == null && !widget.fromPhoto)
           ? await CatalogApi.saved(widget.barcode)
           : null;
+      Product? fresh;
       if (saved != null && CatalogApi.isStale(saved.lastFetched)) {
-        AppState.I.refreshProduct(widget.barcode);
+        fresh = await OffApi.fetch(widget.barcode).catchError((_) => null);
+        if (fresh != null) AppState.I.refreshProduct(fresh, widget.barcode);
       }
-      final p = widget.product ?? saved?.product ?? await OffApi.fetch(widget.barcode);
+      final p = widget.product ?? fresh ?? saved?.product ?? await OffApi.fetch(widget.barcode);
       if (!mounted) return;
       if (p == null) {
         setState(() {

@@ -101,7 +101,7 @@ Opening a food from Food Explorer or History does not count as a scan and does n
 When a barcode is scanned, the app looks in our own `products` table first:
 
 - **Found:** the product is shown straight from the table, with no Open Food Facts call, and the scan is counted (`record_product_hit`).
-- **Found but over 30 days old:** it is still shown from the table at once, and in the background the app fetches the latest from Open Food Facts and updates the same row (`refresh_product`). The user never waits for the refresh.
+- **Found but over 30 days old:** the saved copy may be out of date, so the app fetches the latest from Open Food Facts and shows that, then updates the same row in the background (`refresh_product`, no extra scan counted). If Open Food Facts can't be reached, the saved copy is shown instead.
 - **Not found:** the app asks Open Food Facts and saves the product to the table (`record_product_scan`).
 
 `products.last_fetched_at` records when each product was last pulled from Open Food Facts; every save (scan, refresh or import) sets it to now. The 30 days lives in the app (`CatalogApi.refreshAfter` in `lib/services/catalog.dart`), so it can change without touching the database.
