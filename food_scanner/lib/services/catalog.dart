@@ -183,6 +183,38 @@ class CatalogApi {
     }
   }
 
+  /// How long a saved product is trusted before it is refetched from Open Food Facts.
+  static const refreshAfter = Duration(days: 30);
+
+  /// A scanned barcode from our own table, with when it was last pulled from
+  /// Open Food Facts. Null when we don't have it (or can't reach the database).
+  static Future<({Product product, DateTime? lastFetched})?> saved(String barcode) async {
+    if (AppConfig.demo || !AppConfig.hasSupabase) return null;
+    try {
+      final row = await _db
+          .from('products')
+          .select('data,last_fetched_at')
+          .eq('barcode', barcode)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 5));
+      final data = row?['data'];
+      if (data is! Map) return null;
+      final map = Map<String, dynamic>.from(data);
+      map['code'] ??= barcode;
+      return (
+        product: Product.fromOff(map),
+        lastFetched: DateTime.tryParse(row?['last_fetched_at']?.toString() ?? ''),
+      );
+    } catch (e) {
+      debugPrint('Loading saved product failed: $e');
+      return null;
+    }
+  }
+
+  /// True when a saved product is over [refreshAfter] old (or has no date).
+  static bool isStale(DateTime? lastFetched) =>
+      lastFetched == null || DateTime.now().difference(lastFetched) > refreshAfter;
+
   static List<CatalogItem> _demoPage(
       String query, String? group, CatalogSort sort, int offset, int limit) {
     final q = query.trim().toLowerCase();

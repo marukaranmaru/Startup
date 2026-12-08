@@ -172,9 +172,16 @@ class _ResultScreenState extends State<ResultScreen> {
       _notFound = false;
     });
     try {
-      final p = widget.product ??
-          (widget.browse ? await CatalogApi.product(widget.barcode) : null) ??
-          await OffApi.fetch(widget.barcode);
+      // Our own table first; Open Food Facts only when we don't have the product.
+      // A saved product over 30 days old is still shown at once, then refetched
+      // from Open Food Facts in the background to update the same row.
+      final saved = (widget.product == null && !widget.fromPhoto)
+          ? await CatalogApi.saved(widget.barcode)
+          : null;
+      if (saved != null && CatalogApi.isStale(saved.lastFetched)) {
+        AppState.I.refreshProduct(widget.barcode);
+      }
+      final p = widget.product ?? saved?.product ?? await OffApi.fetch(widget.barcode);
       if (!mounted) return;
       if (p == null) {
         setState(() {
@@ -193,7 +200,11 @@ class _ResultScreenState extends State<ResultScreen> {
         _loading = false;
       });
       if (!widget.browse && !widget.fromPhoto) {
-        AppState.I.recordProduct(p, shared.score);
+        if (saved != null) {
+          AppState.I.recordProductHit(p.code.isEmpty ? widget.barcode : p.code);
+        } else {
+          AppState.I.recordProduct(p, shared.score);
+        }
         AppState.I.addScan(ScanEntry(
           barcode: p.code.isEmpty ? widget.barcode : p.code,
           productName: p.name,

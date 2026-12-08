@@ -121,6 +121,13 @@ create index if not exists products_search on public.products
 create index if not exists products_group_score on public.products (food_group, score desc);
 create index if not exists products_score on public.products (score desc);
 
+-- When this product was last pulled from Open Food Facts. Scans read the product from
+-- this table first; the app refetches it in the background once this is over 30 days old.
+alter table public.products add column if not exists last_fetched_at timestamptz;
+update public.products set last_fetched_at = coalesce(imported_at, first_scanned_at, now())
+ where last_fetched_at is null;
+alter table public.products alter column last_fetched_at set default now();
+
 -- Broad food group from Open Food Facts categories (kept in step with foodGroup() in
 -- lib/services/catalog.dart).
 create or replace function public.food_group(cats text[], pname text)
@@ -229,24 +236,29 @@ returns text[] language sql immutable set search_path = public as $$
   ], null)
 $$;
 
--- Saves one product and files its ingredients. Used by record_product_scan (a scan:
--- counts one more scan) and import_products (bulk import: no scan counted). The
+-- Saves one product and files its ingredients. p_mode is 'scan' (record_product_scan:
+-- counts one more scan), 'refresh' (refresh_product: newer Open Food Facts data for a
+-- saved product, no scan counted) or 'import' (import_products: no scan counted).
+-- Every mode stamps last_fetched_at, since the data has just come from Open Food Facts. The
 -- ingredient lists are only rebuilt when the product is new or its ingredient text
 -- changed. p_ingredients is the app's own split of the ingredient text, used when
 -- Open Food Facts has no structured ingredient list. Not callable by app users.
 drop function if exists public.record_product_scan(text, jsonb, int);
+drop function if exists public.upsert_product(text, jsonb, int, text[], boolean);
 create or replace function public.upsert_product(
-  p_barcode text, p_data jsonb, p_score int, p_ingredients text[], p_is_scan boolean)
+  p_barcode text, p_data jsonb, p_score int, p_ingredients text[], p_mode text)
 returns void language plpgsql security definer set search_path = public as $$
 declare
-  old_text text;
-  is_new   boolean;
+  old_text  text;
+  is_new    boolean;
+  p_is_scan boolean := p_mode = 'scan';
+  is_import boolean := p_mode = 'import';
 begin
   if p_barcode is null or p_barcode !~ '^[0-9]{6,14}$' then return; end if;
   if pg_column_size(p_data) > 300000 then return; end if; -- ignore oversized payloads
   p_ingredients := coalesce(p_ingredients[1:300], '{}');
   -- An import never overwrites a product someone has scanned (that copy is fuller).
-  if not p_is_scan and exists (
+  if is_import and exists (
     select 1 from public.products where barcode = p_barcode and scan_count > 0) then
     return;
   end if;
@@ -257,7 +269,7 @@ begin
   insert into public.products as t (
     barcode, name, brand, image_url, quantity, serving_size, categories,
     nutriscore_grade, nova_group, score, data, scan_count, imported_at,
-    first_scanned_at, last_scanned_at)
+    first_scanned_at, last_scanned_at, last_fetched_at)
   values (
     p_barcode,
     coalesce(nullif(p_data ->> 'product_name_en', ''), p_data ->> 'product_name'),
@@ -273,11 +285,12 @@ begin
     p_score,
     -- Imports skip the structured ingredient list (it is filed in the ingredient
     -- tables below) to keep the database small.
-    case when p_is_scan then p_data else p_data - 'ingredients' end,
+    case when is_import then p_data - 'ingredients' else p_data end,
     case when p_is_scan then 1 else 0 end,
-    case when p_is_scan then null else now() end,
+    case when is_import then now() end,
     case when p_is_scan then now() end,
-    case when p_is_scan then now() end)
+    case when p_is_scan then now() end,
+    now())
   on conflict (barcode) do update set
     name = excluded.name, brand = excluded.brand, image_url = excluded.image_url,
     quantity = excluded.quantity, serving_size = excluded.serving_size,
@@ -287,7 +300,8 @@ begin
     scan_count = t.scan_count + case when p_is_scan then 1 else 0 end,
     imported_at = coalesce(t.imported_at, excluded.imported_at),
     first_scanned_at = case when p_is_scan then coalesce(t.first_scanned_at, now()) else t.first_scanned_at end,
-    last_scanned_at = case when p_is_scan then now() else t.last_scanned_at end;
+    last_scanned_at = case when p_is_scan then now() else t.last_scanned_at end,
+    last_fetched_at = now();
 
   update public.products
      set food_group = public.food_group(categories, name),
@@ -367,16 +381,38 @@ begin
    where i.key in (select key from _scan_ing);
 end;
 $$;
-revoke all on function public.upsert_product(text, jsonb, int, text[], boolean) from public, anon, authenticated;
+revoke all on function public.upsert_product(text, jsonb, int, text[], text) from public, anon, authenticated;
 
 -- Called by the app after every scan (guests too).
 create or replace function public.record_product_scan(
   p_barcode text, p_data jsonb, p_score int, p_ingredients text[] default '{}')
 returns void language sql security definer set search_path = public as $$
-  select public.upsert_product(p_barcode, p_data, p_score, coalesce(p_ingredients, '{}'), true)
+  select public.upsert_product(p_barcode, p_data, p_score, coalesce(p_ingredients, '{}'), 'scan')
 $$;
 revoke all on function public.record_product_scan(text, jsonb, int, text[]) from public;
 grant execute on function public.record_product_scan(text, jsonb, int, text[]) to anon, authenticated;
+
+-- A scan served from this table (no Open Food Facts call): just count the scan.
+create or replace function public.record_product_hit(p_barcode text)
+returns void language sql security definer set search_path = public as $$
+  update public.products
+     set scan_count = scan_count + 1,
+         first_scanned_at = coalesce(first_scanned_at, now()),
+         last_scanned_at = now()
+   where barcode = p_barcode
+$$;
+revoke all on function public.record_product_hit(text) from public;
+grant execute on function public.record_product_hit(text) to anon, authenticated;
+
+-- Background refresh of a saved product that is over 30 days old: updates the same
+-- row with the latest Open Food Facts data and last_fetched_at, without counting a scan.
+create or replace function public.refresh_product(
+  p_barcode text, p_data jsonb, p_score int, p_ingredients text[] default '{}')
+returns void language sql security definer set search_path = public as $$
+  select public.upsert_product(p_barcode, p_data, p_score, coalesce(p_ingredients, '{}'), 'refresh')
+$$;
+revoke all on function public.refresh_product(text, jsonb, int, text[]) from public;
+grant execute on function public.refresh_product(text, jsonb, int, text[]) to anon, authenticated;
 
 -- Bulk import (tool/import_off_test.dart): up to 100 products per call, each
 -- {"barcode", "data", "score", "ingredients"}. Returns how many were saved.
@@ -395,7 +431,7 @@ begin
       it ->> 'barcode', it -> 'data', nullif(it ->> 'score', '')::int,
       coalesce(array(select jsonb_array_elements_text(
         case when jsonb_typeof(it -> 'ingredients') = 'array' then it -> 'ingredients' else '[]'::jsonb end)), '{}'),
-      false);
+      'import');
     n := n + 1;
   end loop;
   return n;

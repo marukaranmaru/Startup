@@ -12,6 +12,7 @@ import 'additives.dart';
 import 'demo_data.dart';
 import 'ingredient_filters.dart';
 import 'notifications.dart';
+import 'off_api.dart';
 import 'scoring.dart';
 
 /// Who is using the app, their profile, and their scan history.
@@ -501,6 +502,34 @@ class AppState extends ChangeNotifier {
       });
     } catch (err) {
       debugPrint('Saving product to catalogue failed: $err');
+    }
+  }
+
+  /// A scan served from our own table: only counts the scan (no data sent).
+  Future<void> recordProductHit(String barcode) async {
+    if (!AppConfig.hasSupabase || barcode.isEmpty) return;
+    try {
+      await _db.rpc('record_product_hit', params: {'p_barcode': barcode});
+    } catch (err) {
+      debugPrint('Counting scan failed: $err');
+    }
+  }
+
+  /// Background refresh of a saved product that is over 30 days old: refetches it
+  /// from Open Food Facts and updates the same row (and its last-fetched date).
+  Future<void> refreshProduct(String barcode) async {
+    if (!AppConfig.hasSupabase || barcode.isEmpty) return;
+    try {
+      final p = await OffApi.fetch(barcode);
+      if (p == null || p.raw.isEmpty) return;
+      await _db.rpc('refresh_product', params: {
+        'p_barcode': p.code.isEmpty ? barcode : p.code,
+        'p_data': p.raw,
+        'p_score': scoreProduct(p).score,
+        'p_ingredients': p.ingredientList,
+      });
+    } catch (err) {
+      debugPrint('Refreshing saved product failed: $err');
     }
   }
 
