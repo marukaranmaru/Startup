@@ -211,7 +211,8 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
       2 => 'Optional. Fit the Nutrition Facts panel in the frame, or tap Skip.',
       3 => 'Optional. The front of the package, so you can recognise it later. Or tap Skip.',
       _ => widget.notFoundBarcode != null
-          ? 'Please take a picture of the ingredients to add this product. '
+          ? 'Barcode ${widget.notFoundBarcode} isn\'t in our database yet. '
+              'Please take a picture of the ingredients to add this product. '
               'Fit the whole list in the frame, flat and in good light.'
           : 'Fit the whole ingredients list in the frame, flat and in good light.',
     };
