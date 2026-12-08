@@ -164,6 +164,8 @@ class IngredientFilters {
     'rapeseed oil', 'vegetable oil', 'palm oil', 'palm kernel oil', 'soybean oil', 'corn oil', 'cocoa',
     'cocoa powder', 'cocoa mass', 'coffee', 'tea', 'apple', 'banana', 'lemon', 'strawberry',
     'blueberry', 'raspberry', 'grape', 'raisin', 'mango', 'pineapple', 'vanilla extract',
+    'eggplant', 'broccoli', 'cabbage', 'cucumber', 'bell pepper', 'zucchini', 'pea', 'mushroom',
+    'lettuce', 'kale', 'peanut oil', 'sesame oil', 'oat flour',
   ];
 
   /// Keeps the user's order. Lists saved before Unlisted existed had Vegan as the
@@ -186,7 +188,9 @@ class IngredientFilters {
     return out.any((f) => f.catchAll) ? out : [...out, defaults().last];
   }
 
-  /// Drops Vegan hits on an ingredient that an animal list also names.
+  /// Drops Vegan hits on an ingredient that an animal list also names. Runs after
+  /// longer phrases have covered shorter ones, so "peanut butter" (Vegan) still
+  /// wins over Dairy "butter".
   static List<_Hit> _veganCheck(List<_Hit> hits) =>
       hits.any((h) => animalIds.contains(h.f.id)) ? hits.where((h) => h.f.id != 'veg').toList() : hits;
 
@@ -291,8 +295,7 @@ class IngredientFilters {
         }
       }
     }
-    hits = _veganCheck(hits);
-    final kept = <_Hit>[];
+    var kept = <_Hit>[];
     for (var a = 0; a < hits.length; a++) {
       final h = hits[a];
       var covered = false;
@@ -305,6 +308,7 @@ class IngredientFilters {
       }
       if (!covered) kept.add(h);
     }
+    kept = _veganCheck(kept);
     kept.sort((a, b) => a.order != b.order ? a.order.compareTo(b.order) : a.start.compareTo(b.start));
     final unlisted = filters.firstWhere((f) => f.catchAll, orElse: () => filters.last);
     if (kept.isEmpty) return IngredientMatch(ingredient, unlisted, null);
@@ -328,8 +332,7 @@ class IngredientFilters {
         }
       }
     }
-    hits = _veganCheck(hits);
-    final kept = <_Hit>[];
+    var kept = <_Hit>[];
     for (var a = 0; a < hits.length; a++) {
       final h = hits[a];
       var covered = false;
@@ -340,6 +343,7 @@ class IngredientFilters {
       }
       if (!covered) kept.add(h);
     }
+    kept = _veganCheck(kept);
     final named = kept.where((h) => !h.f.catchAll).toList();
     if (named.isEmpty) return [classify(ingredient, filters)];
     final shown = <_Hit>[

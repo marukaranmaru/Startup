@@ -16,6 +16,9 @@ void main() {
     expect(listOf('Cocoa butter'), 'Vegan');
     expect(listOf('Eggplant'), 'Vegan');
     expect(listOf('Milk chocolate (sugar, cocoa butter, milk)'), 'Dairy');
+    expect(listOf('Natural flavor'), 'Unlisted'); // not assumed vegan
+    expect(listOf('Chicken broth (water, salt)'), 'Non-veg');
+    expect(IngredientFilters.classifyAll('Chicken broth (water, salt)', d).map((m) => m.filter.name), ['Non-veg']);
     expect(listOf('Seasoning (salt, chicken fat, onion)'), 'Non-veg');
   });
 
@@ -36,7 +39,7 @@ void main() {
     ];
     expect(listOf('Dehydrated onion', own), 'Onion & garlic');
     final groups = IngredientFilters.group(['sugar', 'garlic powder', 'whey'], own);
-    expect(groups.map((g) => g.$1.name), ['Dairy', 'Onion & garlic', 'Vegan']);
+    expect(groups.map((g) => g.$1.name), ['Dairy', 'Onion & garlic', 'Unlisted']); // no Vegan list here
   });
 
   test('saved lists round trip', () {
@@ -54,7 +57,7 @@ void main() {
     final copied = IngredientFilters.copyTerm(own, 'whey', 'c1');
     expect(IngredientFilters.listsWith(copied, 'whey').map((f) => f.name), ['Dairy', 'Avoid']);
     final groups = IngredientFilters.group(['Whey protein', 'sugar'], copied);
-    expect(groups.map((g) => g.$1.name), ['Dairy', 'Avoid', 'Vegan']);
+    expect(groups.map((g) => g.$1.name), ['Dairy', 'Vegan', 'Avoid']);
     // classify still picks the first list.
     expect(listOf('Whey protein', copied), 'Dairy');
 
@@ -66,8 +69,27 @@ void main() {
     expect(IngredientFilters.classifyAll('Milk chocolate (sugar, cocoa butter, milk)', d).map((m) => m.filter.name),
         ['Dairy']);
     // Copying sugar from Vegan keeps it in Vegan.
-    final sugar = IngredientFilters.copyTerm(IngredientFilters.copyTerm(own, 'sugar', 'veg'), 'sugar', 'c1');
-    expect(IngredientFilters.classifyAll('Sugar', sugar).map((m) => m.filter.name), ['Avoid', 'Vegan']);
+    final sugar = IngredientFilters.copyTerm(own, 'sugar', 'c1');
+    expect(IngredientFilters.classifyAll('Sugar', sugar).map((m) => m.filter.name), ['Vegan', 'Avoid']);
+  });
+
+  test('old lists with Vegan as the catch-all are converted', () {
+    final old = IngredientFilters.decode('[{"id":"veg","name":"Vegan","color":1,"terms":["tofu skin"],"catch_all":true}]')!;
+    expect(old.map((f) => f.name), ['Vegan', 'Unlisted']);
+    expect(old.first.catchAll, isFalse);
+    expect(old.first.terms, containsAll(['tofu skin', 'sugar']));
+    expect(old.last.catchAll, isTrue);
+  });
+
+  test('words are saved as their singular', () {
+    expect(IngredientFilters.canonical(' Eggs '), 'egg');
+    expect(IngredientFilters.canonical('Tomatoes'), 'tomato');
+    expect(IngredientFilters.canonical('berries'), 'berry');
+    expect(IngredientFilters.canonical('Egg Whites'), 'egg white');
+    expect(IngredientFilters.canonical('molasses'), 'molasses');
+    expect(IngredientFilters.canonical('cookies'), 'cookie');
+    expect(listOf('Blueberries', IngredientFilters.copyTerm(d, 'blueberries', 'nonveg')), 'Non-veg');
+    expect(IngredientFilters.existing(['egg'], 'EGGS'), 'egg');
   });
 
   test('search shows every list with the ingredient', () {
