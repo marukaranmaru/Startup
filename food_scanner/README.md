@@ -167,6 +167,19 @@ Until step 2 is done, the button shows "Google sign-in is not switched on in Sup
 3. To try it with no internet or Supabase, use the sample products: `flutter run --dart-define=DEMO=true`.
 4. In IntelliJ, open `startup/food_scanner` (the folder inside your clone), then put the same `--dart-define` flags in **Run > Edit Configurations > Additional run args**.
 
+### One click: `run_on_phone.bat`
+
+Double-click `food_scanner\run_on_phone.bat` to build and run the app on the phone over USB, in debug mode with hot reload. This is much faster than waiting for the GitHub APK.
+
+- The device id of Karan's Pixel 9a (`54081JEBF17643`) is set in the file. For another phone, run `run_on_phone.bat <device-id>`; `flutter devices` lists the ids.
+- Before the first run, plug the phone in, turn on **Developer options > USB debugging**, and tap **Allow** on the phone.
+- It does every setup step itself, and they are safe to repeat:
+  1. `flutter create` adds the Android project files, the first time only. Without them the build fails with "deleted Android v1 embedding".
+  2. `tool\prepare_android.ps1` turns on desugaring, the same as the GitHub build. It also adds `androidx.concurrent:concurrent-futures` to the `camera_android_camerax` plugin. Without that, the newer Java bundled with Android Studio stops with "CallbackToFutureAdapter not found". The GitHub build uses Java 17 and doesn't need it.
+  3. `flutter pub get`.
+  4. `flutter run -d <device>`. The Supabase URL and key come from `lib/config.dart`, so no `--dart-define` is needed.
+- While it runs, type `r` in the window to hot reload, `R` to restart, and `q` to quit.
+
 ## Ideas for later
 
 - Your own differentiating features
