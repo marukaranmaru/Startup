@@ -113,7 +113,7 @@ food_scanner/
     services/ingredient_info.dart  short ingredient descriptions from Wikipedia
     services/notifications.dart  welcome notification on the phone (stub on web)
     services/shared_lists.dart  share/import lists by code or QR
-    services/list_templates.dart  ready-made lists (Gluten, Halal, Jain...)
+    services/list_templates.dart  ready-made lists (9 allergens, Halal, Jain, Gluten...)
     widgets/mic_button.dart   mic button for text boxes (speak instead of type)
   android/app/src/main/AndroidManifest.xml   camera + internet permissions
   supabase/schema.sql       tables + row-level security
@@ -205,6 +205,6 @@ Every push to `main` that touches `food_scanner/` runs `.github/workflows/food-s
 **Sharing lists and templates:**
 - **Share a list:** open a list and tap the **share** icon. The app saves a copy online and shows a **6-character code** and a **QR code**, with a **Share** button (WhatsApp, SMS, email... through the phone's share sheet).
 - **Import a list:** on My ingredient lists, tap the **download** icon, then type the code or **Scan QR code**. Scanning a list's QR code with the normal barcode scanner on Home works too. You see what's in the list first, then **Add list** makes your own copy (renamed if you already have a list with that name). Your changes never affect the original, and theirs don't affect yours.
-- **Templates:** on My ingredient lists, tap the **templates** icon for ready-made lists to add with one tap: Gluten, Not halal, Not Jain, Onion & garlic, Artificial colours, Artificial sweeteners, Seed oils, Nuts & peanuts, Soy (`lib/services/list_templates.dart`). They're starting points, not religious or medical rulings.
+- **Ready-made lists:** at the top of My ingredient lists, an **Add ready-made lists** card (or the library icon in the top bar) opens lists to add with one tap, in three sections (`lib/services/list_templates.dart`): **Allergies (the 9 major US allergens)**: Milk, Eggs, Fish, Shellfish, Tree nuts, Peanuts, Wheat, Soy, Sesame, each its own list with hidden names (whey and casein in Milk, albumin in Eggs, tahini in Sesame...), with an **Add all 9** button (or *Add the other N*); **Religion & diet**: Not halal (pork, alcohol, blood, gelatin, rennet, l-cysteine...), Not Jain, Onion & garlic; **Health & lifestyle**: Gluten, Artificial colours, Artificial sweeteners, Seed oils. A list already added shows **Added**. Allergy lists sit alongside the diet lists, so one ingredient can be in both (whey in Dairy and in Milk); the allergens the label declares ("Contains: milk") land in them too. They're starting points, not religious or medical rulings. (The old *Nuts & peanuts* and *Soy* templates were replaced by the allergen lists; lists people already added are kept.)
 - **Storage:** `shared_lists` table (code, name, colour, ingredients, who shared it, import count). The app can't read the table directly, only through `create_shared_list()` (makes a unique code without 0/O/1/I) and `import_shared_list(code)` (returns the list and counts the import). These are in `supabase/schema.sql` and applied to the food-scanner project. Works for guests and signed-in users; needs internet.
 - **Later idea:** a public library where users publish their own lists, sorted by import count.

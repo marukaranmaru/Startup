@@ -148,7 +148,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
             title: const Text('My ingredient lists'),
             actions: [
               IconButton(
-                tooltip: 'Templates',
+                tooltip: 'Ready-made lists',
                 icon: const Icon(Icons.library_add_outlined),
                 onPressed: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const ListTemplatesScreen())),
@@ -174,7 +174,22 @@ class _FiltersScreenState extends State<FiltersScreen> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
             buildDefaultDragHandles: false,
             onReorder: _reorder,
-            header: const Padding(
+            header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Material(
+                color: const Color(0xFFE8F5EC),
+                borderRadius: BorderRadius.circular(14),
+                child: ListTile(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  leading: const Icon(Icons.library_add_outlined, color: Color(0xFF1E9E4A)),
+                  title: const Text('Add ready-made lists', style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Allergies (milk, eggs, peanuts...), halal, Jain, gluten and more'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const ListTemplatesScreen())),
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Padding(
               padding: EdgeInsets.only(bottom: 12),
               child: Text(
                 'Ingredients on every product are sorted into these lists and shown in this order. '
@@ -185,6 +200,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 style: TextStyle(color: Colors.black54),
               ),
             ),
+            ]),
             itemCount: list.length,
             itemBuilder: (context, i) {
               final f = list[i];
@@ -1019,45 +1035,90 @@ Future<void> _confirmAddList(BuildContext context, IngredientFilter list, String
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => FilterEditScreen(id: added.id)));
 }
 
-/// Ready-made lists (Gluten, Not halal, Not Jain, Artificial colours...) to add with one tap.
+/// Ready-made lists to add with one tap, in three sections: Allergies (the 9
+/// major US allergens, plus an "Add all" button), Religion & diet (Not halal,
+/// Not Jain, Onion & garlic) and Health & lifestyle.
 class ListTemplatesScreen extends StatelessWidget {
   const ListTemplatesScreen({super.key});
 
+  Future<void> _addAllAllergies(BuildContext context) async {
+    var lists = AppState.I.filters;
+    final missing = [for (final t in ListTemplates.inGroup(ListTemplates.allergies)) if (!t.addedIn(lists)) t];
+    if (missing.isEmpty) return;
+    final ok = await _confirm(context, 'Add ${missing.length} allergy lists?',
+        '${missing.map((t) => t.name).join(', ')}.\n\nThey become your own lists: change or remove any of them.');
+    if (!ok || !context.mounted) return;
+    var n = 0;
+    for (final t in missing) {
+      lists = IngredientFilters.withList(lists, t.toFilter(lists, n: ++n));
+    }
+    await AppState.I.saveFilters(lists);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${missing.length} allergy lists added: ${missing.map((t) => t.name).join(', ')}.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('List templates')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(bottom: 12),
-            child: Text(
-              'Ready-made lists to start from. Adding one makes it your own list, so you can change it. '
-              'They are guides, not religious or medical rulings: labels don\'t always say where an ingredient '
-              '(like gelatin) comes from.',
-              style: TextStyle(color: Colors.black54),
-            ),
+    return ListenableBuilder(
+      listenable: AppState.I,
+      builder: (context, _) {
+        final mine = AppState.I.filters;
+        final allergyLeft = ListTemplates.inGroup(ListTemplates.allergies).where((t) => !t.addedIn(mine)).length;
+        return Scaffold(
+          appBar: AppBar(title: const Text('Ready-made lists')),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 4),
+                child: Text(
+                  'Lists to start from. Adding one makes it your own list, so you can change it. '
+                  'An ingredient can be in a diet list and an allergy list at the same time (whey: Dairy and Milk). '
+                  'They are guides, not religious or medical rulings: labels don\'t always say where an ingredient '
+                  '(like gelatin) comes from, so always check the package\'s "Contains" line too.',
+                  style: TextStyle(color: Colors.black54),
+                ),
+              ),
+              for (final g in ListTemplates.groups) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 18, 4, 6),
+                  child: Row(children: [
+                    Expanded(child: Text(g, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+                    if (g == ListTemplates.allergies && allergyLeft > 0)
+                      TextButton.icon(
+                        onPressed: () => _addAllAllergies(context),
+                        icon: const Icon(Icons.playlist_add_rounded),
+                        label: Text(allergyLeft == 9 ? 'Add all 9' : 'Add the other $allergyLeft'),
+                      ),
+                  ]),
+                ),
+                for (final t in ListTemplates.inGroup(g))
+                  Container(
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border(left: BorderSide(color: Color(t.color), width: 5)),
+                    ),
+                    child: ListTile(
+                      title: Text(t.name, style: TextStyle(fontWeight: FontWeight.w700, color: Color(t.color))),
+                      subtitle: Text('${t.about}\n${t.terms.length} ingredients: ${t.terms.take(5).join(', ')}…'),
+                      isThreeLine: true,
+                      trailing: t.addedIn(mine)
+                          ? const Chip(label: Text('Added'), visualDensity: VisualDensity.compact)
+                          : const Icon(Icons.add_circle_outline_rounded),
+                      onTap: t.addedIn(mine)
+                          ? null
+                          : () => _confirmAddList(context, t.toFilter(AppState.I.filters), 'Ready-made list'),
+                    ),
+                  ),
+              ],
+            ],
           ),
-          for (final t in ListTemplates.all)
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 4),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border(left: BorderSide(color: Color(t.color), width: 5)),
-              ),
-              child: ListTile(
-                title: Text(t.name, style: TextStyle(fontWeight: FontWeight.w700, color: Color(t.color))),
-                subtitle: Text('${t.about}\n${t.terms.length} ingredients: ${t.terms.take(5).join(', ')}…'),
-                isThreeLine: true,
-                trailing: const Icon(Icons.add_circle_outline_rounded),
-                onTap: () => _confirmAddList(
-                    context, t.toFilter(AppState.I.filters), 'Template'),
-              ),
-            ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
