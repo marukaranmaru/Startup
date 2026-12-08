@@ -22,6 +22,9 @@ const shots = [
   ['12-profile', '?shot=profile'],
   ['13-guest-home', '?shot=home&guest=1'],
   ['14-food-explorer', '?shot=foods'],
+  ['15-dark-home', '?shot=home&theme=dark'],
+  ['16-dark-result', '?shot=result&code=0000000000017&theme=dark'],
+  ['17-dark-profile', '?shot=profile&theme=dark'],
 ];
 
 const browser = await chromium.launch();

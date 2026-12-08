@@ -29,6 +29,10 @@ These are taken automatically by GitHub Actions from the demo build, which uses 
 |---|---|---|
 | ![](docs/screenshots/05-result-spread.png) | ![](docs/screenshots/06-result-spread-details.png) | ![](docs/screenshots/07-result-spread-more.png) |
 
+| Dark mode: Home | Dark mode: Result | Dark mode: Profile (Appearance) |
+|---|---|---|
+| ![](docs/screenshots/15-dark-home.png) | ![](docs/screenshots/16-dark-result.png) | ![](docs/screenshots/17-dark-profile.png) |
+
 | Result: oats | Result: cola | Result: ham |
 |---|---|---|
 | ![](docs/screenshots/08-result-oats.png) | ![](docs/screenshots/09-result-cola.png) | ![](docs/screenshots/10-result-ham.png) |
@@ -101,6 +105,11 @@ Opening a food from Food Explorer or History does not count as a scan and does n
 | Organic | 10% | Organic label |
 
 Any high-concern additive caps the total at 49. **Additives** are listed with their plain name, what they are used for, a one-line note and a concern level: **No concern** (safe at food amounts), **Limited concern** (safe in normal amounts; some may want to limit it), **Moderate concern** (allowed, but studies raise questions) and **High concern** (linked to health concerns; best avoided). On a product they are **grouped by level**, highest first. **Tap an additive to set your own level** (e.g. make E332 a high concern for you): it is used on every product and in your score, shown as *Your setting* with the app's level beside it, and listed under **My additive levels** on the My Ingredient Rules page (tap x to go back to the app's level). Saved in the account (`profiles.additive_levels`, e.g. `{"e332": "high"}`) or on the phone for guests. The shared product catalogue always stores the app's own score. The table of about 160 common E-numbers is in `lib/services/additives.dart` (based on general EU/US food-safety assessments; editable, not medical advice). Sub-types count once (E336 and E336i show as one, *Potassium tartrates (cream of tartar)*). Codes not in the table show as **Not rated** and count as limited concern.
+
+## Dark mode
+
+**Profile > Appearance** has three choices: **Light** (the default), **Dark**, and **Phone** (follows the phone's own dark mode setting). It applies straight away and is saved on the phone (`theme_mode` in shared_preferences), so it stays after closing the app.
+Both themes are in `lib/theme.dart` (`AppTheme.light()` / `AppTheme.dark()`: dark background `#111512`, cards `#1D231F`, a brighter brand green for contrast). Screens don't use fixed greys or white any more: they use `context.muted`, `context.faint`, `context.card`, `context.orangeTint`... from the `AppColors` extension in the same file, which switch with the theme. Use those for any new screen. The camera screens stay black in both modes; the QR code and Google button stay white. The demo build shows dark mode with `?theme=dark` (screenshots 15-17).
 
 ## App icon
 
