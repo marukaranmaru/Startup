@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import '../services/app_state.dart';
 import '../services/demo_data.dart';
+import 'admin_screen.dart';
 import 'foods_screen.dart';
 import 'filters_screen.dart';
 import 'history_screen.dart';
@@ -87,6 +88,13 @@ class _HomeScreenState extends State<HomeScreen> {
           appBar: AppBar(
             title: Text(AppConfig.appName, style: const TextStyle(fontWeight: FontWeight.w800)),
             actions: [
+              if (s.isAdmin)
+                IconButton(
+                  tooltip: 'Admin',
+                  icon: const Icon(Icons.admin_panel_settings_outlined),
+                  onPressed: () => Navigator.of(context)
+                      .push(MaterialPageRoute(builder: (_) => const AdminScreen())),
+                ),
               IconButton(
                 tooltip: 'Food Explorer',
                 icon: const Icon(Icons.format_list_bulleted_rounded),

@@ -497,3 +497,83 @@ drop policy if exists "anyone can upload label photos" on storage.objects;
 create policy "anyone can upload label photos" on storage.objects
   for insert to anon, authenticated
   with check (bucket_id = 'label-photos');
+
+-- ---- Admin (safe to re-run) ----
+-- Admins are listed by email; the app can't read or change this table (no
+-- policies), only the functions below check it. Add an admin with:
+--   insert into public.admins (email) values ('you@gmail.com') on conflict do nothing;
+create table if not exists public.admins (
+  email      text primary key,
+  added_at   timestamptz not null default now()
+);
+alter table public.admins enable row level security;
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.admins a
+    where lower(a.email) = lower(coalesce(auth.jwt() ->> 'email', ''))
+  );
+$$;
+revoke all on function public.is_admin() from public;
+grant execute on function public.is_admin() to anon, authenticated;
+
+-- Admins can read every No barcode scan and its photos.
+drop policy if exists "admins read label scans" on public.label_scans;
+create policy "admins read label scans" on public.label_scans
+  for select to authenticated using (public.is_admin());
+drop policy if exists "admins read label photos" on storage.objects;
+create policy "admins read label photos" on storage.objects
+  for select to authenticated using (bucket_id = 'label-photos' and public.is_admin());
+
+-- Overview numbers for the admin screen.
+create or replace function public.admin_stats()
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare r jsonb;
+begin
+  if not public.is_admin() then raise exception 'not an admin'; end if;
+  select jsonb_build_object(
+    'users',              (select count(*) from auth.users),
+    'users_today',        (select count(*) from auth.users where created_at >= date_trunc('day', now())),
+    'users_7d',           (select count(*) from auth.users where created_at >= now() - interval '7 days'),
+    'with_phone',         (select count(*) from public.profiles where coalesce(phone, '') <> ''),
+    'google_users',       (select count(*) from auth.users where raw_app_meta_data ->> 'provider' = 'google'),
+    'products',           (select count(*) from public.products),
+    'product_scans',      (select coalesce(sum(scan_count), 0) from public.products),
+    'history_scans',      (select count(*) from public.scans),
+    'label_scans',        (select count(*) from public.label_scans),
+    'label_scans_today',  (select count(*) from public.label_scans where created_at >= date_trunc('day', now())),
+    'ingredients',        (select count(*) from public.ingredients),
+    'per_day', (
+      select coalesce(jsonb_agg(jsonb_build_object('day', d::date, 'signups', s, 'scans', c, 'label_scans', l) order by d), '[]'::jsonb)
+      from (
+        select d,
+          (select count(*) from auth.users u where u.created_at >= d and u.created_at < d + interval '1 day') s,
+          (select count(*) from public.scans x where x.scanned_at >= d and x.scanned_at < d + interval '1 day') c,
+          (select count(*) from public.label_scans x where x.created_at >= d and x.created_at < d + interval '1 day') l
+        from generate_series(date_trunc('day', now()) - interval '13 days', date_trunc('day', now()), interval '1 day') d
+      ) t
+    )
+  ) into r;
+  return r;
+end $$;
+revoke all on function public.admin_stats() from public;
+grant execute on function public.admin_stats() to authenticated;
+
+-- Every user, newest first, for the admin screen.
+create or replace function public.admin_users()
+returns table (id uuid, email text, first_name text, last_name text, phone text, provider text,
+               created_at timestamptz, last_sign_in_at timestamptz, scans bigint, label_scans bigint)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not an admin'; end if;
+  return query
+    select u.id, u.email::text, p.first_name, p.last_name, p.phone,
+           (u.raw_app_meta_data ->> 'provider')::text, u.created_at, u.last_sign_in_at,
+           (select count(*) from public.scans s where s.user_id = u.id),
+           (select count(*) from public.label_scans l where l.user_id = u.id)
+    from auth.users u left join public.profiles p on p.id = u.id
+    order by u.created_at desc;
+end $$;
+revoke all on function public.admin_users() from public;
+grant execute on function public.admin_users() to authenticated;

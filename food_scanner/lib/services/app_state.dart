@@ -31,6 +31,8 @@ class AppState extends ChangeNotifier {
   String phone = '';
   /// True once the user saved or skipped "Finish your profile" (profiles.profile_prompted_at).
   bool profilePrompted = false;
+  /// The signed-in email is in the `admins` table (checked by the database, not the app).
+  bool isAdmin = false;
 
   /// Show "Finish your profile": always when a first or last name is missing,
   /// and once (until saved or skipped) when there's no phone number yet, e.g. a
@@ -230,6 +232,11 @@ class AppState extends ChangeNotifier {
         profilePrompted = profile['profile_prompted_at'] != null;
         prefs = ((profile['diet_prefs'] as List?) ?? []).map((e) => e.toString()).toSet();
       }
+      try {
+        isAdmin = (await _db.rpc('is_admin')) == true;
+      } catch (_) {
+        isAdmin = false;
+      }
       final savedLevels = _decodeLevels(profile?['additive_levels']);
       if (savedLevels.isNotEmpty) {
         additiveLevels = savedLevels;
@@ -264,6 +271,7 @@ class AppState extends ChangeNotifier {
     firstName = '';
     lastName = '';
     phone = '';
+    isAdmin = false;
     prefs = {};
     history = [];
     notifyListeners();
@@ -342,6 +350,7 @@ class AppState extends ChangeNotifier {
     firstName = '';
     lastName = '';
     phone = '';
+    isAdmin = false;
     prefs = {};
     history = [];
     filters = IngredientFilters.defaults();
