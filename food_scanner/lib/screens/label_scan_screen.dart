@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../config.dart';
+import '../services/label_archive.dart';
 import '../services/label_reader.dart';
 import '../services/ocr.dart';
 import '../widgets/score_badge.dart';
@@ -31,6 +32,10 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
   /// The label's "Contains: ..." allergen statement, read from the ingredients photo.
   String _contains = '';
   late String? _productPhoto = widget.productPhoto;
+  // Kept so each check can be saved (photos + text read) by LabelArchive.
+  String? _ingredientsPhoto, _nutritionPhoto, _ingredientsRaw, _nutritionRaw;
+  /// What was last saved, so tapping Check again without changes doesn't save twice.
+  String? _savedKey;
 
   @override
   void initState() {
@@ -39,8 +44,8 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     if (i == null && n == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (i != null) _readIngredientsFrom(() async => Ocr.read(i));
-      if (n != null) _readNutritionFrom(() async => Ocr.read(n));
+      if (i != null) _readIngredientsFrom(() async => (i, await Ocr.read(i)));
+      if (n != null) _readNutritionFrom(() async => (n, await Ocr.read(n)));
     });
   }
 
@@ -52,19 +57,23 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     super.dispose();
   }
 
-  Future<String?> _photoText(ImageSource source) async {
+  /// Takes or picks a photo; returns its path and the text read from it.
+  Future<(String, String)?> _photoText(ImageSource source) async {
     final file = await ImagePicker().pickImage(source: source, maxWidth: 2400, imageQuality: 92);
     if (file == null) return null;
-    return Ocr.read(file.path);
+    return (file.path, await Ocr.read(file.path));
   }
 
   Future<void> _readIngredients(ImageSource source) => _readIngredientsFrom(() => _photoText(source));
 
-  Future<void> _readIngredientsFrom(Future<String?> Function() read) async {
+  Future<void> _readIngredientsFrom(Future<(String, String)?> Function() read) async {
     setState(() => _readingIngredients = true);
     try {
-      final text = await read();
-      if (text == null || !mounted) return;
+      final r = await read();
+      if (r == null || !mounted) return;
+      final text = r.$2;
+      _ingredientsPhoto = r.$1;
+      _ingredientsRaw = text;
       final found = LabelReader.extractIngredients(text);
       _contains = LabelReader.extractContains(text);
       if (found.isEmpty) {
@@ -86,11 +95,14 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
 
   Future<void> _readNutrition(ImageSource source) => _readNutritionFrom(() => _photoText(source));
 
-  Future<void> _readNutritionFrom(Future<String?> Function() read) async {
+  Future<void> _readNutritionFrom(Future<(String, String)?> Function() read) async {
     setState(() => _readingNutrition = true);
     try {
-      final text = await read();
-      if (text == null || !mounted) return;
+      final r = await read();
+      if (r == null || !mounted) return;
+      final text = r.$2;
+      _nutritionPhoto = r.$1;
+      _nutritionRaw = text;
       _setNutrition(LabelReader.parseNutrition(text));
     } catch (e) {
       _toast('Could not read the photo: $e');
@@ -140,6 +152,24 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
       servingGrams: grams,
       productPhoto: _productPhoto,
     );
+    final n = _nutrition;
+    final key = [_ingredientsPhoto, _nutritionPhoto, _productPhoto, ingredients, _name.text, grams].join('|');
+    if (key != _savedKey) {
+      _savedKey = key;
+      LabelArchive.save(
+        ingredientsPhoto: _ingredientsPhoto,
+        nutritionPhoto: _nutritionPhoto,
+        productPhoto: _productPhoto,
+        ingredientsRawText: _ingredientsRaw,
+        nutritionRawText: _nutritionRaw,
+        ingredientsText: ingredients,
+        containsText: _contains,
+        productName: _name.text,
+        nutrition: n?.values,
+        nutritionPer100g: n?.per100g,
+        servingGrams: grams,
+      );
+    }
     Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => ResultScreen(barcode: '', product: product)));
   }

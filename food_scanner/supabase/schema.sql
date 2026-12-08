@@ -460,3 +460,40 @@ revoke all on function public.create_shared_list(text, bigint, text[]) from publ
 revoke all on function public.import_shared_list(text) from public;
 grant execute on function public.create_shared_list(text, bigint, text[]) to anon, authenticated;
 grant execute on function public.import_shared_list(text) to anon, authenticated;
+
+-- ---- No barcode checks: photos + text read (safe to re-run) ----
+-- Every "No barcode" check (guests too). Photos are in the private
+-- `label-photos` Storage bucket; the *_photo columns hold their paths there.
+create table if not exists public.label_scans (
+  id                    bigint generated always as identity primary key,
+  user_id               uuid references auth.users(id) on delete set null,
+  created_at            timestamptz not null default now(),
+  product_name          text,
+  ingredients_photo     text,
+  nutrition_photo       text,
+  product_photo         text,
+  ingredients_raw_text  text,   -- everything the phone read from the ingredients photo
+  ingredients_text      text,   -- the ingredients as checked (after any fixes by the user)
+  contains_text         text,   -- the label's "Contains: ..." statement
+  nutrition_raw_text    text,   -- everything read from the nutrition facts photo
+  nutrition             jsonb,  -- values read, e.g. {"sugars": 11, "sodium": 0.18}
+  nutrition_per_100g    boolean,
+  serving_grams         numeric
+);
+create index if not exists label_scans_time on public.label_scans (created_at desc);
+alter table public.label_scans enable row level security;
+drop policy if exists "anyone can add label scans" on public.label_scans;
+create policy "anyone can add label scans" on public.label_scans
+  for insert to anon, authenticated
+  with check (user_id is null or user_id = auth.uid());
+drop policy if exists "own label scans" on public.label_scans;
+create policy "own label scans" on public.label_scans
+  for select to authenticated using (user_id = auth.uid());
+
+insert into storage.buckets (id, name, public)
+values ('label-photos', 'label-photos', false)
+on conflict (id) do nothing;
+drop policy if exists "anyone can upload label photos" on storage.objects;
+create policy "anyone can upload label photos" on storage.objects
+  for insert to anon, authenticated
+  with check (bucket_id = 'label-photos');
