@@ -43,7 +43,7 @@ The camera scanner screen isn't shown because it needs a real phone camera.
 
 | Screen | What it does |
 |---|---|
-| Welcome | Continue with Google, create an account, sign in, or **continue as guest** |
+| Welcome | Lists what the app does (full ingredient list; health score out of 100 and your healthiness; tips and healthier swaps), then Continue with Google, create an account, sign in, or **continue as guest** |
 | Sign in / Sign up | **Continue with Google**, or email and password, through Supabase Auth. **Sign up asks for first name, last name, email, phone number and password, all required.** The phone number is checked for 10 to 15 digits but not verified by SMS (that would need a paid SMS service). Email confirmation is turned off in the Supabase project, so new accounts are signed in straight away |
 | Finish your profile | Shown after sign-in when the account has **no phone number yet** (a first Google sign-in, or an account made before phone numbers were asked). Asks for first name, last name (filled in from Google when possible) and phone number; it can't be skipped, only signed out of (`lib/screens/complete_profile_screen.dart`) |
 | Home | Big **Scan** button with a **No barcode? Take a photo of the ingredients** card right under it (opens the label camera straight away), type a barcode by hand, recent scans |

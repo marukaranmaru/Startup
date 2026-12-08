@@ -46,7 +46,7 @@ class WelcomeScreen extends StatelessWidget {
               ),
               const SizedBox(height: 28),
               const _Feature(icon: Icons.list_alt_rounded, text: 'Full ingredient list'),
-              const _Feature(icon: Icons.favorite_border_rounded, text: 'Health score out of 100'),
+              const _Feature(icon: Icons.favorite_border_rounded, text: 'Health score out of 100 and your healthiness'),
               const _Feature(icon: Icons.lightbulb_outline_rounded, text: 'Tips and healthier swaps'),
               const Spacer(flex: 3),
               const GoogleSignInButton(),
