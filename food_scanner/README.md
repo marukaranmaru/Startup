@@ -13,6 +13,8 @@ Product data comes from [Open Food Facts](https://world.openfoodfacts.org), whic
 
 > **To revisit before the app is stable:** see [TODO.md](TODO.md), the list of things skipped or put off on purpose (for example, Android release lint is switched off in the build for now).
 
+**Business plan:** how the app will make money (freemium subscription, affiliate links, data later) is in [PREMIUM_MODEL.md](PREMIUM_MODEL.md).
+
 ## Screenshots
 
 These are taken automatically by GitHub Actions from the demo build, which uses sample products.
