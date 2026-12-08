@@ -738,3 +738,134 @@ begin
   return coalesce(n, -1);
 end $$;
 revoke all on function public.serpapi_usage_add(int, int) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Ingredient lists linked to the ingredients table.
+-- Every word in a user's ingredient lists is one ingredient. Words are matched by
+-- match_key: lower case, single spaces, last word made singular ("Eggs" -> "egg").
+-- Adding a word links it to the ingredient with that key; only when none exists is
+-- a new ingredient created, named by its key and marked user_defined (with who
+-- made it). A second user adding the same word links to that same ingredient.
+-- The links live in list_ingredients and are rebuilt by a trigger whenever
+-- profiles.ingredient_filters changes, so every way of changing lists (add, copy,
+-- move, reset, import, guest lists saved at sign-in) is covered.
+-- ---------------------------------------------------------------------------
+
+-- Same rules as IngredientFilters.singularWord / canonical in the app.
+create or replace function public.ingredient_singular(w text)
+returns text language plpgsql immutable set search_path = public as $$
+begin
+  if w is null or length(w) <= 3 or w !~ '^[a-z]+$'
+     or w = any (array['molasses','oats','greens','grits','brussels','swiss','citrus','hummus',
+                       'couscous','asparagus','octopus','propolis','isinglass','series','species'])
+     or w ~ '(ss|us|is)$' then
+    return w;
+  end if;
+  if w = any (array['cookies','brownies','pies','smoothies','veggies','calories','ties','goodies','sweeties']) then
+    return left(w, -1);
+  end if;
+  if w ~ 'ies$' and length(w) > 4 then return left(w, -3) || 'y'; end if;
+  if w ~ '(oes|ches|shes|sses|xes|zes)$' then return left(w, -2); end if;
+  if w ~ 's$' then return left(w, -1); end if;
+  return w;
+end $$;
+
+create or replace function public.ingredient_match_key(t text)
+returns text language sql immutable set search_path = public as $$
+  select case when n = '' then '' when n !~ ' ' then public.ingredient_singular(n)
+         else regexp_replace(n, '[^ ]+$', '') || public.ingredient_singular(substring(n from '[^ ]+$')) end
+  from (select trim(regexp_replace(lower(coalesce(t, '')), '\s+', ' ', 'g')) as n) x
+$$;
+
+alter table public.ingredients add column if not exists match_key text;
+alter table public.ingredients add column if not exists user_defined boolean not null default false;
+alter table public.ingredients add column if not exists created_by uuid references auth.users(id) on delete set null;
+create index if not exists ingredients_match_key on public.ingredients (match_key);
+-- Only one user-made ingredient per word (scanned ones from Open Food Facts can share
+-- a word, e.g. "en:egg" and "text:egg"; the list links to the best of them).
+create unique index if not exists ingredients_user_match_key on public.ingredients (match_key) where user_defined;
+
+create or replace function public.ingredients_set_match_key()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  new.match_key := public.ingredient_match_key(new.name);
+  return new;
+end $$;
+drop trigger if exists ingredients_match_key on public.ingredients;
+create trigger ingredients_match_key before insert or update of name on public.ingredients
+  for each row execute function public.ingredients_set_match_key();
+update public.ingredients set match_key = public.ingredient_match_key(name)
+ where match_key is distinct from public.ingredient_match_key(name);
+
+-- Which ingredient each word of each user's list points to.
+create table if not exists public.list_ingredients (
+  user_id        uuid   not null references auth.users(id) on delete cascade,
+  list_id        text   not null,              -- the list's id in ingredient_filters
+  list_name      text,
+  ingredient_id  bigint not null references public.ingredients(id) on delete cascade,
+  term           text   not null,              -- the word as saved in the list
+  primary key (user_id, list_id, ingredient_id)
+);
+create index if not exists list_ingredients_ingredient on public.list_ingredients (ingredient_id);
+alter table public.list_ingredients enable row level security;
+drop policy if exists "users read own list ingredients" on public.list_ingredients;
+create policy "users read own list ingredients" on public.list_ingredients
+  for select using (auth.uid() = user_id);
+
+-- The ingredient for a word: the existing one with the same match_key (Open Food
+-- Facts ones first, then the most used), else a new user-defined one.
+create or replace function public.ingredient_for_word(p_word text, p_user uuid)
+returns bigint language plpgsql security definer set search_path = public as $$
+declare
+  k  text := public.ingredient_match_key(public.ingredient_name(p_word));
+  v_id bigint;
+begin
+  if k = '' or length(k) > 120 then return null; end if;
+  select i.id into v_id from public.ingredients i where i.match_key = k
+   order by (i.in_off_taxonomy is true) desc, i.user_defined, i.product_count desc, i.id limit 1;
+  if v_id is not null then return v_id; end if;
+  insert into public.ingredients (key, name, user_defined, created_by, allergens, diet)
+  values ('user:' || k, k, true, p_user, public.ingredient_allergens(k), 'unknown')
+  on conflict (key) do nothing
+  returning ingredients.id into v_id;
+  if v_id is null then select i.id into v_id from public.ingredients i where i.key = 'user:' || k; end if;
+  return v_id;
+end $$;
+revoke all on function public.ingredient_for_word(text, uuid) from public, anon, authenticated;
+
+-- Rebuilds one user's links from their lists.
+create or replace function public.link_lists_for(p_user uuid, p_filters jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.list_ingredients where user_id = p_user;
+  if p_filters is null or jsonb_typeof(p_filters) <> 'array' then return; end if;
+  insert into public.list_ingredients (user_id, list_id, list_name, ingredient_id, term)
+  select distinct on (l.id, i.id) p_user, l.id, l.name, i.id, w.term
+  from (select f ->> 'id' as id, f ->> 'name' as name, f -> 'terms' as terms
+          from jsonb_array_elements(p_filters) f
+         where f ->> 'id' is not null and jsonb_typeof(f -> 'terms') = 'array'
+         limit 100) l
+  cross join lateral (select t as term from jsonb_array_elements_text(l.terms) t limit 2000) w
+  cross join lateral (select public.ingredient_for_word(w.term, p_user) as id) i
+  where i.id is not null
+  on conflict do nothing;
+end $$;
+revoke all on function public.link_lists_for(uuid, jsonb) from public, anon, authenticated;
+
+create or replace function public.link_list_ingredients()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'UPDATE' and new.ingredient_filters is not distinct from old.ingredient_filters then
+    return new;
+  end if;
+  perform public.link_lists_for(new.id, new.ingredient_filters);
+  return new;
+end $$;
+drop trigger if exists profiles_link_list_ingredients on public.profiles;
+create trigger profiles_link_list_ingredients after insert or update of ingredient_filters on public.profiles
+  for each row execute function public.link_list_ingredients();
+-- Link the lists people already have (once; later changes go through the trigger).
+select public.link_lists_for(p.id, p.ingredient_filters)
+  from public.profiles p
+ where p.ingredient_filters is not null
+   and not exists (select 1 from public.list_ingredients li where li.user_id = p.id);

@@ -160,25 +160,76 @@ class IngredientFilters {
   static String clean(String term) =>
       term.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
 
+  /// Plural words that stay as they are (they are not plurals of a food word,
+  /// or the singular reads wrong). Same list as `ingredient_match_key` in
+  /// supabase/schema.sql.
+  static const _keepPlural = {
+    'molasses', 'oats', 'greens', 'grits', 'brussels', 'swiss', 'citrus', 'hummus',
+    'couscous', 'asparagus', 'octopus', 'propolis', 'isinglass', 'series', 'species',
+  };
+
+  /// "-ie" words whose plural ends in "ies" but whose singular is not "-y".
+  static const _ieWords = {
+    'cookies', 'brownies', 'pies', 'smoothies', 'veggies', 'calories', 'ties', 'goodies', 'sweeties',
+  };
+
+  /// The singular of one word: "eggs" -> "egg", "tomatoes" -> "tomato",
+  /// "berries" -> "berry", "peaches" -> "peach". Short words, words ending in
+  /// ss/us/is and the [_keepPlural] words are left alone.
+  static String singularWord(String w) {
+    if (w.length <= 3 || _keepPlural.contains(w) || !RegExp(r'^[a-z]+$').hasMatch(w)) return w;
+    if (w.endsWith('ss') || w.endsWith('us') || w.endsWith('is')) return w;
+    if (_ieWords.contains(w)) return w.substring(0, w.length - 1);
+    if (w.endsWith('ies') && w.length > 4) return '${w.substring(0, w.length - 3)}y';
+    if (w.endsWith('oes') ||
+        w.endsWith('ches') ||
+        w.endsWith('shes') ||
+        w.endsWith('sses') ||
+        w.endsWith('xes') ||
+        w.endsWith('zes')) {
+      return w.substring(0, w.length - 2);
+    }
+    if (w.endsWith('s')) return w.substring(0, w.length - 1);
+    return w;
+  }
+
+  /// How a word is saved in a list: lower case, single spaces, last word made
+  /// singular ("Egg Whites " -> "egg white"). Every list word with the same
+  /// form is the same ingredient, and links to one row in the `ingredients`
+  /// table (its `match_key`).
+  static String canonical(String term) {
+    final t = clean(term);
+    if (t.isEmpty) return t;
+    final i = t.lastIndexOf(' ');
+    return i < 0 ? singularWord(t) : '${t.substring(0, i + 1)}${singularWord(t.substring(i + 1))}';
+  }
+
   /// True when [a] and [b] are the same word, allowing a plural ending
-  /// ("egg" / "eggs", "tomato" / "tomatoes"), the same way matching does.
+  /// ("egg" / "eggs", "tomato" / "tomatoes", "berry" / "berries").
   static bool sameWord(String a, String b) {
-    if (a == b) return true;
+    a = clean(a);
+    b = clean(b);
+    if (a == b || canonical(a) == canonical(b)) return true;
     final s = a.length < b.length ? a : b, l = a.length < b.length ? b : a;
     return l == '${s}s' || l == '${s}es';
   }
 
   /// The word already in [terms] that is the same as [term], if any.
   static String? existing(List<String> terms, String term) {
-    final t = clean(term);
     for (final x in terms) {
-      if (sameWord(x, t)) return x;
+      if (sameWord(x, term)) return x;
     }
     return null;
   }
 
-  static RegExp _pattern(String term) =>
-      RegExp('(?<![a-z])${RegExp.escape(term)}(s|es)?(?![a-z])');
+  static RegExp _pattern(String term) {
+    // "berry" also matches "berries"; every word matches its s/es plural.
+    final y = RegExp(r'[^aeiou]y$').hasMatch(term);
+    final body = y
+        ? '${RegExp.escape(term.substring(0, term.length - 1))}(?:y|ies)'
+        : '${RegExp.escape(term)}(?:s|es)?';
+    return RegExp('(?<![a-z])$body(?![a-z])');
+  }
 
   /// Which list an ingredient falls in. The first list (in the user's order)
   /// that names it wins; a word inside a longer phrase from any list does not
@@ -317,14 +368,14 @@ class IngredientFilters {
   /// Without [fromId] it is taken out of every other list.
   static List<IngredientFilter> moveTerm(List<IngredientFilter> filters, String term, String toId,
       {String? fromId}) {
-    final t = clean(term);
+    final t = canonical(term);
     if (t.isEmpty) return filters;
     return [
       for (final f in filters)
         if (f.id == toId)
           f.copyWith(terms: existing(f.terms, t) != null ? f.terms : [...f.terms, t])
         else if (fromId == null || f.id == fromId)
-          f.copyWith(terms: f.terms.where((x) => x != t).toList())
+          f.copyWith(terms: f.terms.where((x) => !sameWord(x, t)).toList())
         else
           f,
     ];
@@ -332,7 +383,7 @@ class IngredientFilters {
 
   /// Adds [term] to the list [toId] and leaves it in every list it is already in.
   static List<IngredientFilter> copyTerm(List<IngredientFilter> filters, String term, String toId) {
-    final t = clean(term);
+    final t = canonical(term);
     if (t.isEmpty) return filters;
     return [
       for (final f in filters)

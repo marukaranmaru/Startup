@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../services/additives.dart';
 import '../services/app_state.dart';
+import '../services/catalog.dart';
 import '../services/ingredient_filters.dart';
 import '../services/ingredient_info.dart';
 import '../services/list_templates.dart';
@@ -464,17 +465,42 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
   }
 
   Future<void> _addWord() async {
-    final t = IngredientFilters.clean(_word.text);
+    // Saved as the cleaned-up singular ("Eggs" -> "egg"), the same form as the
+    // ingredient it links to in the database.
+    final typed = IngredientFilters.clean(_word.text);
+    final t = IngredientFilters.canonical(typed);
     if (t.isEmpty) return;
     final f = _f!;
     final already = IngredientFilters.existing(f.terms, t);
     if (already != null) {
       _word.clear();
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(already == t
-              ? '"$t" is already in ${f.name}'
-              : '"$already" is already in ${f.name} and covers "$t" too')));
+          content: Text(typed == already
+              ? '"$already" is already in ${f.name}'
+              : '"$already" is already in ${f.name} and covers "$typed" too')));
       return;
+    }
+    // Typed a plural or other form ("Eggs"): say what it will be saved as, and
+    // whether that links to an ingredient the app already has, before adding.
+    if (typed != t) {
+      final exists = await CatalogApi.ingredientExists(t);
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text('Add "$t"?'),
+          content: Text(exists == true
+              ? '"$typed" will be linked to the existing ingredient "$t".'
+              : exists == false
+                  ? '"$typed" will be saved as "$t", a new ingredient.'
+                  : '"$typed" will be saved as "$t".'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Add "$t"')),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
     }
     // An ingredient can be in several lists: adding it here keeps it in the others.
     await AppState.I.saveFilters(IngredientFilters.copyTerm(AppState.I.filters, t, widget.id));

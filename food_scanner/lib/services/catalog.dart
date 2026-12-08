@@ -116,6 +116,24 @@ class CatalogApi {
 
   static SupabaseClient get _db => Supabase.instance.client;
 
+  /// Whether the ingredients table already has an ingredient for this list word
+  /// (its cleaned-up singular, e.g. "egg"). Null when it can't be checked
+  /// (offline, demo build, no Supabase).
+  static Future<bool?> ingredientExists(String matchKey) async {
+    if (AppConfig.demo || !AppConfig.hasSupabase) return null;
+    try {
+      final rows = await _db
+          .from('ingredients')
+          .select('id')
+          .eq('match_key', matchKey)
+          .limit(1)
+          .timeout(const Duration(seconds: 4));
+      return (rows as List).isNotEmpty;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// One page of foods. [query] matches name, brand or category; [group] is a food group.
   static Future<List<CatalogItem>> page({
     String query = '',
