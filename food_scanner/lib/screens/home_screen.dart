@@ -124,7 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 150), // room for the two floating buttons
             children: [
               Text(s.signedIn ? 'Hi ${first.isEmpty ? 'there' : first} 👋' : 'Hi there 👋',
                   style: t.headlineSmall!.copyWith(fontWeight: FontWeight.w800)),
@@ -295,10 +295,26 @@ class _HomeScreenState extends State<HomeScreen> {
                 for (final h in s.history.take(4)) HistoryTile(entry: h),
             ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: _scan,
-            icon: const Icon(Icons.qr_code_scanner_rounded),
-            label: const Text('Scan'),
+          // Two floating buttons that stay on screen while scrolling:
+          // No barcode just above Scan, same size and style.
+          floatingActionButton: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FloatingActionButton.extended(
+                heroTag: 'noBarcode',
+                onPressed: _openPhotos,
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: const Text('No barcode'),
+              ),
+              const SizedBox(height: 12),
+              FloatingActionButton.extended(
+                heroTag: 'scan',
+                onPressed: _scan,
+                icon: const Icon(Icons.qr_code_scanner_rounded),
+                label: const Text('Scan'),
+              ),
+            ],
           ),
         );
       },
