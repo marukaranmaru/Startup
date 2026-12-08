@@ -46,6 +46,50 @@ class KrogerPrice {
       .join(' · ');
 }
 
+/// One store's offer from Google Shopping (via the `store-prices` Supabase function, SerpApi).
+class StoreOffer {
+  final String store, title, link;
+  final double price;
+  final double? oldPrice;
+  final String? thumbnail, delivery;
+  final bool? sizeMatch; // true same size, false different size, null can't tell
+  const StoreOffer({
+    required this.store,
+    required this.title,
+    required this.link,
+    required this.price,
+    this.oldPrice,
+    this.thumbnail,
+    this.delivery,
+    this.sizeMatch,
+  });
+
+  String get priceText => '\$${price.toStringAsFixed(2)}';
+  String? get oldPriceText => oldPrice == null ? null : '\$${oldPrice!.toStringAsFixed(2)}';
+
+  factory StoreOffer.fromJson(Map m) => StoreOffer(
+        store: (m['store'] ?? '').toString(),
+        title: (m['title'] ?? '').toString(),
+        link: (m['link'] ?? '').toString(),
+        price: (m['price'] as num).toDouble(),
+        oldPrice: (m['old_price'] as num?)?.toDouble(),
+        thumbnail: m['thumbnail']?.toString(),
+        delivery: m['delivery']?.toString(),
+        sizeMatch: m['size_match'] as bool?,
+      );
+}
+
+/// The answer from the `store-prices` function.
+class StorePrices {
+  /// ok, none (nothing saved yet), not_configured, quota (free searches used up), failed.
+  final String status;
+  final List<StoreOffer> offers;
+  final DateTime? fetchedAt;
+  final String query;
+  final bool cached;
+  const StorePrices(this.status, {this.offers = const [], this.fetchedAt, this.query = '', this.cached = false});
+}
+
 /// A shop to compare prices at: opens the shop's search for the product.
 class PriceLink {
   final String shop;
@@ -153,6 +197,51 @@ class PriceLookup {
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Prices across stores from Google Shopping, via the `store-prices` Supabase function.
+  /// [cacheOnly] only returns results already saved (free); otherwise it may spend one of the
+  /// month's free SerpApi searches. [refresh] searches again even when saved results are fresh.
+  static Future<StorePrices> stores({
+    required String barcode,
+    required String name,
+    required String brand,
+    String? quantity,
+    bool cacheOnly = false,
+    bool refresh = false,
+  }) async {
+    if (!AppConfig.hasSupabase || barcode.isEmpty) return const StorePrices('not_configured');
+    try {
+      final res = await Supabase.instance.client.functions.invoke('store-prices', body: {
+        'barcode': barcode,
+        'name': name,
+        'brand': brand,
+        'quantity': quantity ?? '',
+        'cache_only': cacheOnly,
+        'refresh': refresh,
+      }).timeout(const Duration(seconds: 30));
+      final d = res.data;
+      if (d is! Map) return const StorePrices('failed');
+      final status = (d['status'] ?? 'failed').toString();
+      if (status != 'ok') return StorePrices(status);
+      final list = (d['results'] as List?) ?? const [];
+      return StorePrices(
+        'ok',
+        offers: [
+          for (final r in list)
+            if (r is Map && r['price'] is num) StoreOffer.fromJson(r)
+        ],
+        fetchedAt: DateTime.tryParse((d['fetched_at'] ?? '').toString())?.toLocal(),
+        query: (d['query'] ?? '').toString(),
+        cached: d['cached'] == true,
+      );
+    } on FunctionException catch (e) {
+      final d = e.details;
+      if (d is Map && d['status'] != null) return StorePrices(d['status'].toString());
+      return const StorePrices('failed');
+    } catch (_) {
+      return const StorePrices('failed');
     }
   }
 

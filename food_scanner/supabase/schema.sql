@@ -577,3 +577,38 @@ begin
 end $$;
 revoke all on function public.admin_users() from public;
 grant execute on function public.admin_users() to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Store prices from Google Shopping (SerpApi, free plan: 250 searches a month).
+-- The store-prices Edge Function writes here with the service role; the app only reads.
+-- One row per barcode, reused by every user for 7 days so the free searches last.
+create table if not exists public.shopping_prices (
+  barcode     text primary key,
+  query       text not null,
+  results     jsonb not null default '[]',
+  fetched_at  timestamptz not null default now()
+);
+alter table public.shopping_prices enable row level security;
+drop policy if exists "anyone can read shopping prices" on public.shopping_prices;
+create policy "anyone can read shopping prices" on public.shopping_prices for select using (true);
+
+-- SerpApi searches used per month ('2026-12'), so the function stops before the free limit.
+create table if not exists public.serpapi_usage (
+  month     text primary key,
+  searches  int not null default 0
+);
+alter table public.serpapi_usage enable row level security; -- no policies: service role only
+
+-- Adds delta to this month's count unless that would pass cap. Returns the new count,
+-- or -1 when the cap is reached (nothing added). Service role only.
+create or replace function public.serpapi_usage_add(delta int, cap int)
+returns int language plpgsql security definer set search_path = public as $$
+declare m text := to_char(now() at time zone 'utc', 'YYYY-MM'); n int;
+begin
+  insert into public.serpapi_usage (month, searches) values (m, 0) on conflict (month) do nothing;
+  update public.serpapi_usage set searches = greatest(0, searches + delta)
+    where month = m and (delta <= 0 or searches + delta <= cap)
+    returning searches into n;
+  return coalesce(n, -1);
+end $$;
+revoke all on function public.serpapi_usage_add(int, int) from public, anon, authenticated;

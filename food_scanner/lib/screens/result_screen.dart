@@ -46,6 +46,38 @@ class _ResultScreenState extends State<ResultScreen> {
   bool _priceLoading = true;
   KrogerPrice? _kroger;
   bool _krogerLoading = true;
+  StorePrices? _stores; // Google Shopping prices (SerpApi), saved or searched
+  bool _storesLoading = false;
+
+  String _code(Product p) => p.code.isEmpty ? widget.barcode : p.code;
+
+  /// Store prices across shops. [search] spends one free SerpApi search when nothing is saved;
+  /// without it only saved results (free) are shown.
+  Future<void> _lookupStores(Product p, {bool search = false, bool refresh = false}) async {
+    if (!mounted) return;
+    setState(() => _storesLoading = true);
+    final r = await PriceLookup.stores(
+      barcode: _code(p),
+      name: p.name,
+      brand: p.brand,
+      quantity: p.quantity,
+      cacheOnly: !search,
+      refresh: refresh,
+    );
+    if (!mounted) return;
+    setState(() {
+      _stores = r;
+      _storesLoading = false;
+    });
+    if (search && r.status != 'ok') {
+      final msg = switch (r.status) {
+        'not_configured' => 'Store prices aren\'t set up yet (SerpApi key missing).',
+        'quota' => 'This month\'s free store-price searches are used up.',
+        _ => 'Could not get store prices. Try again later.',
+      };
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    }
+  }
 
   /// Kroger shelf price (needs the kroger-price Supabase function and its keys).
   void _lookupKroger(Product p) {
@@ -179,6 +211,7 @@ class _ResultScreenState extends State<ResultScreen> {
         return;
       }
       _lookupKroger(p);
+      _lookupStores(p); // saved results only: free
       PriceLookup.estimate(p.code.isEmpty ? widget.barcode : p.code).then((v) {
         if (mounted) {
           setState(() {
@@ -289,6 +322,106 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
           const SizedBox(width: 8),
           OutlinedButton(onPressed: () => _comparePrices(p), child: const Text('Compare prices')),
+        ]),
+      ),
+    );
+  }
+
+  /// Prices at many stores from Google Shopping (SerpApi free plan), cheapest first.
+  /// Every result is listed; ones whose size looks different are marked.
+  Widget _storesCard(Product p) {
+    final r = _stores;
+    final offers = r?.offers ?? const <StoreOffer>[];
+    final hasResults = r != null && r.status == 'ok';
+    String sub;
+    if (_storesLoading) {
+      sub = 'Searching stores…';
+    } else if (!hasResults) {
+      sub = 'Search Google Shopping for this product\'s price at many stores.';
+    } else if (offers.isEmpty) {
+      sub = 'No store prices found for "${r.query}".';
+    } else {
+      final d = r.fetchedAt;
+      sub = '${offers.length} result${offers.length == 1 ? '' : 's'}, cheapest first'
+          '${d == null ? '' : ' · checked ${d.month}/${d.day}'}';
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: _Card(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.storefront_outlined, color: Color(0xFF1E9E4A)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Prices at other stores', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text(sub, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            if (_storesLoading)
+              const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+            else if (!hasResults)
+              FilledButton.tonal(onPressed: () => _lookupStores(p, search: true), child: const Text('Search'))
+            else
+              IconButton(
+                tooltip: 'Search again',
+                icon: const Icon(Icons.refresh_rounded),
+                onPressed: () => _lookupStores(p, search: true, refresh: true),
+              ),
+          ]),
+          for (final o in offers) _offerTile(o),
+          if (hasResults && offers.isNotEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text('From Google Shopping, mostly online prices. Searched by name, so check the size.',
+                  style: TextStyle(color: Colors.black45, fontSize: 11)),
+            ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _offerTile(StoreOffer o) {
+    final notes = [
+      if (o.oldPriceText != null) 'was ${o.oldPriceText}',
+      if (o.sizeMatch == false) 'different size?',
+      if (o.delivery != null) o.delivery!,
+    ];
+    return InkWell(
+      onTap: o.link.isEmpty
+          ? null
+          : () async {
+              final ok = await launchUrl(Uri.parse(o.link), mode: LaunchMode.externalApplication)
+                  .catchError((_) => false);
+              if (!ok && mounted) {
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(const SnackBar(content: Text('Could not open the store page.')));
+              }
+            },
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+            width: 64,
+            child: Text(o.priceText,
+                style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                    color: o.sizeMatch == false ? Colors.black45 : Colors.black87)),
+          ),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(o.store, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+              Text(o.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.black54, fontSize: 12)),
+              if (notes.isNotEmpty)
+                Text(notes.join(' · '),
+                    style: TextStyle(
+                        color: o.sizeMatch == false ? const Color(0xFFD9822B) : Colors.black45, fontSize: 12)),
+            ]),
+          ),
+          if (o.link.isNotEmpty) const Icon(Icons.open_in_new_rounded, size: 16, color: Colors.black38),
         ]),
       ),
     );
@@ -443,6 +576,7 @@ class _ResultScreenState extends State<ResultScreen> {
             ]),
           ),
         if (!widget.fromPhoto) _priceCard(p),
+        if (!widget.fromPhoto) _storesCard(p),
         // Score breakdown
         _Section(title: 'Score breakdown', children: [
           _Bar(label: 'Nutrition (60%)', value: s.nutrition),
