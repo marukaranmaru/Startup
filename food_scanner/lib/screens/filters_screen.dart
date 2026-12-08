@@ -711,34 +711,70 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
   if (ts.isEmpty) return false;
   const newId = '__new__';
   final what = ts.length == 1 ? '"${ts.first}"' : '${ts.length} ingredients';
-  final others = [for (final f in AppState.I.filters) if (f.id != from.id) f];
+  final others = [for (final f in AppState.I.filters) if (f.id != from.id) f]; // Copy targets
   bool hasAll(IngredientFilter f) => ts.every(f.terms.contains);
 
   List<String>? targets;
   if (move) {
+    // Every list is shown with a radio button, the current list included and
+    // selected to start with; pick another list (or New list) and tap Move.
+    var choice = from.id;
     final id = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: ListView(shrinkWrap: true, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('Move $what to…', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          ),
-          for (final f in others)
-            ListTile(
-              leading: CircleAvatar(radius: 8, backgroundColor: Color(f.color)),
-              title: Text(f.name),
-              trailing: hasAll(f) ? const Text('Already here', style: TextStyle(color: Colors.black45)) : null,
-              onTap: () => Navigator.of(context).pop(f.id),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setSheet) => SafeArea(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: Text('Move $what to…', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             ),
-          ListTile(
-            leading: const Icon(Icons.add_rounded),
-            title: const Text('New list'),
-            onTap: () => Navigator.of(context).pop(newId),
-          ),
-        ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: Text('Now in ${from.name}. Pick the list to move to.',
+                  style: const TextStyle(color: Colors.black54)),
+            ),
+            Flexible(
+              child: ListView(shrinkWrap: true, children: [
+                for (final f in AppState.I.filters)
+                  RadioListTile<String>(
+                    value: f.id,
+                    groupValue: choice,
+                    secondary: CircleAvatar(radius: 8, backgroundColor: Color(f.color)),
+                    title: Text(f.name),
+                    subtitle: f.id == from.id
+                        ? const Text('Current list')
+                        : hasAll(f)
+                            ? const Text('Already here')
+                            : null,
+                    onChanged: (v) => setSheet(() => choice = v!),
+                  ),
+                RadioListTile<String>(
+                  value: newId,
+                  groupValue: choice,
+                  secondary: const Icon(Icons.add_rounded),
+                  title: const Text('New list'),
+                  onChanged: (v) => setSheet(() => choice = v!),
+                ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: choice == from.id ? null : () => Navigator.of(context).pop(choice),
+                  child: Text(choice == from.id
+                      ? 'Move'
+                      : choice == newId
+                          ? 'Move to a new list'
+                          : 'Move to ${AppState.I.filters.firstWhere((f) => f.id == choice).name}'),
+                ),
+              ),
+            ),
+          ]),
+        ),
       ),
     );
     if (id != null) targets = [id];
