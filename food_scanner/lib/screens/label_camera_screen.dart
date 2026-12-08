@@ -27,7 +27,7 @@ Future<void> openLabelScan(BuildContext context, {String? barcode}) async {
     return;
   }
   final photos = await nav.push<LabelPhotos>(
-      MaterialPageRoute(builder: (_) => const LabelCameraScreen()));
+      MaterialPageRoute(builder: (_) => LabelCameraScreen(notFoundBarcode: barcode)));
   if (photos == null) return; // backed out
   nav.push(MaterialPageRoute(
     builder: (_) => LabelScanScreen(
@@ -45,7 +45,9 @@ Future<void> openLabelScan(BuildContext context, {String? barcode}) async {
 class LabelCameraScreen extends StatefulWidget {
   /// Only the ingredients photo (used for a barcode product with no ingredient list).
   final bool ingredientsOnly;
-  const LabelCameraScreen({super.key, this.ingredientsOnly = false});
+  /// Set when a scanned barcode wasn't found: the first step says so.
+  final String? notFoundBarcode;
+  const LabelCameraScreen({super.key, this.ingredientsOnly = false, this.notFoundBarcode});
 
   @override
   State<LabelCameraScreen> createState() => _LabelCameraScreenState();
@@ -203,12 +205,15 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
     final title = switch (step) {
       2 => 'Take a picture of the nutrition facts',
       3 => 'Take a picture of the product',
-      _ => 'Take a picture of the ingredients',
+      _ => widget.notFoundBarcode != null ? 'No product found' : 'Take a picture of the ingredients',
     };
     final hint = switch (step) {
       2 => 'Optional. Fit the Nutrition Facts panel in the frame, or tap Skip.',
       3 => 'Optional. The front of the package, so you can recognise it later. Or tap Skip.',
-      _ => 'Fit the whole ingredients list in the frame, flat and in good light.',
+      _ => widget.notFoundBarcode != null
+          ? 'Please take a picture of the ingredients to add this product. '
+              'Fit the whole list in the frame, flat and in good light.'
+          : 'Fit the whole ingredients list in the frame, flat and in good light.',
     };
     final later = step > 1;
 

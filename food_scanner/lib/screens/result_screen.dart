@@ -192,6 +192,13 @@ class _ResultScreenState extends State<ResultScreen> {
           _notFound = true;
           _loading = false;
         });
+        // A scanned barcode we don't have: open the camera straight away to add it
+        // (same photo flow as No barcode). The Add this product button stays here.
+        if (!widget.browse && widget.barcode.isNotEmpty) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) openLabelScan(context, barcode: widget.barcode);
+          });
+        }
         return;
       }
       // The shared catalogue gets the app's own score; the user sees theirs
