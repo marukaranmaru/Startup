@@ -138,46 +138,88 @@ class _FiltersScreenState extends State<FiltersScreen> {
     await AppState.I.saveFilters(l);
   }
 
-  /// Puts the app's own lists (Non-veg, Egg, Dairy, Vegetarian, Vegan) back to how
-  /// they came: their words, names, colours, alert levels and order. The user
-  /// chooses whether their own lists (made, from templates or shared) stay or go.
+  /// The original of a list, if it has one: the app's default for a built-in list,
+  /// or the template it was added from (matched by name). Null for lists the user
+  /// made themselves or imported.
+  static IngredientFilter? _original(IngredientFilter f) {
+    if (f.builtIn) return IngredientFilters.defaults().firstWhere((d) => d.id == f.id);
+    for (final t in ListTemplates.all) {
+      if (t.name.toLowerCase() == f.name.trim().toLowerCase()) {
+        return IngredientFilter(
+            id: f.id, name: t.name, color: t.color, terms: t.terms, alertLevel: AlertLevel.alert);
+      }
+    }
+    return null;
+  }
+
+  /// Reset: every list that has an original (the app's built-in lists and lists
+  /// added from templates) with a checkbox; the ticked ones go back to their
+  /// original words, name, colour and alert level. Other lists aren't touched.
   Future<void> _resetAll(BuildContext context) async {
-    final own = AppState.I.filters.where((f) => !f.builtIn).toList();
-    final choice = await showDialog<String>(
+    final lists = AppState.I.filters;
+    final resettable = [for (final f in lists) if (_original(f) != null) f];
+    final others = lists.where((f) => _original(f) == null).map((f) => f.name).toList();
+    final picked = <String>{};
+    final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Reset to the app\'s lists?'),
-        content: Text(own.isEmpty
-            ? 'Non-veg, Egg, Dairy, Vegetarian and Vegan go back to how they came with the app. '
-                'Your changes to them are lost.'
-            : 'Non-veg, Egg, Dairy, Vegetarian and Vegan go back to how they came with the app. '
-                'Your changes to them are lost.\n\nYou also have ${own.length} list'
-                '${own.length == 1 ? '' : 's'} of your own (${own.map((f) => f.name).join(', ')}). '
-                'Keep ${own.length == 1 ? 'it' : 'them'}, or remove ${own.length == 1 ? 'it' : 'them'} too?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-          if (own.isNotEmpty)
-            TextButton(
-              onPressed: () => Navigator.of(context).pop('all'),
-              child: const Text('Remove mine too'),
-            ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop('keep'),
-            child: Text(own.isEmpty ? 'Reset' : 'Keep mine'),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setLocal) => AlertDialog(
+          title: const Text('Reset lists'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(shrinkWrap: true, children: [
+              const Text('Tick the lists to put back to how they came. Your changes to them are lost.'),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('All', style: TextStyle(fontWeight: FontWeight.w700)),
+                value: picked.length == resettable.length
+                    ? true
+                    : picked.isEmpty
+                        ? false
+                        : null,
+                tristate: true,
+                onChanged: (_) => setLocal(() {
+                  if (picked.length == resettable.length) {
+                    picked.clear();
+                  } else {
+                    picked.addAll(resettable.map((f) => f.id));
+                  }
+                }),
+              ),
+              for (final f in resettable)
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: CircleAvatar(radius: 8, backgroundColor: Color(f.color)),
+                  title: Text(f.name),
+                  subtitle: Text(f.builtIn ? 'Came with the app' : 'From a template'),
+                  value: picked.contains(f.id),
+                  onChanged: (v) => setLocal(() => v == true ? picked.add(f.id) : picked.remove(f.id)),
+                ),
+              if (others.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('Lists you made or imported have no original to reset to: ${others.join(', ')}.',
+                    style: TextStyle(color: context.muted, fontSize: 13)),
+              ],
+            ]),
           ),
-        ],
+          actions: [
+            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: picked.isEmpty ? null : () => Navigator.of(context).pop(true),
+              child: Text(picked.isEmpty ? 'Reset' : 'Reset ${picked.length}'),
+            ),
+          ],
+        ),
       ),
     );
-    if (choice == null) return;
-    final defaults = IngredientFilters.defaults();
-    await AppState.I.saveFilters(choice == 'all'
-        ? defaults
-        : [...defaults.where((f) => !f.catchAll), ...own, ...defaults.where((f) => f.catchAll)]);
+    if (ok != true || picked.isEmpty) return;
+    await AppState.I.saveFilters([
+      for (final f in AppState.I.filters) picked.contains(f.id) ? (_original(f) ?? f) : f,
+    ]);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(choice == 'all'
-            ? 'Back to the app\'s lists.'
-            : 'The app\'s lists are reset. Your own lists are kept.'),
+        content: Text('${picked.length} list${picked.length == 1 ? '' : 's'} reset.'),
       ));
     }
   }
@@ -204,7 +246,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 onPressed: () => showImportListDialog(context),
               ),
               IconButton(
-                tooltip: 'Reset to the app\'s lists',
+                tooltip: 'Reset lists',
                 icon: const Icon(Icons.restore_rounded),
                 onPressed: () => _resetAll(context),
               ),
