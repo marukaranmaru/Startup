@@ -711,7 +711,6 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
   if (ts.isEmpty) return false;
   const newId = '__new__';
   final what = ts.length == 1 ? '"${ts.first}"' : '${ts.length} ingredients';
-  final others = [for (final f in AppState.I.filters) if (f.id != from.id) f]; // Copy targets
   bool hasAll(IngredientFilter f) => ts.every(f.terms.contains);
 
   List<String>? targets;
@@ -793,18 +792,24 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
             ),
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
-              child: Text('Pick one or more lists.', style: TextStyle(color: Colors.black54)),
+              child: Text('Tick one or more other lists.', style: TextStyle(color: Colors.black54)),
             ),
             Flexible(
               child: ListView(shrinkWrap: true, children: [
-                for (final f in others)
+                // Every list, the current one included: it is ticked and locked
+                // (copying keeps the words there), so at least one box is always ticked.
+                for (final f in AppState.I.filters)
                   CheckboxListTile(
                     controlAffinity: ListTileControlAffinity.leading,
                     secondary: CircleAvatar(radius: 8, backgroundColor: Color(f.color)),
                     title: Text(f.name),
-                    subtitle: hasAll(f) ? const Text('Already here') : null,
-                    value: hasAll(f) || picked.contains(f.id),
-                    onChanged: hasAll(f)
+                    subtitle: f.id == from.id
+                        ? const Text('Current list (stays ticked)')
+                        : hasAll(f)
+                            ? const Text('Already here')
+                            : null,
+                    value: f.id == from.id || hasAll(f) || picked.contains(f.id),
+                    onChanged: f.id == from.id || hasAll(f)
                         ? null
                         : (on) => setSheet(() => on == true ? picked.add(f.id) : picked.remove(f.id)),
                   ),
