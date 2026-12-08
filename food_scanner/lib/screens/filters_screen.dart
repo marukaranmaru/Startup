@@ -480,37 +480,29 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
               : '"$already" is already in ${f.name} and covers "$typed" too')));
       return;
     }
-    // Typed a plural or other form ("Eggs"): say what it will be saved as, and
-    // whether that links to an ingredient the app already has, before adding.
-    if (typed != t) {
-      final exists = await CatalogApi.ingredientExists(t);
-      if (!mounted) return;
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: Text('Add "$t"?'),
-          content: Text(exists == true
-              ? '"$typed" will be linked to the existing ingredient "$t".'
-              : exists == false
-                  ? '"$typed" will be saved as "$t", a new ingredient.'
-                  : '"$typed" will be saved as "$t".'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text('Add "$t"')),
-          ],
-        ),
-      );
-      if (ok != true || !mounted) return;
-    }
+    // Typed a plural or other form ("Eggs"): it is added as the cleaned-up word
+    // ("egg"), and the message says so (FYI only, no choice to make).
+    final cleaned = typed != t;
+    final exists = cleaned ? await CatalogApi.ingredientExists(t) : null;
+    if (!mounted) return;
     // An ingredient can be in several lists: adding it here keeps it in the others.
     await AppState.I.saveFilters(IngredientFilters.copyTerm(AppState.I.filters, t, widget.id));
     _word.clear();
     if (mounted) {
       final names = IngredientFilters.listsWith(AppState.I.filters, t).map((x) => x.name).toList();
+      final note = !cleaned
+          ? ''
+          : exists == true
+              ? '"$typed" was cleaned up to "$t" and linked to the existing ingredient "$t". '
+              : exists == false
+                  ? '"$typed" was cleaned up to "$t" (a new ingredient). '
+                  : '"$typed" was cleaned up to "$t". ';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(names.length > 1
-              ? '"$t" added to ${f.name}. Now in ${names.length} lists: ${names.join(', ')}'
-              : '"$t" added to ${f.name}')));
+          duration: Duration(seconds: cleaned ? 6 : 4),
+          content: Text(note +
+              (names.length > 1
+                  ? '"$t" added to ${f.name}. Now in ${names.length} lists: ${names.join(', ')}'
+                  : '"$t" added to ${f.name}'))));
     }
   }
 
