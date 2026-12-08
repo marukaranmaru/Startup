@@ -47,6 +47,8 @@ jobs:
       - name: Enable core library desugaring
         run: python3 tool/enable_desugaring.py
       - run: flutter pub get
+      # App icon (replaces Flutter's default icon made by flutter create). Config in pubspec.yaml.
+      - run: dart run flutter_launcher_icons
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
 

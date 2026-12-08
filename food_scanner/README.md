@@ -102,6 +102,13 @@ Opening a food from Food Explorer or History does not count as a scan and does n
 
 Any high-concern additive caps the total at 49. **Additives** are listed with their plain name, what they are used for, a one-line note and a concern level: **No concern** (safe at food amounts), **Limited concern** (safe in normal amounts; some may want to limit it), **Moderate concern** (allowed, but studies raise questions) and **High concern** (linked to health concerns; best avoided). On a product they are **grouped by level**, highest first. **Tap an additive to set your own level** (e.g. make E332 a high concern for you): it is used on every product and in your score, shown as *Your setting* with the app's level beside it, and listed under **My additive levels** on the My Ingredient Rules page (tap x to go back to the app's level). Saved in the account (`profiles.additive_levels`, e.g. `{"e332": "high"}`) or on the phone for guests. The shared product catalogue always stores the app's own score. The table of about 160 common E-numbers is in `lib/services/additives.dart` (based on general EU/US food-safety assessments; editable, not medical advice). Sub-types count once (E336 and E336i show as one, *Potassium tartrates (cream of tartar)*). Codes not in the table show as **Not rated** and count as limited concern.
 
+## App icon
+
+A white leaf inside green scan-frame corners, with a yellow scan line across it, on the brand green (`#1E9E4A` gradient). It replaces Flutter's default blue icon.
+Sources are in `assets/icon/`: `full.svg`/`full.png` (whole icon, older Android and web), and `fg` + `bg` (Android adaptive icon: the foreground sits inside the safe zone so circle, squircle and rounded-square masks all show it whole).
+The icon is set by **flutter_launcher_icons** (config under `flutter_launcher_icons:` in `pubspec.yaml`); the build workflow runs `dart run flutter_launcher_icons` after `flutter create`. To change it, edit the SVGs, export them to 1024x1024 PNGs (`rsvg-convert -w 1024 -h 1024 fg.svg -o fg.png`) and push. Locally, run `dart run flutter_launcher_icons` once after `flutter create`.
+After installing the update, some launchers keep the old icon cached for a while; restarting the phone or removing and re-adding the home-screen shortcut shows the new one.
+
 ## Project layout
 
 ```

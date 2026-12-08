@@ -25,6 +25,21 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_launcher_icons: ^0.14.1
+
+# App icon: green scan frame around a leaf. Sources in assets/icon/ (SVG + PNG).
+# CI runs `dart run flutter_launcher_icons` after `flutter create`, which writes the Android icons.
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: assets/icon/full.png
+  adaptive_icon_background: assets/icon/bg.png
+  adaptive_icon_foreground: assets/icon/fg.png
+  web:
+    generate: true
+    image_path: assets/icon/full.png
+    background_color: "#1E9E4A"
+    theme_color: "#1E9E4A"
 
 flutter:
   uses-material-design: true
