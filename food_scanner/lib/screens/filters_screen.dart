@@ -14,8 +14,8 @@ import 'scanner_screen.dart';
 import '../theme.dart';
 
 /// "My ingredient lists": the user's own lists (Non-veg, Egg, Dairy, Vegetarian,
-/// Vegan and any they add). Each ingredient on a product goes into the first list
-/// that names it; anything not named goes to Vegan.
+/// Vegan, Unlisted and any they add). Each ingredient on a product goes into every
+/// list that names it; anything not named goes to Unlisted.
 class FiltersScreen extends StatefulWidget {
   const FiltersScreen({super.key});
 
@@ -40,7 +40,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
     if (name == null || name.trim().isEmpty) return;
     final list = AppState.I.filters;
     final f = IngredientFilters.newList(list, name);
-    // New lists go just above Vegan.
+    // New lists go just above Unlisted.
     await AppState.I.saveFilters(IngredientFilters.withList(list, f));
     if (context.mounted) {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => FilterEditScreen(id: f.id)));
@@ -80,7 +80,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
       return ListView(padding: const EdgeInsets.all(24), children: [
         Text('"$q" is not in any of your lists.', style: TextStyle(color: context.muted)),
         const SizedBox(height: 4),
-        Text('Ingredients no list names are counted as Vegan.', style: TextStyle(color: context.faint)),
+        Text('Ingredients no list names show under Unlisted.', style: TextStyle(color: context.faint)),
       ]);
     }
     return ListView(
@@ -157,10 +157,11 @@ class _FiltersScreenState extends State<FiltersScreen> {
   /// back to their template. Nothing else is touched.
   Future<void> _resetAll(BuildContext context) async {
     final lists = AppState.I.filters;
+    // Unlisted has no words, so there is nothing to reset.
     final defaults = IngredientFilters.defaults();
     // (key, label, subtitle, colour)
     final options = <(String, String, String, int)>[
-      for (final d in defaults)
+      for (final d in defaults.where((d) => !d.catchAll))
         lists.any((f) => f.id == d.id)
             ? ('app:${d.id}', d.name, 'Came with the app: reset it', d.color)
             : ('app:${d.id}', d.name, 'Not in your lists: add it back', d.color),
@@ -311,7 +312,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
               child: Text(
                 'Ingredients on every product are sorted into these lists and shown in this order. '
                 'Drag the handle to change the order. '
-                'Anything no list names goes to Vegan (plant foods). Tap a list to change its words or colour. '
+                'Anything no list names goes to Unlisted (nothing is assumed). Tap a list to change its words or colour. '
                 'An ingredient can be in more than one list. '
                 'It only changes your lists.',
                 style: TextStyle(color: context.muted),
@@ -471,6 +472,11 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     final t = IngredientFilters.canonical(typed);
     if (t.isEmpty) return;
     final f = _f!;
+    if (f.catchAll) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Unlisted holds ingredients no list names. Add the word to another list instead.')));
+      return;
+    }
     final already = IngredientFilters.existing(f.terms, t);
     if (already != null) {
       _word.clear();
@@ -553,7 +559,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     final f = _f!;
     final name = await _askText(context, title: 'Rename list', label: 'List name', initial: f.name);
     if (name == null || name.trim().isEmpty || name.trim() == f.name) return;
-    // Renaming one of the app's lists (except Vegan) makes it the user's own list,
+    // Renaming one of the app's lists (except Unlisted) makes it the user's own list,
     // with a new id. The app's original can then be brought back with Reset lists
     // as a separate list, without touching this one.
     if (f.builtIn && !f.catchAll) {
@@ -579,7 +585,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
 
   Future<void> _delete() async {
     final f = _f!;
-    final ok = await _confirm(context, 'Delete "${f.name}"?', 'Its ingredients will go to the other lists or Vegan.');
+    final ok = await _confirm(context, 'Delete "${f.name}"?', 'Its ingredients will go to the other lists or Unlisted.');
     if (!ok) return;
     await AppState.I.saveFilters(AppState.I.filters.where((x) => x.id != f.id).toList());
     if (mounted) Navigator.of(context).pop();
@@ -602,7 +608,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
             actions: [
               IconButton(tooltip: 'Share list', icon: const Icon(Icons.share_outlined), onPressed: () => _share(f)),
               IconButton(tooltip: 'Rename', icon: const Icon(Icons.edit_outlined), onPressed: _rename),
-              if (f.builtIn)
+              if (f.builtIn && !f.catchAll)
                 IconButton(
                   tooltip: 'Reset to default',
                   icon: const Icon(Icons.restore_rounded),
@@ -623,9 +629,9 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
             children: [
               Text(
                 f.catchAll
-                    ? 'Vegan gets every ingredient that no other list names (plant foods). Words here are '
-                        'taken out of the other lists, and protect plant foods like "peanut butter" '
-                        'from matching "butter".'
+                    ? 'Unlisted shows every ingredient that none of your lists names, so nothing is '
+                        'counted as vegan (or anything else) unless a list says so. To sort one, add its '
+                        'word to a list, or tap it on a product and move it.'
                     : 'Ingredients that contain any of these words go in ${f.name}. '
                         'A word can be in more than one list. Tap a word to learn about it; use Move or Copy to send words to other lists.',
                 style: TextStyle(color: context.muted),
@@ -655,7 +661,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
               const Text('When I scan a product with these', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               if (f.catchAll)
-                Text('Vegan is always highlighted on the result.', style: TextStyle(color: context.muted))
+                Text('Unlisted is always highlighted on the result.', style: TextStyle(color: context.muted))
               else ...[
                 Wrap(spacing: 8, children: [
                   for (final level in AlertLevel.all)
@@ -840,7 +846,7 @@ Future<void> showIngredientInfoSheet(BuildContext context,
   final t = IngredientFilters.clean(term);
   if (t.isEmpty) return;
   final lists = IngredientFilters.listsWith(AppState.I.filters, t);
-  if (!lists.any((f) => f.id == from.id)) lists.insert(0, from); // Vegan holds it without naming it
+  if (!lists.any((f) => f.id == from.id)) lists.insert(0, from); // Unlisted holds it without naming it
   final additive = additiveForIngredient(t);
   final info = IngredientInfoApi.fetch(t);
   await showModalBottomSheet<void>(
@@ -938,7 +944,8 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
             ),
             Flexible(
               child: ListView(shrinkWrap: true, children: [
-                for (final f in AppState.I.filters)
+                // Unlisted is only for words no list names, so it is never a target.
+                for (final f in AppState.I.filters.where((f) => !f.catchAll || f.id == from.id))
                   RadioListTile<String>(
                     value: f.id,
                     groupValue: choice,
@@ -1000,7 +1007,7 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
               child: ListView(shrinkWrap: true, children: [
                 // Every list, the current one included: it is ticked and locked
                 // (copying keeps the words there), so at least one box is always ticked.
-                for (final f in AppState.I.filters)
+                for (final f in AppState.I.filters.where((f) => !f.catchAll || f.id == from.id))
                   CheckboxListTile(
                     controlAffinity: ListTileControlAffinity.leading,
                     secondary: CircleAvatar(radius: 8, backgroundColor: Color(f.color)),
@@ -1058,9 +1065,6 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
     if (move) {
       filters = IngredientFilters.moveTerm(filters, t, toIds.first, fromId: from.id);
     } else {
-      // Vegan holds words no list names without listing them; name it there so
-      // the copy keeps it in Vegan too.
-      if (from.catchAll) filters = IngredientFilters.copyTerm(filters, t, from.id);
       for (final id in toIds) {
         filters = IngredientFilters.copyTerm(filters, t, id);
       }

@@ -56,7 +56,7 @@ class SharedLists {
     );
   }
 
-  /// Adds [list] to the user's lists as a new list (just above Vegan), renaming it
+  /// Adds [list] to the user's lists as a new list (just above Unlisted), renaming it
   /// if they already have one with that name. Returns the new list.
   static Future<IngredientFilter> addToMine(IngredientFilter list) async {
     final mine = AppState.I.filters;

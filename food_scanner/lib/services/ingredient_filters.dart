@@ -3,18 +3,19 @@ import 'dart:convert';
 /// One of the user's ingredient lists, e.g. "Non-veg" with beef, chicken, gelatin...
 /// Each user has their own copy: moving "egg" from Egg to Vegetarian only changes theirs.
 class IngredientFilter {
-  final String id; // 'nonveg', 'egg', 'dairy', 'vegetarian', 'veg' (Vegan) for the built-in lists; 'c<time>' for the user's own
+  final String id; // 'nonveg', 'egg', 'dairy', 'vegetarian', 'veg' (Vegan), 'unlisted' for the built-in lists; 'c<time>' for the user's own
   final String name;
   final int color; // ARGB
   final List<String> terms; // lower case words or phrases
-  /// The Vegan list: catches every ingredient that no other list names.
+  /// The Unlisted list: catches every ingredient that no other list names.
+  /// (Vegan used to do this; it is now a normal list of known vegan ingredients.)
   final bool catchAll;
   /// What a scan does when a product has an ingredient from this list:
   /// [AlertLevel.alert] (banner at the top, vibration, highlighted ingredients),
   /// [AlertLevel.highlight] (ingredients coloured in the list) or
   /// [AlertLevel.silent] (nothing shown; the list is just for reference).
   /// Built-in lists start as highlight, the user's own lists as alert.
-  /// Vegan (the catch-all) is always highlight.
+  /// Unlisted (the catch-all) is always highlight.
   final String alertLevel;
 
   const IngredientFilter({
@@ -91,14 +92,19 @@ class AlertLevel {
 class IngredientMatch {
   final String text; // as on the package, e.g. "Whole eggs"
   final IngredientFilter filter;
-  /// The word in [filter] that matched, e.g. "egg". Null for Vegan by default
+  /// The word in [filter] that matched, e.g. "egg". Null for Unlisted
   /// (no list named it).
   final String? term;
   const IngredientMatch(this.text, this.filter, this.term);
 }
 
 class IngredientFilters {
-  static const defaultIds = {'nonveg', 'egg', 'dairy', 'vegetarian', 'veg'};
+  static const defaultIds = {'nonveg', 'egg', 'dairy', 'vegetarian', 'veg', unlistedId};
+  static const unlistedId = 'unlisted';
+
+  /// Lists of animal ingredients. An ingredient one of these names is never also
+  /// shown as Vegan ("chicken broth (water, salt)" is Non-veg, not Vegan).
+  static const animalIds = {'nonveg', 'egg', 'dairy', 'vegetarian'};
 
   /// Colours a list can have.
   static const colors = <int>[
@@ -130,19 +136,59 @@ class IngredientFilters {
           'honey', 'beeswax', 'shellac', 'lanolin', 'royal jelly', 'propolis', 'bee pollen',
           'vitamin d3',
         ]),
-        // Vegan: everything no other list names (plant foods). Its own words are plant
-        // foods that contain a dairy word, so "peanut butter" is not counted as butter.
-        IngredientFilter(id: 'veg', name: 'Vegan', color: 0xFF1E9E4A, catchAll: true, terms: [
-          'peanut butter', 'almond butter', 'cashew butter', 'nut butter', 'sunflower butter',
-          'seed butter', 'cocoa butter', 'shea butter', 'apple butter', 'coconut milk',
-          'coconut cream', 'cream of coconut', 'almond milk', 'oat milk', 'soy milk', 'rice milk',
-          'cashew milk', 'cream of tartar',
-        ]),
+        // Vegan: known plant ingredients. A normal list: only what it names is Vegan.
+        // Phrases like "peanut butter" also stop plant foods matching Dairy "butter".
+        IngredientFilter(id: 'veg', name: 'Vegan', color: 0xFF1E9E4A, terms: veganTerms),
+        // Unlisted: every ingredient that no list names, so nothing is called vegan
+        // (or anything else) without a list saying so.
+        IngredientFilter(id: unlistedId, name: 'Unlisted', color: 0xFF78909C, catchAll: true, terms: []),
       ];
 
-  /// Keeps the user's order and adds the Vegan (catch-all) list back if missing.
-  static List<IngredientFilter> normalise(List<IngredientFilter> list) =>
-      list.any((f) => f.catchAll) ? list : [...list, defaults().last];
+  static const veganTerms = [
+    'peanut butter', 'almond butter', 'cashew butter', 'nut butter', 'sunflower butter',
+    'seed butter', 'cocoa butter', 'shea butter', 'apple butter', 'coconut milk',
+    'coconut cream', 'cream of coconut', 'almond milk', 'oat milk', 'soy milk', 'rice milk',
+    'cashew milk', 'cream of tartar',
+    'water', 'salt', 'sea salt', 'sugar', 'cane sugar', 'brown sugar', 'corn syrup', 'glucose syrup',
+    'maple syrup', 'agave', 'molasses', 'dextrose', 'maltodextrin', 'flour', 'wheat flour',
+    'whole wheat flour', 'rice flour', 'corn flour', 'cornmeal', 'wheat', 'rice', 'brown rice', 'oats',
+    'barley', 'rye', 'quinoa', 'corn', 'corn starch', 'cornstarch', 'starch', 'potato starch', 'tapioca',
+    'potato', 'tomato', 'tomato paste', 'onion', 'garlic', 'carrot', 'celery', 'spinach', 'black pepper',
+    'paprika', 'turmeric', 'cumin', 'cinnamon', 'ginger', 'spice', 'basil', 'oregano', 'parsley',
+    'vinegar', 'lemon juice', 'lime juice', 'yeast', 'baking soda', 'baking powder',
+    'sodium bicarbonate', 'citric acid', 'ascorbic acid', 'pectin', 'agar', 'guar gum', 'xanthan gum',
+    'locust bean gum', 'gum arabic', 'carrageenan', 'soy lecithin', 'sunflower lecithin', 'soybean',
+    'soy', 'tofu', 'soy sauce', 'pea protein', 'lentil', 'chickpea', 'bean', 'peanut', 'almond',
+    'cashew', 'walnut', 'hazelnut', 'pecan', 'pistachio', 'sesame', 'sunflower seed', 'chia seed',
+    'flaxseed', 'pumpkin seed', 'coconut', 'coconut oil', 'olive oil', 'sunflower oil', 'canola oil',
+    'rapeseed oil', 'vegetable oil', 'palm oil', 'palm kernel oil', 'soybean oil', 'corn oil', 'cocoa',
+    'cocoa powder', 'cocoa mass', 'coffee', 'tea', 'apple', 'banana', 'lemon', 'strawberry',
+    'blueberry', 'raspberry', 'grape', 'raisin', 'mango', 'pineapple', 'vanilla extract',
+  ];
+
+  /// Keeps the user's order. Lists saved before Unlisted existed had Vegan as the
+  /// catch-all: it becomes a normal list (their words plus the known vegan
+  /// ingredients), and Unlisted is added at the end if missing.
+  static List<IngredientFilter> normalise(List<IngredientFilter> list) {
+    final out = [
+      for (final f in list)
+        if (f.catchAll && f.id != unlistedId)
+          IngredientFilter(
+            id: f.id,
+            name: f.name,
+            color: f.color,
+            terms: {...f.terms, if (f.id == 'veg') ...veganTerms}.toList(),
+            alertLevel: f.alertLevel,
+          )
+        else
+          f,
+    ];
+    return out.any((f) => f.catchAll) ? out : [...out, defaults().last];
+  }
+
+  /// Drops Vegan hits on an ingredient that an animal list also names.
+  static List<_Hit> _veganCheck(List<_Hit> hits) =>
+      hits.any((h) => animalIds.contains(h.f.id)) ? hits.where((h) => h.f.id != 'veg').toList() : hits;
 
   static String encode(List<IngredientFilter> list) =>
       jsonEncode([for (final f in list) f.toJson()]);
@@ -233,10 +279,10 @@ class IngredientFilters {
 
   /// Which list an ingredient falls in. The first list (in the user's order)
   /// that names it wins; a word inside a longer phrase from any list does not
-  /// count ("butter" in "peanut butter"); anything not named goes to Vegan.
+  /// count ("butter" in "peanut butter"); anything not named goes to Unlisted.
   static IngredientMatch classify(String ingredient, List<IngredientFilter> filters) {
     final text = ingredient.toLowerCase();
-    final hits = <_Hit>[];
+    var hits = <_Hit>[];
     for (var i = 0; i < filters.length; i++) {
       for (final term in filters[i].terms) {
         if (term.isEmpty) continue;
@@ -245,6 +291,7 @@ class IngredientFilters {
         }
       }
     }
+    hits = _veganCheck(hits);
     final kept = <_Hit>[];
     for (var a = 0; a < hits.length; a++) {
       final h = hits[a];
@@ -259,8 +306,8 @@ class IngredientFilters {
       if (!covered) kept.add(h);
     }
     kept.sort((a, b) => a.order != b.order ? a.order.compareTo(b.order) : a.start.compareTo(b.start));
-    final veg = filters.firstWhere((f) => f.catchAll, orElse: () => filters.last);
-    if (kept.isEmpty) return IngredientMatch(ingredient, veg, null);
+    final unlisted = filters.firstWhere((f) => f.catchAll, orElse: () => filters.last);
+    if (kept.isEmpty) return IngredientMatch(ingredient, unlisted, null);
     final best = kept.first;
     return IngredientMatch(ingredient, best.f, best.term);
   }
@@ -268,11 +315,11 @@ class IngredientFilters {
   /// Every list an ingredient is in. One ingredient can be in several lists
   /// (when the user copied its word). The first match is the same list
   /// [classify] picks. A word inside a longer phrase from any list still does
-  /// not count, and Vegan (the catch-all) only shows up when no other list
-  /// names the ingredient, or when Vegan names the very same word too.
+  /// not count, and Unlisted (the catch-all) only shows up when no other list
+  /// names the ingredient. Vegan is left out when an animal list names it too.
   static List<IngredientMatch> classifyAll(String ingredient, List<IngredientFilter> filters) {
     final text = ingredient.toLowerCase();
-    final hits = <_Hit>[];
+    var hits = <_Hit>[];
     for (var i = 0; i < filters.length; i++) {
       for (final term in filters[i].terms) {
         if (term.isEmpty) continue;
@@ -281,6 +328,7 @@ class IngredientFilters {
         }
       }
     }
+    hits = _veganCheck(hits);
     final kept = <_Hit>[];
     for (var a = 0; a < hits.length; a++) {
       final h = hits[a];
@@ -404,7 +452,7 @@ class IngredientFilters {
     );
   }
 
-  /// [filters] with [f] added just above Vegan.
+  /// [filters] with [f] added just above Unlisted.
   static List<IngredientFilter> withList(List<IngredientFilter> filters, IngredientFilter f) =>
       [...filters.where((x) => !x.catchAll), f, ...filters.where((x) => x.catchAll)];
 
