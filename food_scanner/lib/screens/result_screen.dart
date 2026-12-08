@@ -179,11 +179,25 @@ class _ResultScreenState extends State<ResultScreen> {
       final saved = (widget.product == null && !widget.fromPhoto)
           ? await CatalogApi.saved(widget.barcode)
           : null;
+      // User-submitted products with a real barcode are checked the same way, in case
+      // Open Food Facts has added them since: if it has, its data is shown and saved
+      // (the product becomes an Open Food Facts one); if not, the saved copy is shown
+      // and the check waits another 30 days. Products with no barcode ('sub-' codes)
+      // are never checked.
       Product? fresh;
-      // Products added from user photos (approved by an admin) aren't refetched.
-      if (saved != null && !saved.userSubmitted && CatalogApi.isStale(saved.lastFetched)) {
-        fresh = await OffApi.fetch(widget.barcode).catchError((_) => null);
-        if (fresh != null) AppState.I.refreshProduct(fresh, widget.barcode);
+      if (saved != null &&
+          !widget.barcode.startsWith('sub-') &&
+          CatalogApi.isStale(saved.lastFetched)) {
+        var checked = false;
+        try {
+          fresh = await OffApi.fetch(widget.barcode);
+          checked = true;
+        } catch (_) {}
+        if (fresh != null) {
+          AppState.I.refreshProduct(fresh, widget.barcode);
+        } else if (checked && saved.userSubmitted) {
+          AppState.I.markProductChecked(widget.barcode);
+        }
       }
       final p = widget.product ?? fresh ?? saved?.product ?? await OffApi.fetch(widget.barcode);
       if (!mounted) return;

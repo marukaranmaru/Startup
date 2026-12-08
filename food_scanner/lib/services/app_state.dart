@@ -530,6 +530,17 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// A user-submitted product that Open Food Facts still doesn't have: stamps its
+  /// last-fetched date so it isn't checked again for 30 days.
+  Future<void> markProductChecked(String barcode) async {
+    if (!AppConfig.hasSupabase || barcode.isEmpty) return;
+    try {
+      await _db.rpc('mark_product_checked', params: {'p_barcode': barcode});
+    } catch (err) {
+      debugPrint('Marking product checked failed: $err');
+    }
+  }
+
   bool inHistory(String barcode) => history.any((h) => h.barcode == barcode);
 
   /// The "+" button in Food Explorer: puts a food in the user's history (guests: on the phone).

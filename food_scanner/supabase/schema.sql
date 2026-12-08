@@ -415,6 +415,16 @@ $$;
 revoke all on function public.refresh_product(text, jsonb, int, text[]) from public;
 grant execute on function public.refresh_product(text, jsonb, int, text[]) to anon, authenticated;
 
+-- A user-submitted product (real barcode) that Open Food Facts still doesn't have:
+-- stamp last_fetched_at so the app checks again only after another 30 days.
+create or replace function public.mark_product_checked(p_barcode text)
+returns void language sql security definer set search_path = public as $$
+  update public.products set last_fetched_at = now()
+   where barcode = p_barcode and source = 'user_submission'
+$$;
+revoke all on function public.mark_product_checked(text) from public;
+grant execute on function public.mark_product_checked(text) to anon, authenticated;
+
 -- Bulk import (tool/import_off_test.dart): up to 100 products per call, each
 -- {"barcode", "data", "score", "ingredients"}. Returns how many were saved.
 -- Open to the app's key while in development; lock it down before launch.
