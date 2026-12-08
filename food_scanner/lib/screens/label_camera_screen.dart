@@ -17,10 +17,13 @@ class LabelPhotos {
 /// product itself; the last two optional), then
 /// shows the No barcode page with what was read. Where the camera can't be used
 /// (web demo, no camera, permission refused) it opens the No barcode page directly.
-Future<void> openLabelScan(BuildContext context) async {
+///
+/// [barcode] is set when a barcode scan found nothing, so the photos are submitted
+/// under that barcode.
+Future<void> openLabelScan(BuildContext context, {String? barcode}) async {
   final nav = Navigator.of(context);
   if (!Ocr.available) {
-    nav.push(MaterialPageRoute(builder: (_) => const LabelScanScreen()));
+    nav.push(MaterialPageRoute(builder: (_) => LabelScanScreen(barcode: barcode)));
     return;
   }
   final photos = await nav.push<LabelPhotos>(
@@ -31,6 +34,7 @@ Future<void> openLabelScan(BuildContext context) async {
       ingredientsPhoto: photos.ingredients,
       nutritionPhoto: photos.nutrition,
       productPhoto: photos.product,
+      barcode: barcode,
     ),
   ));
 }

@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/label_reader.dart';
+import '../services/scoring.dart';
 import '../theme.dart';
 
 /// Admin screen: only reachable when AppState.isAdmin (the signed-in email is
 /// in the `admins` table). The database checks it again on every call
-/// (`admin_stats`, `admin_users`, the label_scans / label-photos policies),
+/// (`admin_stats`, `admin_users`, the product_submissions / label-photos policies,
+/// `admin_approve_submission`, `admin_reject_submission`),
 /// so nobody else can read this data even with a tampered app.
 class AdminScreen extends StatelessWidget {
   const AdminScreen({super.key});
@@ -18,10 +21,10 @@ class AdminScreen extends StatelessWidget {
             bottom: const TabBar(tabs: [
               Tab(text: 'Overview'),
               Tab(text: 'Users'),
-              Tab(text: 'No barcode'),
+              Tab(text: 'Submissions'),
             ]),
           ),
-          body: const TabBarView(children: [_Overview(), _Users(), _LabelScans()]),
+          body: const TabBarView(children: [_Overview(), _Users(), _Submissions()]),
         ),
       );
 }
@@ -94,7 +97,7 @@ class _Overview extends StatelessWidget {
               _Stat('Gave a phone number', n('with_phone')),
               _Stat('Products in catalogue', n('products')),
               _Stat('Barcode scans', n('product_scans'), sub: '${n('history_scans')} saved to history'),
-              _Stat('No barcode checks', n('label_scans'), sub: '+${n('label_scans_today')} today'),
+              _Stat('Product submissions', n('label_scans'), sub: '${n('submissions_pending')} waiting for review · +${n('label_scans_today')} today'),
               _Stat('Ingredients known', n('ingredients')),
             ]),
             const SizedBox(height: 20),
@@ -201,7 +204,7 @@ class _UsersState extends State<_Users> {
                     u['email'] ?? '',
                     if ((u['phone'] ?? '').toString().isNotEmpty) u['phone'],
                     'Joined ${_date(u['created_at'], time: false)} · last in ${_date(u['last_sign_in_at'])}',
-                    '${u['scans'] ?? 0} history scans · ${u['label_scans'] ?? 0} no-barcode checks',
+                    '${u['scans'] ?? 0} history scans · ${u['label_scans'] ?? 0} submissions',
                   ].join('\n')),
                   isThreeLine: true,
                 ),
@@ -211,7 +214,7 @@ class _UsersState extends State<_Users> {
       );
 }
 
-// ---------------- No barcode checks ----------------
+// ---------------- Photos ----------------
 
 /// Signed links to the private label-photos (valid 1 hour), cached per session.
 final _urls = <String, Future<String>>{};
@@ -245,51 +248,199 @@ class _Photo extends StatelessWidget {
   }
 }
 
-class _LabelScans extends StatelessWidget {
-  const _LabelScans();
+// ---------------- Submissions ----------------
+
+/// Product submissions (photo checks and failed scans), filtered by status.
+class _Submissions extends StatefulWidget {
+  const _Submissions();
 
   @override
-  Widget build(BuildContext context) => _Loader<List<Map<String, dynamic>>>(
-        load: () async => (await _db.from('label_scans').select().order('created_at', ascending: false).limit(200))
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList(),
-        builder: (context, rows) => rows.isEmpty
-            ? ListView(padding: const EdgeInsets.all(24), children: [
-                Text('No "No barcode" checks yet.', style: TextStyle(color: context.muted)),
-              ])
-            : ListView.builder(
-                padding: const EdgeInsets.all(12),
-                itemCount: rows.length,
-                itemBuilder: (context, i) {
-                  final r = rows[i];
-                  final ingredients = (r['ingredients_text'] ?? '').toString();
-                  return Card(
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    child: ListTile(
-                      leading: _Photo(r['product_photo'] ?? r['ingredients_photo']),
-                      title: Text((r['product_name'] ?? 'Unnamed product').toString()),
-                      subtitle: Text(
-                        '${_date(r['created_at'])} · ${r['user_id'] == null ? 'guest' : 'signed in'}\n$ingredients',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      isThreeLine: true,
-                      onTap: () => Navigator.of(context)
-                          .push(MaterialPageRoute(builder: (_) => _LabelScanDetail(row: r))),
-                    ),
-                  );
-                },
-              ),
-      );
+  State<_Submissions> createState() => _SubmissionsState();
 }
 
-class _LabelScanDetail extends StatelessWidget {
+class _SubmissionsState extends State<_Submissions> {
+  String _status = 'pending';
+  int _reload = 0;
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: Wrap(spacing: 8, children: [
+            for (final s in const ['pending', 'approved', 'rejected'])
+              ChoiceChip(
+                label: Text(s[0].toUpperCase() + s.substring(1)),
+                selected: _status == s,
+                onSelected: (_) => setState(() => _status = s),
+              ),
+          ]),
+        ),
+        Expanded(
+          child: _Loader<List<Map<String, dynamic>>>(
+            key: ValueKey('$_status$_reload'),
+            load: () async => (await _db
+                    .from('product_submissions')
+                    .select()
+                    .eq('status', _status)
+                    .order('created_at', ascending: _status == 'pending')
+                    .limit(200))
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList(),
+            builder: (context, rows) => rows.isEmpty
+                ? ListView(padding: const EdgeInsets.all(24), children: [
+                    Text('No $_status submissions.', style: TextStyle(color: context.muted)),
+                  ])
+                : ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: rows.length,
+                    itemBuilder: (context, i) {
+                      final r = rows[i];
+                      final ingredients = (r['ingredients_text'] ?? '').toString();
+                      final code = (r['barcode'] ?? '').toString();
+                      return Card(
+                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        child: ListTile(
+                          leading: _Photo(r['product_photo'] ?? r['ingredients_photo']),
+                          title: Text((r['product_name'] ?? 'Unnamed product').toString()),
+                          subtitle: Text(
+                            '${_date(r['created_at'])} · ${code.isEmpty ? 'no barcode' : code}'
+                            ' · ${r['user_id'] == null ? 'guest' : 'signed in'}\n$ingredients',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          isThreeLine: true,
+                          onTap: () async {
+                            final changed = await Navigator.of(context).push<bool>(
+                                MaterialPageRoute(builder: (_) => _SubmissionDetail(row: r)));
+                            if (changed == true && mounted) setState(() => _reload++);
+                          },
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ]);
+}
+
+/// One submission: its photos and text, editable fields, and Approve / Reject.
+/// Approving needs only the ingredients; everything else is optional.
+class _SubmissionDetail extends StatefulWidget {
   final Map<String, dynamic> row;
-  const _LabelScanDetail({required this.row});
+  const _SubmissionDetail({required this.row});
+
+  @override
+  State<_SubmissionDetail> createState() => _SubmissionDetailState();
+}
+
+class _SubmissionDetailState extends State<_SubmissionDetail> {
+  Map<String, dynamic> get r => widget.row;
+  late final _name = TextEditingController(text: (r['product_name'] ?? '').toString());
+  late final _brand = TextEditingController(text: (r['brand'] ?? '').toString());
+  late final _ingredients = TextEditingController(text: (r['ingredients_text'] ?? '').toString());
+  late final _contains = TextEditingController(text: (r['contains_text'] ?? '').toString());
+  final _note = TextEditingController();
+  bool _busy = false;
+
+  bool get _pending => (r['status'] ?? 'pending') == 'pending';
+
+  @override
+  void dispose() {
+    for (final c in [_name, _brand, _ingredients, _contains, _note]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _toast(String m) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+  }
+
+  NutritionRead? _nutrition() {
+    final n = r['nutrition'];
+    if (n is! Map || n.isEmpty) return null;
+    final values = <String, double>{
+      for (final e in n.entries)
+        if (e.value is num) e.key.toString(): (e.value as num).toDouble(),
+    };
+    if (values.isEmpty) return null;
+    return NutritionRead(
+      per100g: r['nutrition_per_100g'] == true,
+      servingGrams: (r['serving_grams'] as num?)?.toDouble(),
+      values: values,
+    );
+  }
+
+  /// Copies the private product photo to the public product-photos bucket.
+  Future<String?> _publishPhoto() async {
+    final path = (r['product_photo'] ?? '').toString();
+    if (path.isEmpty) return null;
+    try {
+      final bytes = await _db.storage.from('label-photos').download(path);
+      final key = 'submission-${r['id']}.jpg';
+      await _db.storage.from('product-photos').uploadBinary(key, bytes,
+          fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true));
+      return _db.storage.from('product-photos').getPublicUrl(key);
+    } catch (e) {
+      debugPrint('Publishing product photo failed: $e');
+      return null;
+    }
+  }
+
+  Future<void> _approve() async {
+    final ingredients = _ingredients.text.trim();
+    if (ingredients.isEmpty) {
+      _toast('The ingredients are required to approve.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final product = LabelReader.buildProduct(
+        name: _name.text,
+        ingredients: ingredients,
+        contains: _contains.text.trim(),
+        nutrition: _nutrition(),
+        servingGrams: (r['serving_grams'] as num?)?.toDouble(),
+        productPhoto: await _publishPhoto(),
+      );
+      final data = Map<String, dynamic>.from(product.raw)
+        ..remove('source')
+        ..remove('code')
+        ..['brands'] = _brand.text.trim();
+      final code = await _db.rpc('admin_approve_submission', params: {
+        'p_id': r['id'],
+        'p_data': data,
+        'p_score': scoreProduct(product).score,
+        'p_ingredients': product.ingredientList,
+        'p_note': _note.text.trim().isEmpty ? null : _note.text.trim(),
+      });
+      _toast('Approved. Added to products as $code.');
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      _toast('Could not approve: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _reject() async {
+    setState(() => _busy = true);
+    try {
+      await _db.rpc('admin_reject_submission', params: {
+        'p_id': r['id'],
+        'p_note': _note.text.trim().isEmpty ? null : _note.text.trim(),
+      });
+      _toast('Rejected.');
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      _toast('Could not reject: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final r = row;
     Widget section(String title, String? text) => (text == null || text.trim().isEmpty)
         ? const SizedBox.shrink()
         : Padding(
@@ -300,16 +451,34 @@ class _LabelScanDetail extends StatelessWidget {
               SelectableText(text),
             ]),
           );
+    Widget field(TextEditingController c, String label, {int lines = 1}) => Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: TextField(
+            controller: c,
+            enabled: _pending && !_busy,
+            minLines: lines,
+            maxLines: lines == 1 ? 1 : 10,
+            decoration: InputDecoration(labelText: label, isDense: true),
+          ),
+        );
     final photos = [
       ('Ingredients', r['ingredients_photo']),
       ('Nutrition facts', r['nutrition_photo']),
       ('Product', r['product_photo']),
     ].where((p) => (p.$2 ?? '').toString().isNotEmpty).toList();
     final nutrition = (r['nutrition'] as Map?)?.entries.map((e) => '${e.key}: ${e.value}').join('\n');
+    final code = (r['barcode'] ?? '').toString();
+    final status = (r['status'] ?? 'pending').toString();
     return Scaffold(
       appBar: AppBar(title: Text((r['product_name'] ?? 'Unnamed product').toString())),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('${_date(r['created_at'])} · ${r['user_id'] ?? 'guest'}', style: TextStyle(color: context.muted)),
+        Text(
+          '${_date(r['created_at'])} · ${r['user_id'] ?? 'guest'}\n'
+          '${code.isEmpty ? 'No barcode' : 'Barcode $code (scan found nothing)'} · ${status.toUpperCase()}'
+          '${r['reviewed_by'] == null ? '' : ' by ${r['reviewed_by']}'}'
+          '${r['review_note'] == null ? '' : '\nNote: ${r['review_note']}'}',
+          style: TextStyle(color: context.muted),
+        ),
         const SizedBox(height: 12),
         if (photos.isEmpty) Text('No photos saved.', style: TextStyle(color: context.faint)),
         for (final p in photos) ...[
@@ -326,14 +495,38 @@ class _LabelScanDetail extends StatelessWidget {
           ),
           const SizedBox(height: 14),
         ],
-        section('Ingredients (as checked)', r['ingredients_text']?.toString()),
-        section('Contains', r['contains_text']?.toString()),
-        section('Text read from the ingredients photo', r['ingredients_raw_text']?.toString()),
+        const Text('Product details', style: TextStyle(fontWeight: FontWeight.w800)),
+        field(_ingredients, 'Ingredients (required)', lines: 3),
+        field(_name, 'Product name (optional)'),
+        field(_brand, 'Brand (optional)'),
+        field(_contains, 'Contains (allergen statement, optional)'),
         section(
             'Nutrition values read (${r['nutrition_per_100g'] == true ? 'per 100 g' : 'per serving'}'
             '${r['serving_grams'] == null ? '' : ', serving ${r['serving_grams']} g'})',
             nutrition),
+        section('Text read from the ingredients photo', r['ingredients_raw_text']?.toString()),
         section('Text read from the nutrition photo', r['nutrition_raw_text']?.toString()),
+        if (_pending) ...[
+          field(_note, 'Note (optional, e.g. why it was rejected)'),
+          const SizedBox(height: 16),
+          Row(children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : _reject,
+                icon: const Icon(Icons.close_rounded),
+                label: const Text('Reject'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _busy ? null : _approve,
+                icon: const Icon(Icons.check_rounded),
+                label: const Text('Approve'),
+              ),
+            ),
+          ]),
+        ],
       ]),
     );
   }

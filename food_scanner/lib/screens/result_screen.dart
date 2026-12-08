@@ -180,7 +180,8 @@ class _ResultScreenState extends State<ResultScreen> {
           ? await CatalogApi.saved(widget.barcode)
           : null;
       Product? fresh;
-      if (saved != null && CatalogApi.isStale(saved.lastFetched)) {
+      // Products added from user photos (approved by an admin) aren't refetched.
+      if (saved != null && !saved.userSubmitted && CatalogApi.isStale(saved.lastFetched)) {
         fresh = await OffApi.fetch(widget.barcode).catchError((_) => null);
         if (fresh != null) AppState.I.refreshProduct(fresh, widget.barcode);
       }
@@ -276,7 +277,9 @@ class _ResultScreenState extends State<ResultScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _notFound
               ? _message(Icons.search_off_rounded, 'Product not found',
-                  'Barcode ${widget.barcode} is not in the Open Food Facts database yet.')
+                  'Barcode ${widget.barcode} is not in our database yet. Add it with a few photos '
+                      'and we\'ll check it and add it for everyone.',
+                  action: ('Add this product', () => openLabelScan(context, barcode: widget.barcode)))
               : _error != null
                   ? _message(Icons.wifi_off_rounded, 'Something went wrong', _error!, retry: true)
                   : ListenableBuilder(listenable: AppState.I, builder: (context, _) => _body(context)),
@@ -534,7 +537,9 @@ class _ResultScreenState extends State<ResultScreen> {
     }
   }
 
-  Widget _message(IconData icon, String title, String text, {bool retry = false}) => Center(
+  Widget _message(IconData icon, String title, String text,
+          {bool retry = false, (String, VoidCallback)? action}) =>
+      Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -546,6 +551,14 @@ class _ResultScreenState extends State<ResultScreen> {
             if (retry) ...[
               const SizedBox(height: 16),
               FilledButton(onPressed: _load, child: const Text('Try again')),
+            ],
+            if (action != null) ...[
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: action.$2,
+                icon: const Icon(Icons.add_a_photo_outlined),
+                label: Text(action.$1),
+              ),
             ],
           ]),
         ),

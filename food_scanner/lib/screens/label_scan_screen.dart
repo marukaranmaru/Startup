@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../config.dart';
-import '../services/label_archive.dart';
+import '../services/product_submission.dart';
 import '../services/label_reader.dart';
 import '../services/ocr.dart';
 import '../widgets/score_badge.dart';
@@ -17,7 +17,10 @@ class LabelScanScreen extends StatefulWidget {
   final String? nutritionPhoto;
   /// Optional photo of the product itself, shown as its picture on the result.
   final String? productPhoto;
-  const LabelScanScreen({super.key, this.ingredientsPhoto, this.nutritionPhoto, this.productPhoto});
+  /// Set when a barcode scan found nothing: the submission is saved under it.
+  final String? barcode;
+  const LabelScanScreen(
+      {super.key, this.ingredientsPhoto, this.nutritionPhoto, this.productPhoto, this.barcode});
 
   @override
   State<LabelScanScreen> createState() => _LabelScanScreenState();
@@ -33,7 +36,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
   /// The label's "Contains: ..." allergen statement, read from the ingredients photo.
   String _contains = '';
   late String? _productPhoto = widget.productPhoto;
-  // Kept so each check can be saved (photos + text read) by LabelArchive.
+  // Kept so each check can be saved (photos + text read) by ProductSubmission.
   String? _ingredientsPhoto, _nutritionPhoto, _ingredientsRaw, _nutritionRaw;
   /// What was last saved, so tapping Check again without changes doesn't save twice.
   String? _savedKey;
@@ -157,7 +160,8 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     final key = [_ingredientsPhoto, _nutritionPhoto, _productPhoto, ingredients, _name.text, grams].join('|');
     if (key != _savedKey) {
       _savedKey = key;
-      LabelArchive.save(
+      ProductSubmission.save(
+        barcode: widget.barcode,
         ingredientsPhoto: _ingredientsPhoto,
         nutritionPhoto: _nutritionPhoto,
         productPhoto: _productPhoto,
@@ -172,7 +176,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
       );
     }
     Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ResultScreen(barcode: '', product: product)));
+        builder: (_) => ResultScreen(barcode: widget.barcode ?? '', product: product)));
   }
 
   @override
@@ -181,11 +185,16 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     final n = _nutrition;
     final needsServing = n != null && !n.per100g;
     return Scaffold(
-      appBar: AppBar(title: const Text('No barcode')),
+      appBar: AppBar(title: Text(widget.barcode == null ? 'No barcode' : 'Add this product')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
-          Text('Take a photo of the ingredients list. Add the Nutrition Facts too for a full score.',
+          Text(
+              widget.barcode == null
+                  ? 'Take a photo of the ingredients list. Add the Nutrition Facts too for a full score.'
+                  : 'Barcode ${widget.barcode} isn\'t in our database yet. A photo of the ingredients '
+                      'is all we need; nutrition facts and a product photo help too. We\'ll add it for '
+                      'everyone once it\'s checked.',
               style: t.bodyLarge!.copyWith(color: context.muted)),
           if (!Ocr.available) ...[
             const SizedBox(height: 10),

@@ -188,12 +188,13 @@ class CatalogApi {
 
   /// A scanned barcode from our own table, with when it was last pulled from
   /// Open Food Facts. Null when we don't have it (or can't reach the database).
-  static Future<({Product product, DateTime? lastFetched})?> saved(String barcode) async {
+  static Future<({Product product, DateTime? lastFetched, bool userSubmitted})?> saved(
+      String barcode) async {
     if (AppConfig.demo || !AppConfig.hasSupabase) return null;
     try {
       final row = await _db
           .from('products')
-          .select('data,last_fetched_at')
+          .select('data,last_fetched_at,source')
           .eq('barcode', barcode)
           .maybeSingle()
           .timeout(const Duration(seconds: 5));
@@ -204,6 +205,7 @@ class CatalogApi {
       return (
         product: Product.fromOff(map),
         lastFetched: DateTime.tryParse(row?['last_fetched_at']?.toString() ?? ''),
+        userSubmitted: row?['source'] == 'user_submission',
       );
     } catch (e) {
       debugPrint('Loading saved product failed: $e');

@@ -254,7 +254,7 @@ declare
   p_is_scan boolean := p_mode = 'scan';
   is_import boolean := p_mode = 'import';
 begin
-  if p_barcode is null or p_barcode !~ '^[0-9]{6,14}$' then return; end if;
+  if p_barcode is null or p_barcode !~ '^([0-9]{6,14}|sub-[0-9]+)$' then return; end if;
   if pg_column_size(p_data) > 300000 then return; end if; -- ignore oversized payloads
   p_ingredients := coalesce(p_ingredients[1:300], '{}');
   -- An import never overwrites a product someone has scanned (that copy is fuller).
@@ -301,7 +301,8 @@ begin
     imported_at = coalesce(t.imported_at, excluded.imported_at),
     first_scanned_at = case when p_is_scan then coalesce(t.first_scanned_at, now()) else t.first_scanned_at end,
     last_scanned_at = case when p_is_scan then now() else t.last_scanned_at end,
-    last_fetched_at = now();
+    last_fetched_at = now(),
+    source = 'open_food_facts';
 
   update public.products
      set food_group = public.food_group(categories, name),
@@ -497,10 +498,18 @@ revoke all on function public.import_shared_list(text) from public;
 grant execute on function public.create_shared_list(text, bigint, text[]) to anon, authenticated;
 grant execute on function public.import_shared_list(text) to anon, authenticated;
 
--- ---- No barcode checks: photos + text read (safe to re-run) ----
--- Every "No barcode" check (guests too). Photos are in the private
+-- ---- Product submissions: photos + text read (safe to re-run) ----
+-- Every photo check a user makes (guests too): the No barcode flow, and a barcode
+-- scan that found nothing (then `barcode` is set). Photos are in the private
 -- `label-photos` Storage bucket; the *_photo columns hold their paths there.
-create table if not exists public.label_scans (
+-- Admins review them: approving copies the product into `products`
+-- (source = 'user_submission'), rejecting keeps it out. Was called label_scans.
+do $$ begin
+  if to_regclass('public.label_scans') is not null and to_regclass('public.product_submissions') is null then
+    alter table public.label_scans rename to product_submissions;
+  end if;
+end $$;
+create table if not exists public.product_submissions (
   id                    bigint generated always as identity primary key,
   user_id               uuid references auth.users(id) on delete set null,
   created_at            timestamptz not null default now(),
@@ -516,15 +525,32 @@ create table if not exists public.label_scans (
   nutrition_per_100g    boolean,
   serving_grams         numeric
 );
-create index if not exists label_scans_time on public.label_scans (created_at desc);
-alter table public.label_scans enable row level security;
-drop policy if exists "anyone can add label scans" on public.label_scans;
-create policy "anyone can add label scans" on public.label_scans
+alter table public.product_submissions add column if not exists barcode text;  -- set when a scan found nothing
+alter table public.product_submissions add column if not exists brand text;
+alter table public.product_submissions add column if not exists status text not null default 'pending';
+alter table public.product_submissions add column if not exists reviewed_at timestamptz;
+alter table public.product_submissions add column if not exists reviewed_by text;      -- admin email
+alter table public.product_submissions add column if not exists review_note text;      -- e.g. why it was rejected
+alter table public.product_submissions add column if not exists product_code text;     -- products.barcode once approved
+alter table public.product_submissions drop constraint if exists product_submissions_status_check;
+alter table public.product_submissions add constraint product_submissions_status_check
+  check (status in ('pending', 'approved', 'rejected'));
+drop index if exists public.label_scans_time;
+create index if not exists product_submissions_time on public.product_submissions (created_at desc);
+create index if not exists product_submissions_status on public.product_submissions (status, created_at desc);
+alter table public.product_submissions enable row level security;
+drop policy if exists "anyone can add label scans" on public.product_submissions;
+drop policy if exists "anyone can add submissions" on public.product_submissions;
+create policy "anyone can add submissions" on public.product_submissions
   for insert to anon, authenticated
-  with check (user_id is null or user_id = auth.uid());
-drop policy if exists "own label scans" on public.label_scans;
-create policy "own label scans" on public.label_scans
+  with check ((user_id is null or user_id = auth.uid()) and status = 'pending');
+drop policy if exists "own label scans" on public.product_submissions;
+drop policy if exists "own submissions" on public.product_submissions;
+create policy "own submissions" on public.product_submissions
   for select to authenticated using (user_id = auth.uid());
+
+-- Where each product came from: 'open_food_facts' or 'user_submission' (approved by an admin).
+alter table public.products add column if not exists source text not null default 'open_food_facts';
 
 insert into storage.buckets (id, name, public)
 values ('label-photos', 'label-photos', false)
@@ -554,9 +580,10 @@ $$;
 revoke all on function public.is_admin() from public;
 grant execute on function public.is_admin() to anon, authenticated;
 
--- Admins can read every No barcode scan and its photos.
-drop policy if exists "admins read label scans" on public.label_scans;
-create policy "admins read label scans" on public.label_scans
+-- Admins can read every product submission and its photos.
+drop policy if exists "admins read label scans" on public.product_submissions;
+drop policy if exists "admins read submissions" on public.product_submissions;
+create policy "admins read submissions" on public.product_submissions
   for select to authenticated using (public.is_admin());
 drop policy if exists "admins read label photos" on storage.objects;
 create policy "admins read label photos" on storage.objects
@@ -577,8 +604,9 @@ begin
     'products',           (select count(*) from public.products),
     'product_scans',      (select coalesce(sum(scan_count), 0) from public.products),
     'history_scans',      (select count(*) from public.scans),
-    'label_scans',        (select count(*) from public.label_scans),
-    'label_scans_today',  (select count(*) from public.label_scans where created_at >= date_trunc('day', now())),
+    'label_scans',        (select count(*) from public.product_submissions),
+    'label_scans_today',  (select count(*) from public.product_submissions where created_at >= date_trunc('day', now())),
+    'submissions_pending', (select count(*) from public.product_submissions where status = 'pending'),
     'ingredients',        (select count(*) from public.ingredients),
     'per_day', (
       select coalesce(jsonb_agg(jsonb_build_object('day', d::date, 'signups', s, 'scans', c, 'label_scans', l) order by d), '[]'::jsonb)
@@ -586,7 +614,7 @@ begin
         select d,
           (select count(*) from auth.users u where u.created_at >= d and u.created_at < d + interval '1 day') s,
           (select count(*) from public.scans x where x.scanned_at >= d and x.scanned_at < d + interval '1 day') c,
-          (select count(*) from public.label_scans x where x.created_at >= d and x.created_at < d + interval '1 day') l
+          (select count(*) from public.product_submissions x where x.created_at >= d and x.created_at < d + interval '1 day') l
         from generate_series(date_trunc('day', now()) - interval '13 days', date_trunc('day', now()), interval '1 day') d
       ) t
     )
@@ -607,12 +635,64 @@ begin
     select u.id, u.email::text, p.first_name, p.last_name, p.phone,
            (u.raw_app_meta_data ->> 'provider')::text, u.created_at, u.last_sign_in_at,
            (select count(*) from public.scans s where s.user_id = u.id),
-           (select count(*) from public.label_scans l where l.user_id = u.id)
+           (select count(*) from public.product_submissions l where l.user_id = u.id)
     from auth.users u left join public.profiles p on p.id = u.id
     order by u.created_at desc;
 end $$;
 revoke all on function public.admin_users() from public;
 grant execute on function public.admin_users() to authenticated;
+
+-- Product photos of approved submissions, public so every user sees them.
+insert into storage.buckets (id, name, public)
+values ('product-photos', 'product-photos', true)
+on conflict (id) do nothing;
+drop policy if exists "admins upload product photos" on storage.objects;
+create policy "admins upload product photos" on storage.objects
+  for insert to authenticated with check (bucket_id = 'product-photos' and public.is_admin());
+drop policy if exists "admins update product photos" on storage.objects;
+create policy "admins update product photos" on storage.objects
+  for update to authenticated using (bucket_id = 'product-photos' and public.is_admin());
+
+-- Approve a submission: the admin's app sends the product record (built from the
+-- checked text, in Open Food Facts format) and its score. Only the ingredients are
+-- required; name, brand, nutrition facts and product photo are optional. A submission
+-- from a failed scan keeps its barcode; one without gets the code 'sub-<id>'.
+create or replace function public.admin_approve_submission(
+  p_id bigint, p_data jsonb, p_score int, p_ingredients text[], p_note text default null)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  s    public.product_submissions;
+  code text;
+begin
+  if not public.is_admin() then raise exception 'not an admin'; end if;
+  select * into s from public.product_submissions where id = p_id for update;
+  if not found then raise exception 'submission not found'; end if;
+  if coalesce(trim(p_data ->> 'ingredients_text'), '') = '' then raise exception 'the ingredients are required'; end if;
+  code := coalesce(nullif(trim(s.barcode), ''), 'sub-' || s.id);
+  perform public.upsert_product(code, p_data || jsonb_build_object('code', code), p_score,
+                                coalesce(p_ingredients, '{}'), 'submission');
+  update public.products set source = 'user_submission' where barcode = code;
+  update public.product_submissions
+     set status = 'approved', reviewed_at = now(), reviewed_by = auth.jwt() ->> 'email',
+         review_note = p_note, product_code = code,
+         product_name = p_data ->> 'product_name', brand = nullif(p_data ->> 'brands', ''),
+         ingredients_text = p_data ->> 'ingredients_text'
+   where id = p_id;
+  return code;
+end $$;
+revoke all on function public.admin_approve_submission(bigint, jsonb, int, text[], text) from public;
+grant execute on function public.admin_approve_submission(bigint, jsonb, int, text[], text) to authenticated;
+
+create or replace function public.admin_reject_submission(p_id bigint, p_note text default null)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not an admin'; end if;
+  update public.product_submissions
+     set status = 'rejected', reviewed_at = now(), reviewed_by = auth.jwt() ->> 'email', review_note = p_note
+   where id = p_id;
+end $$;
+revoke all on function public.admin_reject_submission(bigint, text) from public;
+grant execute on function public.admin_reject_submission(bigint, text) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Store prices from Google Shopping (SerpApi, free plan: 250 searches a month).

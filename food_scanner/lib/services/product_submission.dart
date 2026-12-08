@@ -4,12 +4,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
 
-/// Saves every "No barcode" check to Supabase: the photos (ingredients,
-/// nutrition facts, product) go to the private `label-photos` Storage bucket,
-/// under `<user id or guest>/<timestamp>/`, and the text read from them plus
-/// what the user checked goes to the `label_scans` table. Guests too.
-/// Runs in the background and never throws, so the result screen never waits.
-class LabelArchive {
+/// Saves every photo check (the No barcode flow, or a barcode scan that found
+/// nothing) to Supabase as a product submission for admins to review: the photos
+/// (ingredients, nutrition facts, product) go to the private `label-photos` Storage
+/// bucket, under `<user id or guest>/<timestamp>/`, and the text read from them plus
+/// what the user checked goes to the `product_submissions` table (status pending).
+/// Guests too. Runs in the background and never throws, so the result never waits.
+class ProductSubmission {
   static SupabaseClient get _db => Supabase.instance.client;
 
   static void save({
@@ -21,6 +22,7 @@ class LabelArchive {
     required String ingredientsText,
     required String containsText,
     required String productName,
+    String? barcode,
     Map<String, double>? nutrition,
     bool? nutritionPer100g,
     double? servingGrams,
@@ -52,8 +54,9 @@ class LabelArchive {
           upload(nutritionPhoto, 'nutrition'),
           upload(productPhoto, 'product'),
         ]);
-        await _db.from('label_scans').insert({
+        await _db.from('product_submissions').insert({
           'user_id': userId,
+          'barcode': (barcode ?? '').trim().isEmpty ? null : barcode!.trim(),
           'product_name': productName.trim().isEmpty ? null : productName.trim(),
           'ingredients_photo': photos[0],
           'nutrition_photo': photos[1],
@@ -67,7 +70,7 @@ class LabelArchive {
           'serving_grams': servingGrams,
         });
       } catch (e) {
-        debugPrint('Label scan save failed: $e');
+        debugPrint('Product submission save failed: $e');
       }
     }();
   }
