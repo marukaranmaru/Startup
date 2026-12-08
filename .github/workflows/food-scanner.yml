@@ -50,13 +50,43 @@ jobs:
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
       - run: flutter test
 
+      # One signing key for every build, so each new APK installs as an update
+      # (Android refuses an update signed with a different key). Flutter's release
+      # build signs with ~/.android/debug.keystore. Uses the ANDROID_DEBUG_KEYSTORE_B64
+      # secret if set (base64 of the keystore, alias androiddebugkey, password android);
+      # otherwise the key is made once and kept in the Actions cache.
+      - name: Restore signing key from cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: food-scanner-signing-key-v1
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+            echo "Using the signing key from the repo secret"
+          elif [ -f ~/.android/debug.keystore ]; then
+            echo "Using the cached signing key"
+          else
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storetype JKS -alias androiddebugkey \
+              -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            echo "Made a new signing key (saved to the cache at the end of the job)"
+          fi
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep -m1 SHA256
+
       # Android APK. Login works when the repo has SUPABASE_URL and SUPABASE_ANON_KEY secrets;
       # without them the app still scans, with guest mode only.
       - name: Build APK
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
-        run: flutter build apk --release --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+        # Build number = the workflow run number, so each APK is newer than the last
+        # (Obtainium and Android see it as an update). Not a release version.
+        run: flutter build apk --release --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
       - uses: actions/upload-artifact@v4
         with:
           name: food-scanner-apk
@@ -70,6 +100,24 @@ jobs:
           body: Install on Android - tap app-release.apk below, then open it and allow "Install unknown apps".
           make_latest: false
           files: food_scanner/build/app/outputs/flutter-apk/app-release.apk
+
+      # One release per build for Obtainium (auto-update on the phone): tag
+      # food-scanner-v0.1.<run>, older food-scanner-v* releases and tags are deleted,
+      # so only the newest build is kept. Private repo: only people with access see it.
+      - name: Publish build release for Obtainium
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: food-scanner-v0.1.${{ github.run_number }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk food-scanner.apk
+          gh release create "$TAG" food-scanner.apk \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Food Scanner build ${{ github.run_number }}" \
+            --notes "Automatic build from $GITHUB_SHA. Obtainium picks this up as an update." \
+            --latest
+          for t in $(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' | grep '^food-scanner-v' | grep -vx "$TAG"); do
+            gh release delete "$t" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          done
 
       # Demo web build -> screenshots for the README.
       - run: flutter build web --release --dart-define=DEMO=true
