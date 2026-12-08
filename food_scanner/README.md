@@ -222,6 +222,8 @@ Double-click `food_scanner\run_on_phone.bat` to build and run the app on the pho
 
 ## Builds (GitHub Actions)
 
+**Only one build runs at a time:** a new push to `main` cancels the Food Scanner build that is still running (`concurrency` with `cancel-in-progress` in `.github/workflows/food-scanner.yml`), so the newest code is always the one being built.
+
 Every push to `main` that touches `food_scanner/` runs `.github/workflows/food-scanner.yml`: analyze, tests, release APK, then demo screenshots. The APK replaces the single `app-release.apk` on the **Food Scanner (latest build)** release (no versioning while in development). Each run also keeps the APK as a zipped artifact for about 90 days. Dart packages, Gradle downloads and the Playwright browser are cached between runs, so later builds are a few minutes faster than the first. Android's release lint check is switched off for now (it crashes on the image_picker plugin); see [TODO.md](TODO.md).
 
 **User details:** stored in the `profiles` table (one row per account, created by the `handle_new_user()` sign-up trigger): `first_name`, `last_name`, `full_name`, `email`, `phone`, plus `diet_prefs`, `ingredient_filters` and `additive_levels`. Email sign-ups pass first name, last name and phone as sign-up metadata, which the trigger copies into the row; Google sign-ups get their name and email from Google and add the phone on the *Finish your profile* screen. Changes on the Profile page update the same row.

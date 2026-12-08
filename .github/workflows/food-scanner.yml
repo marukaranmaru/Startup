@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write
 
+# Only one build at a time: a new push cancels the build that is still running.
+concurrency:
+  group: food-scanner-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
