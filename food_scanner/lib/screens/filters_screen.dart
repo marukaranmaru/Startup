@@ -301,9 +301,13 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     if (done) _endSelect();
   }
 
+  /// What's typed in the box: filters the words below as you type.
+  String get _typed => IngredientFilters.clean(_word.text);
+
   @override
   void initState() {
     super.initState();
+    _word.addListener(() => setState(() {}));
     if (widget.highlight != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final c = _highlightKey.currentContext;
@@ -411,7 +415,10 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
       builder: (context, _) {
         final f = _f;
         if (f == null) return const Scaffold(body: SizedBox());
-        final terms = [...f.terms]..sort();
+        final allTerms = [...f.terms]..sort();
+        final typed = _typed;
+        // Filter as you type: only the words containing what's typed.
+        final terms = typed.isEmpty ? allTerms : allTerms.where((t) => t.contains(typed)).toList();
         return Scaffold(
           appBar: AppBar(
             title: Text(f.name),
@@ -473,11 +480,13 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _addWord(),
                 decoration: InputDecoration(
-                  hintText: 'Type or say a word, e.g. honey',
-                  prefixIcon: const Icon(Icons.add_rounded),
+                  hintText: 'Search or add a word, e.g. honey',
+                  prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (_word.text.isNotEmpty)
+                      IconButton(tooltip: 'Clear', icon: const Icon(Icons.close_rounded), onPressed: _word.clear),
                     MicButton(controller: _word),
-                    IconButton(tooltip: 'Add', icon: const Icon(Icons.check_rounded), onPressed: _addWord),
+                    IconButton(tooltip: 'Add to this list', icon: const Icon(Icons.add_circle_outline_rounded), onPressed: _addWord),
                   ]),
                 ),
               ),
@@ -534,8 +543,20 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                   ]),
                 ),
               const SizedBox(height: 10),
-              if (terms.isEmpty)
+              if (typed.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    terms.isEmpty
+                        ? 'No words with "$typed" in ${f.name}. Tap + to add it.'
+                        : '${terms.length} of ${allTerms.length} words match "$typed"',
+                    style: const TextStyle(color: Colors.black54),
+                  ),
+                ),
+              if (allTerms.isEmpty)
                 const Text('No words yet.', style: TextStyle(color: Colors.black45))
+              else if (terms.isEmpty)
+                const SizedBox.shrink()
               else
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   for (final t in terms)

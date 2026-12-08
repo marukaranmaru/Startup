@@ -96,28 +96,35 @@ class _ScannerScreenState extends State<ScannerScreen> {
               style: const TextStyle(color: Colors.white, fontSize: 16),
             ),
           ),
-          // No barcode? Big, bright button just above the barcode frame.
+          // No barcode? Sits right above the barcode frame, same width and the
+          // same white outline, so it's seen while lining up a barcode.
           if (!widget.listQr)
-            Positioned(
-              left: 20,
-              right: 20,
-              top: MediaQuery.of(context).padding.top + kToolbarHeight + 12,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: Theme.of(context).colorScheme.primary,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                  textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            LayoutBuilder(builder: (context, box) {
+              const frameW = 280.0, frameH = 170.0;
+              return Stack(children: [
+                Positioned(
+                  left: (box.maxWidth - frameW) / 2,
+                  width: frameW,
+                  bottom: box.maxHeight / 2 + frameH / 2 + 14,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      backgroundColor: Colors.black.withValues(alpha: 0.35),
+                      side: const BorderSide(color: Colors.white, width: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    onPressed: () {
+                      _done = true;
+                      Navigator.of(context).pop(ScannerScreen.usePhotos);
+                    },
+                    icon: const Icon(Icons.photo_camera_outlined, size: 22),
+                    label: const Text('No barcode? Take a photo instead'),
+                  ),
                 ),
-                onPressed: () {
-                  _done = true;
-                  Navigator.of(context).pop(ScannerScreen.usePhotos);
-                },
-                icon: const Icon(Icons.photo_camera_rounded, size: 26),
-                label: const Text('No barcode? Take a picture of the ingredients'),
-              ),
-            ),
+              ]);
+            }),
         ],
       ),
     );
