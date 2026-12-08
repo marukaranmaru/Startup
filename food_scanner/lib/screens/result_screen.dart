@@ -44,6 +44,22 @@ class _ResultScreenState extends State<ResultScreen> {
   bool _readingPhoto = false;
   PriceEstimate? _price;
   bool _priceLoading = true;
+  KrogerPrice? _kroger;
+  bool _krogerLoading = true;
+
+  /// Kroger shelf price (needs the kroger-price Supabase function and its keys).
+  void _lookupKroger(Product p) {
+    if (!mounted) return;
+    setState(() => _krogerLoading = true);
+    PriceLookup.kroger(barcode: p.code.isEmpty ? widget.barcode : p.code, name: p.name, brand: p.brand).then((k) {
+      if (mounted) {
+        setState(() {
+          _kroger = k;
+          _krogerLoading = false;
+        });
+      }
+    });
+  }
 
   /// A scanned product with no ingredient list: photograph the ingredients,
   /// check the text, then rescore. Saved to the catalogue so the next scan has it.
@@ -158,9 +174,11 @@ class _ResultScreenState extends State<ResultScreen> {
         setState(() {
           _altsLoading = false;
           _priceLoading = false;
+          _krogerLoading = false;
         });
         return;
       }
+      _lookupKroger(p);
       PriceLookup.estimate(p.code.isEmpty ? widget.barcode : p.code).then((v) {
         if (mounted) {
           setState(() {
@@ -235,14 +253,15 @@ class _ResultScreenState extends State<ResultScreen> {
   /// Estimated price (Open Prices, reported by shoppers) and a Compare prices button.
   Widget _priceCard(Product p) {
     final e = _price;
+    final k = _kroger;
     final String line;
     final String? sub;
     if (_priceLoading) {
       line = 'Looking up the price…';
       sub = null;
     } else if (e == null) {
-      line = 'No price reported yet';
-      sub = 'Compare prices at stores near you.';
+      line = k != null ? 'No shopper price reported yet' : 'No price reported yet';
+      sub = k != null ? null : 'Compare prices at stores near you.';
     } else {
       line = 'Estimated price: ${e.typicalText}';
       final when = e.latest == null ? '' : ', latest ${e.latest!.month}/${e.latest!.year}';
@@ -260,6 +279,12 @@ class _ResultScreenState extends State<ResultScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(line, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
               if (sub != null) Text(sub, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+              if (_krogerLoading && !_priceLoading)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text('Checking Kroger…', style: TextStyle(color: Colors.black54, fontSize: 13)),
+                ),
+              if (k != null) ..._krogerLines(k),
             ]),
           ),
           const SizedBox(width: 8),
@@ -269,9 +294,60 @@ class _ResultScreenState extends State<ResultScreen> {
     );
   }
 
+  List<Widget> _krogerLines(KrogerPrice k) {
+    final price = k.promoText != null ? '${k.promoText} on sale (was ${k.priceText})' : k.priceText;
+    final notes = [
+      k.storeText,
+      if (!k.nearby) 'no Kroger store near you, reference price',
+      if (!k.exact && k.description.isNotEmpty) 'closest match: ${k.description}',
+    ];
+    return [
+      Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text('Kroger: $price${k.size.isNotEmpty ? ' · ${k.size}' : ''}',
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
+      ),
+      Text(notes.where((s) => s.isNotEmpty).join(' · '), style: const TextStyle(color: Colors.black54, fontSize: 12)),
+    ];
+  }
+
+  /// Asks for the ZIP code used to pick the nearest Kroger-family store.
+  Future<void> _changeZip(Product p) async {
+    final ctrl = TextEditingController(text: await PriceLookup.zip());
+    if (!mounted) return;
+    final zip = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Your ZIP code'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          maxLength: 5,
+          decoration: const InputDecoration(hintText: 'e.g. 08844', helperText: 'Used to find the nearest Kroger-family store.'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, ctrl.text.trim()), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (zip == null) return;
+    if (zip.isNotEmpty && !RegExp(r'^\d{5}$').hasMatch(zip)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('A ZIP code is 5 digits.')));
+      }
+      return;
+    }
+    await PriceLookup.setZip(zip);
+    if (mounted) _lookupKroger(p);
+  }
+
   Future<void> _comparePrices(Product p) async {
+    final zip = await PriceLookup.zip();
+    if (!mounted) return;
     final links = PriceLookup.links(name: p.name, brand: p.brand, barcode: p.code.isEmpty ? widget.barcode : p.code);
-    final url = await showModalBottomSheet<Uri>(
+    final picked = await showModalBottomSheet<Object>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -284,6 +360,13 @@ class _ResultScreenState extends State<ResultScreen> {
             padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text('Opens the store\'s search for this product.', style: TextStyle(color: Colors.black54)),
           ),
+          ListTile(
+            leading: const Icon(Icons.location_on_outlined),
+            title: Text(zip.isEmpty ? 'Set your ZIP code for Kroger prices' : 'Kroger prices near $zip'),
+            subtitle: zip.isEmpty ? const Text('Without it, a reference store is used.') : null,
+            trailing: const Text('Change'),
+            onTap: () => Navigator.of(context).pop('zip'),
+          ),
           for (final l in links)
             ListTile(
               leading: const Icon(Icons.storefront_outlined),
@@ -294,7 +377,9 @@ class _ResultScreenState extends State<ResultScreen> {
         ]),
       ),
     );
-    if (url == null) return;
+    if (picked == 'zip') return _changeZip(p);
+    if (picked is! Uri) return;
+    final url = picked;
     final ok = await launchUrl(url, mode: LaunchMode.externalApplication).catchError((_) => false);
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the store page.')));

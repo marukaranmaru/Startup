@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config.dart';
 
@@ -16,6 +18,32 @@ class PriceEstimate {
   String get range => low == high ? _usd(low) : '${_usd(low)} – ${_usd(high)}';
   static String _usd(double v) => '\$${v.toStringAsFixed(2)}';
   String get typicalText => _usd(typical);
+}
+
+/// A real shelf price at a Kroger-family store, from the `kroger-price` Supabase function.
+class KrogerPrice {
+  final double price;
+  final double? promo; // sale price, when lower than the regular price
+  final String size, description, storeName, storeCity, storeState;
+  final bool exact; // true: matched by barcode; false: closest match by name
+  final bool nearby; // false: no store near the ZIP, so a reference store was used
+  const KrogerPrice({
+    required this.price,
+    required this.promo,
+    required this.size,
+    required this.description,
+    required this.storeName,
+    required this.storeCity,
+    required this.storeState,
+    required this.exact,
+    required this.nearby,
+  });
+
+  String get priceText => '\$${price.toStringAsFixed(2)}';
+  String? get promoText => promo == null ? null : '\$${promo!.toStringAsFixed(2)}';
+  String get storeText => [storeName, [storeCity, storeState].where((s) => s.isNotEmpty).join(', ')]
+      .where((s) => s.isNotEmpty)
+      .join(' · ');
 }
 
 /// A shop to compare prices at: opens the shop's search for the product.
@@ -69,6 +97,60 @@ class PriceLookup {
       final median = p.length.isOdd ? p[p.length ~/ 2] : (p[p.length ~/ 2 - 1] + p[p.length ~/ 2]) / 2;
       return _cache[barcode] =
           PriceEstimate(p.first, p.last, median, prices.length, latest, store);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static const _zipKey = 'price_zip';
+  static final _krogerCache = <String, KrogerPrice?>{};
+
+  /// The ZIP code used for Kroger prices ('' when not set).
+  static Future<String> zip() async {
+    try {
+      return (await SharedPreferences.getInstance()).getString(_zipKey) ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  static Future<void> setZip(String zip) async {
+    _krogerCache.clear();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      zip.isEmpty ? await prefs.remove(_zipKey) : await prefs.setString(_zipKey, zip);
+    } catch (_) {}
+  }
+
+  /// Kroger shelf price for the product, via the `kroger-price` Supabase function
+  /// (which holds the Kroger API keys). Null when not set up, not found, or offline.
+  static Future<KrogerPrice?> kroger({required String barcode, required String name, required String brand}) async {
+    if (!AppConfig.hasSupabase) return null;
+    final z = await zip();
+    final key = '$barcode|$z';
+    if (_krogerCache.containsKey(key)) return _krogerCache[key];
+    try {
+      final res = await Supabase.instance.client.functions
+          .invoke('kroger-price', body: {'barcode': barcode, 'name': name, 'brand': brand, 'zip': z})
+          .timeout(const Duration(seconds: 15));
+      final d = res.data;
+      if (d is! Map || d['status'] != 'ok') {
+        // Don't cache failures, so a later scan can try again.
+        if (d is Map && (d['status'] == 'not_found' || d['status'] == 'not_configured')) _krogerCache[key] = null;
+        return null;
+      }
+      final st = (d['store'] as Map?) ?? const {};
+      return _krogerCache[key] = KrogerPrice(
+        price: (d['price'] as num).toDouble(),
+        promo: (d['promo'] as num?)?.toDouble(),
+        size: (d['size'] ?? '').toString(),
+        description: (d['description'] ?? '').toString(),
+        storeName: (st['name'] ?? '').toString(),
+        storeCity: (st['city'] ?? '').toString(),
+        storeState: (st['state'] ?? '').toString(),
+        exact: d['match'] == 'barcode',
+        nearby: d['nearby'] == true,
+      );
     } catch (_) {
       return null;
     }
