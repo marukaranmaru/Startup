@@ -95,7 +95,7 @@ void main() {
   test('search shows every list with the ingredient', () {
     final copied = IngredientFilters.copyTerm(d, 'egg', 'vegetarian');
     final found = IngredientFilters.search(copied, 'Egg');
-    expect(found.map((r) => r.$1.name), ['Egg', 'Vegetarian']);
+    expect(found.map((r) => r.$1.name), ['Egg', 'Vegetarian', 'Vegan']); // Vegan: eggplant
     expect(found.first.$2.first, 'egg'); // exact match first
     expect(IngredientFilters.search(d, 'xyz'), isEmpty);
   });
