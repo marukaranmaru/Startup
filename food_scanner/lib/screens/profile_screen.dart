@@ -4,6 +4,7 @@ import '../models/product.dart';
 import '../services/app_state.dart';
 import 'complete_profile_screen.dart';
 import 'filters_screen.dart';
+import '../theme.dart';
 import 'welcome_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -70,7 +71,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(s.fullName.isEmpty ? 'Your profile' : s.fullName,
                     style: t.titleLarge!.copyWith(fontWeight: FontWeight.w800)),
-                Text(s.email ?? '', style: t.bodyMedium!.copyWith(color: Colors.black54)),
+                Text(s.email ?? '', style: t.bodyMedium!.copyWith(color: context.muted)),
                 Text('${s.history.length} scans saved', style: t.bodySmall),
               ]),
             ),
@@ -81,7 +82,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Text('Diet & allergies', style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           Text('We\'ll warn you when a scanned product doesn\'t match.',
-              style: t.bodyMedium!.copyWith(color: Colors.black54)),
+              style: t.bodyMedium!.copyWith(color: context.muted)),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final e in DietPrefs.options.entries)
@@ -96,7 +97,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ]),
           const SizedBox(height: 20),
           Material(
-            color: Colors.white,
+            color: context.card,
             borderRadius: BorderRadius.circular(16),
             child: ListTile(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -106,6 +107,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.of(context)
                   .push(MaterialPageRoute(builder: (_) => const FiltersScreen())),
+            ),
+          ),
+          const SizedBox(height: 24),
+          Text('Appearance', style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text('Dark mode is easier on the eyes at night. Applies right away.',
+              style: t.bodyMedium!.copyWith(color: context.muted)),
+          const SizedBox(height: 12),
+          ListenableBuilder(
+            listenable: AppState.I,
+            builder: (context, _) => SegmentedButton<ThemeMode>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: ThemeMode.light, icon: Icon(Icons.light_mode_outlined), label: Text('Light')),
+                ButtonSegment(value: ThemeMode.dark, icon: Icon(Icons.dark_mode_outlined), label: Text('Dark')),
+                ButtonSegment(
+                    value: ThemeMode.system, icon: Icon(Icons.brightness_auto_outlined), label: Text('Phone')),
+              ],
+              selected: {AppState.I.themeMode},
+              onSelectionChanged: (sel) => AppState.I.setThemeMode(sel.first),
             ),
           ),
           const SizedBox(height: 28),

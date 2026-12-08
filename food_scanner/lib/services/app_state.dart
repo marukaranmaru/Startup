@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -85,7 +86,23 @@ class AppState extends ChangeNotifier {
   static const _kGuestFilters = 'guest_filters';
   static const _kGuestAdditives = 'guest_additive_levels';
   static const _maxHistory = 200;
+  static const _kThemeMode = 'theme_mode';
   SharedPreferences? _local;
+
+  /// Light, dark or follow the phone. Picked on the Profile screen; saved on this phone.
+  /// Default: light (how the app always looked).
+  ThemeMode themeMode = ThemeMode.light;
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    themeMode = mode;
+    notifyListeners();
+    await (await _store())?.setString(_kThemeMode, mode.name);
+  }
+
+  Future<void> _restoreThemeMode() async {
+    final saved = (await _store())?.getString(_kThemeMode);
+    themeMode = ThemeMode.values.firstWhere((m) => m.name == saved, orElse: () => ThemeMode.light);
+  }
 
   Future<SharedPreferences?> _store() async {
     try {
@@ -193,7 +210,12 @@ class AppState extends ChangeNotifier {
   /// Called once at start-up: restores a saved Supabase session if there is one.
   /// Otherwise, if the phone was last used as a guest, reopens guest mode with its history.
   Future<void> restore() async {
-    if (AppConfig.demo) return;
+    if (AppConfig.demo) {
+      // Demo/screenshot builds: ?theme=dark shows the dark theme.
+      if (Uri.base.queryParameters['theme'] == 'dark') themeMode = ThemeMode.dark;
+      return;
+    }
+    await _restoreThemeMode();
     if (AppConfig.hasSupabase) {
       _listenForAuth();
       final user = _db.auth.currentUser;

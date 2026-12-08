@@ -5,6 +5,7 @@ import '../services/app_state.dart';
 import '../widgets/google_button.dart';
 import 'home_screen.dart';
 import 'login_screen.dart';
+import '../theme.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -42,7 +43,7 @@ class WelcomeScreen extends StatelessWidget {
               Text(
                 'Scan any food barcode to see what\'s inside, how healthy it is, and better choices.',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge!.copyWith(color: Colors.black54, height: 1.4),
+                style: Theme.of(context).textTheme.bodyLarge!.copyWith(color: context.muted, height: 1.4),
               ),
               const SizedBox(height: 28),
               const _Feature(icon: Icons.list_alt_rounded, text: 'Full ingredient list'),

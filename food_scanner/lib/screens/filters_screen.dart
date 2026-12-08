@@ -10,6 +10,7 @@ import '../services/list_templates.dart';
 import '../services/shared_lists.dart';
 import '../widgets/mic_button.dart';
 import 'scanner_screen.dart';
+import '../theme.dart';
 
 /// "My ingredient lists": the user's own lists (Non-veg, Egg, Dairy, Vegetarian,
 /// Vegan and any they add). Each ingredient on a product goes into the first list
@@ -76,9 +77,9 @@ class _FiltersScreenState extends State<FiltersScreen> {
     final q = IngredientFilters.clean(_query);
     if (found.isEmpty) {
       return ListView(padding: const EdgeInsets.all(24), children: [
-        Text('"$q" is not in any of your lists.', style: const TextStyle(color: Colors.black54)),
+        Text('"$q" is not in any of your lists.', style: TextStyle(color: context.muted)),
         const SizedBox(height: 4),
-        const Text('Ingredients no list names are counted as Vegan.', style: TextStyle(color: Colors.black45)),
+        Text('Ingredients no list names are counted as Vegan.', style: TextStyle(color: context.faint)),
       ]);
     }
     return ListView(
@@ -88,7 +89,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
             'Found in ${found.length} ${found.length == 1 ? 'list' : 'lists'}. Tap a word to open its list.',
-            style: const TextStyle(color: Colors.black54),
+            style: TextStyle(color: context.muted),
           ),
         ),
         for (final (f, words) in found)
@@ -96,7 +97,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
             margin: const EdgeInsets.symmetric(vertical: 4),
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.card,
               borderRadius: BorderRadius.circular(14),
               border: Border(left: BorderSide(color: Color(f.color), width: 5)),
             ),
@@ -109,7 +110,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                     child: Text(f.name,
                         style: TextStyle(fontWeight: FontWeight.w700, color: Color(f.color), fontSize: 15)),
                   ),
-                  const Icon(Icons.chevron_right_rounded, color: Colors.black38),
+                  Icon(Icons.chevron_right_rounded, color: context.fainter),
                 ]),
               ),
               const SizedBox(height: 6),
@@ -117,7 +118,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 for (final w in words)
                   ActionChip(
                     label: Text(w, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    backgroundColor: const Color(0xFFFFE082),
+                    backgroundColor: context.highlight,
                     side: BorderSide(color: Color(f.color), width: 1.5),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => FilterEditScreen(id: f.id, highlight: w))),
@@ -176,7 +177,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
             onReorder: _reorder,
             header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Material(
-                color: const Color(0xFFE8F5EC),
+                color: context.greenTint,
                 borderRadius: BorderRadius.circular(14),
                 child: ListTile(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -189,7 +190,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              const Padding(
+              Padding(
               padding: EdgeInsets.only(bottom: 12),
               child: Text(
                 'Ingredients on every product are sorted into these lists and shown in this order. '
@@ -197,7 +198,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 'Anything no list names goes to Vegan (plant foods). Tap a list to change its words or colour. '
                 'An ingredient can be in more than one list. '
                 'It only changes your lists.',
-                style: TextStyle(color: Colors.black54),
+                style: TextStyle(color: context.muted),
               ),
             ),
             ]),
@@ -208,7 +209,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 key: ValueKey(f.id),
                 margin: const EdgeInsets.symmetric(vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: context.card,
                   borderRadius: BorderRadius.circular(14),
                   border: Border(left: BorderSide(color: Color(f.color), width: 5)),
                 ),
@@ -249,7 +250,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                     ? "Additives use the app's concern levels: No, Limited, Moderate or High concern. "
                         'Tap an additive on any product to set your own level.'
                     : "Your own levels win over the app's. Tap the x to go back to the app's level.",
-                style: const TextStyle(color: Colors.black54),
+                style: TextStyle(color: context.muted),
               ),
               const SizedBox(height: 8),
               Wrap(spacing: 6, runSpacing: 6, children: [
@@ -467,7 +468,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                         'from matching "butter".'
                     : 'Ingredients that contain any of these words go in ${f.name}. '
                         'A word can be in more than one list. Tap a word to learn about it; use Move or Copy to send words to other lists.',
-                style: const TextStyle(color: Colors.black54),
+                style: TextStyle(color: context.muted),
               ),
               const SizedBox(height: 14),
               const Text('Colour', style: TextStyle(fontWeight: FontWeight.w700)),
@@ -484,7 +485,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                         color: Color(c),
                         shape: BoxShape.circle,
                         border: Border.all(
-                            color: c == f.color ? Colors.black87 : Colors.transparent, width: 3),
+                            color: c == f.color ? context.strong : Colors.transparent, width: 3),
                       ),
                       child: c == f.color ? const Icon(Icons.check_rounded, color: Colors.white, size: 20) : null,
                     ),
@@ -566,11 +567,11 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                     terms.isEmpty
                         ? 'No words with "$typed" in ${f.name}. Tap + to add it.'
                         : '${terms.length} of ${allTerms.length} words match "$typed"',
-                    style: const TextStyle(color: Colors.black54),
+                    style: TextStyle(color: context.muted),
                   ),
                 ),
               if (allTerms.isEmpty)
-                const Text('No words yet.', style: TextStyle(color: Colors.black45))
+                Text('No words yet.', style: TextStyle(color: context.faint))
               else if (terms.isEmpty)
                 const SizedBox.shrink()
               else
@@ -587,7 +588,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                         ? InputChip(
                             key: _highlightKey,
                             label: Text(t, style: const TextStyle(fontWeight: FontWeight.w800)),
-                            backgroundColor: const Color(0xFFFFE082),
+                            backgroundColor: context.highlight,
                             side: BorderSide(color: Color(f.color), width: 2),
                             onPressed: () => showIngredientInfoSheet(context, term: t, from: f),
                             onDeleted: () => _removeWord(t),
@@ -624,7 +625,7 @@ Future<void> showAdditiveLevelSheet(BuildContext context, AdditiveInfo a) async 
           child: Text(
             'The app rates it ${appLevel.label.toLowerCase()}. How concerning is it for you? '
             'Your choice is used on every product and in your score.',
-            style: const TextStyle(color: Colors.black54),
+            style: TextStyle(color: context.muted),
           ),
         ),
         for (final r in Risk.values)
@@ -668,7 +669,7 @@ Future<void> showIngredientInfoSheet(BuildContext context,
           Text(label ?? (t[0].toUpperCase() + t.substring(1)),
               style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
           if (label != null && label.toLowerCase() != t)
-            Text('Matched word: "$t"', style: const TextStyle(color: Colors.black45, fontSize: 12)),
+            Text('Matched word: "$t"', style: TextStyle(color: context.faint, fontSize: 12)),
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final f in lists)
@@ -681,7 +682,7 @@ Future<void> showIngredientInfoSheet(BuildContext context,
           if (additive != null) ...[
             const SizedBox(height: 12),
             Text('${additive.code}: ${additive.name}', style: const TextStyle(fontWeight: FontWeight.w700)),
-            Text('${additive.purpose} · ${additive.risk.label}', style: const TextStyle(color: Colors.black54)),
+            Text('${additive.purpose} · ${additive.risk.label}', style: TextStyle(color: context.muted)),
             const SizedBox(height: 2),
             Text(additive.note),
           ],
@@ -697,8 +698,8 @@ Future<void> showIngredientInfoSheet(BuildContext context,
               }
               final i = snap.data;
               if (i == null) {
-                return const Text('No description found for this ingredient.',
-                    style: TextStyle(color: Colors.black45));
+                return Text('No description found for this ingredient.',
+                    style: TextStyle(color: context.faint));
               }
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (i.description != null && i.description!.isNotEmpty)
@@ -707,7 +708,7 @@ Future<void> showIngredientInfoSheet(BuildContext context,
                 const SizedBox(height: 4),
                 Text(i.extract, maxLines: 8, overflow: TextOverflow.ellipsis),
                 const SizedBox(height: 4),
-                Text('From Wikipedia: ${i.title}', style: const TextStyle(color: Colors.black45, fontSize: 12)),
+                Text('From Wikipedia: ${i.title}', style: TextStyle(color: context.faint, fontSize: 12)),
               ]);
             },
           ),
@@ -748,7 +749,7 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
               child: Text('Now in ${from.name}. Pick the list to move to.',
-                  style: const TextStyle(color: Colors.black54)),
+                  style: TextStyle(color: context.muted)),
             ),
             Flexible(
               child: ListView(shrinkWrap: true, children: [
@@ -806,9 +807,9 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
               child: Text('Copy $what to…', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             ),
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
-              child: Text('Tick one or more other lists.', style: TextStyle(color: Colors.black54)),
+              child: Text('Tick one or more other lists.', style: TextStyle(color: context.muted)),
             ),
             Flexible(
               child: ListView(shrinkWrap: true, children: [
@@ -919,7 +920,7 @@ Future<void> showShareCodeDialog(BuildContext context, IngredientFilter f, Strin
             const SizedBox(height: 12),
             SelectableText(code,
                 style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 6, color: Color(f.color))),
-            Text('${f.terms.length} ingredients', style: const TextStyle(color: Colors.black54)),
+            Text('${f.terms.length} ingredients', style: TextStyle(color: context.muted)),
           ]),
         ),
         actions: [
@@ -941,8 +942,8 @@ Future<void> showImportListDialog(BuildContext context) async {
     builder: (context) => AlertDialog(
       title: const Text('Import a shared list'),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('Enter the 6-character code someone shared with you, or scan their QR code.',
-            style: TextStyle(color: Colors.black54)),
+        Text('Enter the 6-character code someone shared with you, or scan their QR code.',
+            style: TextStyle(color: context.muted)),
         const SizedBox(height: 12),
         TextField(
           controller: c,
@@ -1005,7 +1006,7 @@ Future<void> _confirmAddList(BuildContext context, IngredientFilter list, String
       title: Text('Add "${list.name}"?'),
       content: SingleChildScrollView(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text('$from · ${list.terms.length} ingredients', style: const TextStyle(color: Colors.black54)),
+          Text('$from · ${list.terms.length} ingredients', style: TextStyle(color: context.muted)),
           const SizedBox(height: 10),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final t in list.terms.take(40))
@@ -1017,8 +1018,8 @@ Future<void> _confirmAddList(BuildContext context, IngredientFilter list, String
             if (list.terms.length > 40) Text('+${list.terms.length - 40} more'),
           ]),
           const SizedBox(height: 10),
-          const Text('It becomes your own list: change it any way you like.',
-              style: TextStyle(color: Colors.black54)),
+          Text('It becomes your own list: change it any way you like.',
+              style: TextStyle(color: context.muted)),
         ]),
       ),
       actions: [
@@ -1071,14 +1072,14 @@ class ListTemplatesScreen extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
             children: [
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(bottom: 4),
                 child: Text(
                   'Lists to start from. Adding one makes it your own list, so you can change it. '
                   'An ingredient can be in a diet list and an allergy list at the same time (whey: Dairy and Milk). '
                   'They are guides, not religious or medical rulings: labels don\'t always say where an ingredient '
                   '(like gelatin) comes from, so always check the package\'s "Contains" line too.',
-                  style: TextStyle(color: Colors.black54),
+                  style: TextStyle(color: context.muted),
                 ),
               ),
               for (final g in ListTemplates.groups) ...[
@@ -1098,7 +1099,7 @@ class ListTemplatesScreen extends StatelessWidget {
                   Container(
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: context.card,
                       borderRadius: BorderRadius.circular(14),
                       border: Border(left: BorderSide(color: Color(t.color), width: 5)),
                     ),

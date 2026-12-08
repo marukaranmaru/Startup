@@ -10,8 +10,8 @@ import 'screens/profile_screen.dart';
 import 'screens/result_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'services/app_state.dart';
+import 'theme.dart';
 
-const brandGreen = Color(0xFF1E9E4A);
 final navigatorKey = GlobalKey<NavigatorState>();
 
 Future<void> main() async {
@@ -31,28 +31,28 @@ class FoodScannerApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: AppConfig.appName,
-      navigatorKey: navigatorKey,
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: brandGreen, primary: brandGreen),
-        scaffoldBackgroundColor: const Color(0xFFF7F8F5),
-        appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFFF7F8F5),
-          surfaceTintColor: Colors.transparent,
-          centerTitle: false,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-        ),
+    // Start screen first (demo builds sign in here), before listening for changes.
+    final home = _home;
+    // Rebuilds when the user switches Light / Dark / System on the Profile screen.
+    return ListenableBuilder(
+      listenable: AppState.I,
+      builder: (context, _) => MaterialApp(
+        title: AppConfig.appName,
+        navigatorKey: navigatorKey,
+        debugShowCheckedModeBanner: false,
+        theme: _light,
+        darkTheme: _dark,
+        themeMode: AppState.I.themeMode,
+        home: home,
       ),
-      home: _startScreen(),
     );
   }
+
+  // Built once, so rebuilding the app for a theme change doesn't reset the start screen.
+  static Widget? _homeCache;
+  Widget get _home => _homeCache ??= _startScreen();
+  static final _light = AppTheme.light();
+  static final _dark = AppTheme.dark();
 
   /// In DEMO builds, ?shot=<screen> opens a given screen directly (used for screenshots).
   Widget _startScreen() {

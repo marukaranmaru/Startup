@@ -1,0 +1,22 @@
+name: FS analyze check (temp)
+on:
+  push:
+    branches: [dark-mode-check]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: food_scanner
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable, cache: true}
+      - run: flutter create --platforms=android,web --project-name food_scanner --org com.karanmaru .
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+      - run: flutter build web --release --dart-define=DEMO=true
+      - uses: actions/upload-artifact@v4
+        with: {name: web, path: food_scanner/build/web}

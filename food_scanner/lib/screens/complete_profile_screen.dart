@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/app_state.dart';
 import 'welcome_screen.dart';
+import '../theme.dart';
 
 /// Phone numbers are optional. When given: 10 to 15 digits, with optional +,
 /// spaces, dashes, dots or brackets.
@@ -121,7 +122,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
               Text('Finish your profile', style: t.headlineSmall!.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Text('Check your name and add a phone number if you like (optional).${AppState.I.email == null ? '' : ' Signed in as ${AppState.I.email}.'}',
-                  style: t.bodyLarge!.copyWith(color: Colors.black54)),
+                  style: t.bodyLarge!.copyWith(color: context.muted)),
               const SizedBox(height: 24),
               ContactFields(first: _first, last: _last, phone: _phone),
               if (_error != null) ...[

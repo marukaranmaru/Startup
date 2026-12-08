@@ -14,6 +14,7 @@ import '../services/scoring.dart';
 import '../widgets/score_badge.dart';
 import 'filters_screen.dart';
 import 'label_camera_screen.dart';
+import '../theme.dart';
 
 class ResultScreen extends StatefulWidget {
   final String barcode;
@@ -250,7 +251,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 final added = AppState.I.inHistory(_product!.code.isEmpty ? widget.barcode : _product!.code);
                 return FloatingActionButton.extended(
                   onPressed: added ? null : _addToHistory,
-                  backgroundColor: added ? Colors.white : null,
+                  backgroundColor: added ? context.card : null,
                   icon: Icon(added ? Icons.check_rounded : Icons.add_rounded),
                   label: Text(added ? 'In your history' : 'Add to my history'),
                 );
@@ -311,11 +312,11 @@ class _ResultScreenState extends State<ResultScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(line, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-              if (sub != null) Text(sub, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+              if (sub != null) Text(sub, style: TextStyle(color: context.muted, fontSize: 13)),
               if (_krogerLoading && !_priceLoading)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 6),
-                  child: Text('Checking Kroger…', style: TextStyle(color: Colors.black54, fontSize: 13)),
+                  child: Text('Checking Kroger…', style: TextStyle(color: context.muted, fontSize: 13)),
                 ),
               if (k != null) ..._krogerLines(k),
             ]),
@@ -355,7 +356,7 @@ class _ResultScreenState extends State<ResultScreen> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('Prices at other stores', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                Text(sub, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+                Text(sub, style: TextStyle(color: context.muted, fontSize: 13)),
               ]),
             ),
             const SizedBox(width: 8),
@@ -372,10 +373,10 @@ class _ResultScreenState extends State<ResultScreen> {
           ]),
           for (final o in offers) _offerTile(o),
           if (hasResults && offers.isNotEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 6),
               child: Text('From Google Shopping, mostly online prices. Searched by name, so check the size.',
-                  style: TextStyle(color: Colors.black45, fontSize: 11)),
+                  style: TextStyle(color: context.faint, fontSize: 11)),
             ),
         ]),
       ),
@@ -408,20 +409,20 @@ class _ResultScreenState extends State<ResultScreen> {
                 style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
-                    color: o.sizeMatch == false ? Colors.black45 : Colors.black87)),
+                    color: o.sizeMatch == false ? context.faint : context.strong)),
           ),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(o.store, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
               Text(o.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                  style: TextStyle(color: context.muted, fontSize: 12)),
               if (notes.isNotEmpty)
                 Text(notes.join(' · '),
                     style: TextStyle(
-                        color: o.sizeMatch == false ? const Color(0xFFD9822B) : Colors.black45, fontSize: 12)),
+                        color: o.sizeMatch == false ? const Color(0xFFD9822B) : context.faint, fontSize: 12)),
             ]),
           ),
-          if (o.link.isNotEmpty) const Icon(Icons.open_in_new_rounded, size: 16, color: Colors.black38),
+          if (o.link.isNotEmpty) Icon(Icons.open_in_new_rounded, size: 16, color: context.fainter),
         ]),
       ),
     );
@@ -440,7 +441,7 @@ class _ResultScreenState extends State<ResultScreen> {
         child: Text('Kroger: $price${k.size.isNotEmpty ? ' · ${k.size}' : ''}',
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
       ),
-      Text(notes.where((s) => s.isNotEmpty).join(' · '), style: const TextStyle(color: Colors.black54, fontSize: 12)),
+      Text(notes.where((s) => s.isNotEmpty).join(' · '), style: TextStyle(color: context.muted, fontSize: 12)),
     ];
   }
 
@@ -489,9 +490,9 @@ class _ResultScreenState extends State<ResultScreen> {
             padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
             child: Text('Compare prices', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('Opens the store\'s search for this product.', style: TextStyle(color: Colors.black54)),
+            child: Text('Opens the store\'s search for this product.', style: TextStyle(color: context.muted)),
           ),
           ListTile(
             leading: const Icon(Icons.location_on_outlined),
@@ -523,11 +524,11 @@ class _ResultScreenState extends State<ResultScreen> {
         child: Padding(
           padding: const EdgeInsets.all(32),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 56, color: Colors.black38),
+            Icon(icon, size: 56, color: context.fainter),
             const SizedBox(height: 12),
             Text(title, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
-            Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+            Text(text, textAlign: TextAlign.center, style: TextStyle(color: context.muted)),
             if (retry) ...[
               const SizedBox(height: 16),
               FilledButton(onPressed: _load, child: const Text('Try again')),
@@ -553,7 +554,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 Text(p.name, style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
                 if (p.brand.isNotEmpty)
                   Text([p.brand, if (p.quantity != null) p.quantity].join(' · '),
-                      style: t.bodyMedium!.copyWith(color: Colors.black54)),
+                      style: t.bodyMedium!.copyWith(color: context.muted)),
                 const SizedBox(height: 8),
                 Text(s.label,
                     style: t.titleLarge!.copyWith(color: s.color, fontWeight: FontWeight.w800)),
@@ -570,7 +571,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 Chip(
                   avatar: const Icon(Icons.warning_amber_rounded, color: Color(0xFFB3261E), size: 18),
                   label: Text(w),
-                  backgroundColor: const Color(0xFFFDECEA),
+                  backgroundColor: context.redTint,
                   side: BorderSide.none,
                 ),
             ]),
@@ -593,12 +594,12 @@ class _ResultScreenState extends State<ResultScreen> {
         if (!widget.fromPhoto)
         _Section(title: 'Healthier alternatives', children: [
           if (_altsLoading)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 6),
               child: Row(children: [
                 SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
                 SizedBox(width: 12),
-                Text('Finding healthier options…', style: TextStyle(color: Colors.black54)),
+                Text('Finding healthier options…', style: TextStyle(color: context.muted)),
               ]),
             )
           else if (_alts.isEmpty)
@@ -606,7 +607,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 s.score >= 75
                     ? 'This is already one of the better choices in its category.'
                     : 'No healthier alternatives found for this product yet.',
-                style: const TextStyle(color: Colors.black54))
+                style: TextStyle(color: context.muted))
           else
             for (final (a, sc) in _alts)
               ListTile(
@@ -650,17 +651,17 @@ class _ResultScreenState extends State<ResultScreen> {
                 ),
                 for (final a in s.additives.where((a) => a.risk == r)) _AdditiveRow(a),
               ],
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 4),
               child: Text('Tap an additive to set your own concern level.',
-                  style: TextStyle(color: Colors.black45, fontSize: 12)),
+                  style: TextStyle(color: context.faint, fontSize: 12)),
             ),
             const _RiskLegend(),
           ],
         ]),
         _Section(title: 'Ingredients', children: [
           if (p.ingredientList.isEmpty) ...[
-            const Text('No ingredient list for this product yet.', style: TextStyle(color: Colors.black54)),
+            Text('No ingredient list for this product yet.', style: TextStyle(color: context.muted)),
             if (!widget.fromPhoto && Ocr.available) ...[
               const SizedBox(height: 8),
               FilledButton.icon(
@@ -685,7 +686,7 @@ class _ResultScreenState extends State<ResultScreen> {
                     ? 'Read from your photos. Text recognition can make mistakes: check it against the package.'
                     : 'Read from your photo of the ingredients. No nutrition facts, so the nutrition part of the score is neutral.')
                 : 'Barcode ${p.code} · Data from Open Food Facts (openfoodfacts.org), ODbL licence.',
-            textAlign: TextAlign.center, style: t.bodySmall!.copyWith(color: Colors.black45)),
+            textAlign: TextAlign.center, style: t.bodySmall!.copyWith(color: context.faint)),
       ],
     );
   }
@@ -719,7 +720,7 @@ class _Card extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.card,
           borderRadius: BorderRadius.circular(20),
           boxShadow: const [BoxShadow(color: Color(0x0F000000), blurRadius: 12, offset: Offset(0, 4))],
         ),
@@ -795,7 +796,7 @@ class _NutrientHeader extends StatelessWidget {
   const _NutrientHeader({required this.serving, required this.per100});
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(color: Colors.black54, fontSize: 12, fontWeight: FontWeight.w600);
+    final style = TextStyle(color: context.muted, fontSize: 12, fontWeight: FontWeight.w600);
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -886,7 +887,7 @@ class _AdditiveRow extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(a.title, style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
-            Text(what, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+            Text(what, style: TextStyle(color: context.muted, fontSize: 13)),
           ]),
         ),
         const SizedBox(width: 8),
@@ -918,7 +919,7 @@ class _RiskLegend extends StatelessWidget {
                 TextSpan(
                     text: '${r.label}: ',
                     style: TextStyle(color: _AdditiveRow.colorFor(r), fontWeight: FontWeight.w600, fontSize: 12)),
-                TextSpan(text: r.meaning, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+                TextSpan(text: r.meaning, style: TextStyle(color: context.muted, fontSize: 12)),
               ])),
             ),
         ]),
@@ -966,9 +967,9 @@ class _GroupedIngredients extends StatelessWidget {
       ],
       const SizedBox(height: 4),
       Row(children: [
-        const Expanded(
+        Expanded(
           child: Text('Tap an ingredient to see what it is. Move or copy ingredients in My lists.',
-              style: TextStyle(color: Colors.black45, fontSize: 12)),
+              style: TextStyle(color: context.faint, fontSize: 12)),
         ),
         TextButton.icon(
           onPressed: () =>

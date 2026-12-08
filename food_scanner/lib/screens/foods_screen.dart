@@ -8,6 +8,7 @@ import '../services/catalog.dart';
 import '../services/scoring.dart';
 import '../widgets/score_badge.dart';
 import 'result_screen.dart';
+import '../theme.dart';
 
 /// Food Explorer: every food in our database (scanned by users or imported from
 /// Open Food Facts), with its score, category and quick facts. Search, browse by
@@ -250,9 +251,9 @@ class _FoodsScreenState extends State<FoodsScreen> {
       else if (_error != null)
         Center(child: TextButton(onPressed: _loadMore, child: const Text('Couldn\'t load more. Try again')))
       else if (!_hasMore)
-        const Padding(
+        Padding(
           padding: EdgeInsets.symmetric(vertical: 16),
-          child: Center(child: Text('That\'s everything', style: TextStyle(color: Colors.black45))),
+          child: Center(child: Text('That\'s everything', style: TextStyle(color: context.faint))),
         ),
     ];
   }
@@ -284,15 +285,15 @@ class _FoodTile extends StatelessWidget {
     final i = item;
     final tags = <(String, Color)>[
       if (i.nutriScore != null) ('Nutri-Score ${i.nutriScore!.toUpperCase()}', _nutriColor(i.nutriScore!)),
-      if (i.nova != null) ('NOVA ${i.nova}', i.nova! >= 4 ? const Color(0xFFE0453A) : Colors.black54),
+      if (i.nova != null) ('NOVA ${i.nova}', i.nova! >= 4 ? const Color(0xFFE0453A) : context.muted),
       if (i.diet != null)
-        (i.diet!, i.diet == 'Non-vegetarian' ? const Color(0xFFB7791F) : const Color(0xFF1E9E4A)),
-      if (i.hasPalmOil) ('Palm oil', const Color(0xFFB7791F)),
-      if (i.scanCount > 0) ('Scanned ${i.scanCount}×', Colors.black45),
+        (i.diet!, i.diet == 'Non-vegetarian' ? context.amberText : const Color(0xFF1E9E4A)),
+      if (i.hasPalmOil) ('Palm oil', context.amberText),
+      if (i.scanCount > 0) ('Scanned ${i.scanCount}×', context.faint),
     ];
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: context.card, borderRadius: BorderRadius.circular(16)),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () => Navigator.of(context).push(
@@ -312,7 +313,7 @@ class _FoodTile extends StatelessWidget {
                 Text([if (i.brand.isNotEmpty) i.brand, i.categoryLabel].join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.black54, fontSize: 13)),
+                    style: TextStyle(color: context.muted, fontSize: 13)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 6, runSpacing: 4, children: [
                   for (final (label, color) in tags)
@@ -403,8 +404,8 @@ class _CategoriesScreen extends StatelessWidget {
           for (final g in names)
             Material(
               color: (g == 'All' ? selected == null : selected == g)
-                  ? const Color(0xFFE3F4E8)
-                  : Colors.white,
+                  ? context.greenTint
+                  : context.card,
               borderRadius: BorderRadius.circular(16),
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
@@ -417,7 +418,7 @@ class _CategoriesScreen extends StatelessWidget {
                     const Spacer(),
                     Text(g, style: const TextStyle(fontWeight: FontWeight.w700)),
                     Text('${g == 'All' ? total : counts[g] ?? 0} foods',
-                        style: const TextStyle(color: Colors.black54, fontSize: 12.5)),
+                        style: TextStyle(color: context.muted, fontSize: 12.5)),
                   ]),
                 ),
               ),
@@ -438,9 +439,9 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 16),
         child: Column(children: [
-          Icon(icon, size: 48, color: Colors.black26),
+          Icon(icon, size: 48, color: context.faintest),
           const SizedBox(height: 10),
-          Text(text, textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54)),
+          Text(text, textAlign: TextAlign.center, style: TextStyle(color: context.muted)),
           if (action != null) ...[
             const SizedBox(height: 8),
             TextButton(onPressed: action, child: const Text('Try again')),

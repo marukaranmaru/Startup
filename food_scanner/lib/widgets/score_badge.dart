@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../services/scoring.dart';
+import '../theme.dart';
 
 /// Round score ring: "72 / 100" with a coloured arc.
 class ScoreRing extends StatelessWidget {
@@ -35,7 +36,7 @@ class ScoreRing extends StatelessWidget {
                     style: TextStyle(
                         fontSize: size * 0.32, fontWeight: FontWeight.w800, color: color, height: 1)),
                 Text('/100',
-                    style: TextStyle(fontSize: size * 0.13, color: Colors.black54, height: 1.2)),
+                    style: TextStyle(fontSize: size * 0.13, color: context.muted, height: 1.2)),
               ],
             ),
           ),
@@ -81,7 +82,7 @@ class ProductThumb extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF4EC),
+        color: context.placeholder,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Icon(Icons.local_grocery_store_outlined, color: const Color(0xFF5A8A4A), size: size * 0.5),
