@@ -14,6 +14,7 @@ import 'scanner_screen.dart';
 import 'welcome_screen.dart';
 import 'complete_profile_screen.dart';
 import '../services/shared_lists.dart';
+import '../theme.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -152,7 +153,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Text(s.signedIn ? 'Hi ${first.isEmpty ? 'there' : first} 👋' : 'Hi there 👋',
                   style: t.headlineSmall!.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              Text('What are you eating today?', style: t.bodyLarge!.copyWith(color: Colors.black54)),
+              Text('What are you eating today?', style: t.bodyLarge!.copyWith(color: context.muted)),
               const SizedBox(height: 20),
               // Big scan card
               Material(
@@ -189,7 +190,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 16),
               // The app's main feature: the user's own ingredient rules.
               Material(
-                color: const Color(0xFFFFF4E0),
+                color: context.orangeTint,
                 borderRadius: BorderRadius.circular(20),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(20),
@@ -210,32 +211,32 @@ class _HomeScreenState extends State<HomeScreen> {
                             color: const Color(0xFFF29A2E).withValues(alpha: 0.18),
                             borderRadius: BorderRadius.circular(14),
                           ),
-                          child: const Icon(Icons.rule_rounded, color: Color(0xFFB7791F), size: 28),
+                          child: Icon(Icons.rule_rounded, color: context.amberText, size: 28),
                         ),
                         const SizedBox(width: 14),
                         Expanded(
                           child: Text('My Ingredient Rules',
                               style: t.titleLarge!.copyWith(fontWeight: FontWeight.w800)),
                         ),
-                        const Icon(Icons.chevron_right_rounded, color: Color(0xFFB7791F)),
+                        Icon(Icons.chevron_right_rounded, color: context.amberText),
                       ]),
                       const SizedBox(height: 8),
                       Text('Choose the ingredients you avoid, and we\'ll flag them on every scan.',
-                          style: t.bodyMedium!.copyWith(color: Colors.black87)),
+                          style: t.bodyMedium!.copyWith(color: context.strong)),
                       const SizedBox(height: 10),
                       Wrap(spacing: 6, runSpacing: 6, children: [
                         for (final f in s.filters.take(6))
                           Chip(
                             label: Text(f.name),
                             visualDensity: VisualDensity.compact,
-                            backgroundColor: Colors.white,
+                            backgroundColor: context.card,
                             side: BorderSide(color: Color(f.color), width: 1.2),
                           ),
                         if (s.filters.length > 6)
                           Chip(
                             label: Text('+${s.filters.length - 6} more'),
                             visualDensity: VisualDensity.compact,
-                            backgroundColor: Colors.white,
+                            backgroundColor: context.card,
                           ),
                       ]),
                     ]),
@@ -247,11 +248,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF6E5),
+                    color: context.orangeTintSoft,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(children: [
-                    const Icon(Icons.info_outline_rounded, color: Color(0xFFB7791F)),
+                    Icon(Icons.info_outline_rounded, color: context.amberText),
                     const SizedBox(width: 10),
                     const Expanded(
                         child: Text('You\'re in guest mode. Scans are saved on this phone. Create an account to keep them on any device.')),
@@ -265,7 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
               const SizedBox(height: 16),
               Material(
-                color: Colors.white,
+                color: context.card,
                 borderRadius: BorderRadius.circular(16),
                 child: ListTile(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -293,9 +294,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 28),
                   child: Column(children: [
-                    Icon(Icons.inventory_2_outlined, size: 48, color: Colors.black26),
+                    Icon(Icons.inventory_2_outlined, size: 48, color: context.faintest),
                     const SizedBox(height: 8),
-                    Text('No scans yet', style: t.bodyLarge!.copyWith(color: Colors.black45)),
+                    Text('No scans yet', style: t.bodyLarge!.copyWith(color: context.faint)),
                   ]),
                 )
               else
@@ -304,7 +305,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 8),
               Center(
                 child: TextButton.icon(
-                  style: TextButton.styleFrom(foregroundColor: Colors.black54),
+                  style: TextButton.styleFrom(foregroundColor: context.muted),
                   onPressed: _typeBarcode,
                   icon: const Icon(Icons.keyboard_outlined, size: 18),
                   label: const Text('Type a barcode number instead'),

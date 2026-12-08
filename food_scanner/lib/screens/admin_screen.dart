@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../theme.dart';
 
 /// Admin screen: only reachable when AppState.isAdmin (the signed-in email is
 /// in the `admins` table). The database checks it again on every call
@@ -65,7 +66,7 @@ class _LoaderState<T> extends State<_Loader<T>> {
           }
           if (snap.hasError) {
             return ListView(padding: const EdgeInsets.all(24), children: [
-              Text('Could not load: ${snap.error}', style: const TextStyle(color: Colors.black54)),
+              Text('Could not load: ${snap.error}', style: TextStyle(color: context.muted)),
               const SizedBox(height: 12),
               Align(alignment: Alignment.centerLeft, child: FilledButton(onPressed: _refresh, child: const Text('Try again'))),
             ]);
@@ -118,8 +119,8 @@ class _Overview extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            const Text('Guests\' barcode scans count in "Barcode scans" but not in "History scans".',
-                style: TextStyle(color: Colors.black45, fontSize: 12)),
+            Text('Guests\' barcode scans count in "Barcode scans" but not in "History scans".',
+                style: TextStyle(color: context.faint, fontSize: 12)),
           ]);
         },
       );
@@ -135,11 +136,11 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: (MediaQuery.of(context).size.width - 42) / 2,
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: context.card, borderRadius: BorderRadius.circular(16)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('$value', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
           Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-          if (sub != null) Text(sub!, style: const TextStyle(color: Colors.black54, fontSize: 12)),
+          if (sub != null) Text(sub!, style: TextStyle(color: context.muted, fontSize: 12)),
         ]),
       );
 }
@@ -186,7 +187,7 @@ class _UsersState extends State<_Users> {
                   hintText: 'Search name, email or phone', prefixIcon: Icon(Icons.search_rounded), isDense: true),
             ),
             const SizedBox(height: 8),
-            Text('${users.length} of ${all.length} users', style: const TextStyle(color: Colors.black54)),
+            Text('${users.length} of ${all.length} users', style: TextStyle(color: context.muted)),
             const SizedBox(height: 4),
             for (final u in users)
               Card(
@@ -227,8 +228,8 @@ class _Photo extends StatelessWidget {
     final box = Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: const Color(0xFFEFF4EC), borderRadius: BorderRadius.circular(10)),
-      child: const Icon(Icons.image_not_supported_outlined, color: Colors.black26),
+      decoration: BoxDecoration(color: context.placeholder, borderRadius: BorderRadius.circular(10)),
+      child: Icon(Icons.image_not_supported_outlined, color: context.faintest),
     );
     final p = path;
     if (p == null || p.isEmpty) return box;
@@ -253,8 +254,8 @@ class _LabelScans extends StatelessWidget {
             .map((e) => Map<String, dynamic>.from(e))
             .toList(),
         builder: (context, rows) => rows.isEmpty
-            ? ListView(padding: const EdgeInsets.all(24), children: const [
-                Text('No "No barcode" checks yet.', style: TextStyle(color: Colors.black54)),
+            ? ListView(padding: const EdgeInsets.all(24), children: [
+                Text('No "No barcode" checks yet.', style: TextStyle(color: context.muted)),
               ])
             : ListView.builder(
                 padding: const EdgeInsets.all(12),
@@ -308,9 +309,9 @@ class _LabelScanDetail extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text((r['product_name'] ?? 'Unnamed product').toString())),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text('${_date(r['created_at'])} · ${r['user_id'] ?? 'guest'}', style: const TextStyle(color: Colors.black54)),
+        Text('${_date(r['created_at'])} · ${r['user_id'] ?? 'guest'}', style: TextStyle(color: context.muted)),
         const SizedBox(height: 12),
-        if (photos.isEmpty) const Text('No photos saved.', style: TextStyle(color: Colors.black45)),
+        if (photos.isEmpty) Text('No photos saved.', style: TextStyle(color: context.faint)),
         for (final p in photos) ...[
           Text(p.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),

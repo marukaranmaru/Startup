@@ -4,6 +4,7 @@ import '../models/product.dart';
 import '../services/app_state.dart';
 import '../widgets/score_badge.dart';
 import 'result_screen.dart';
+import '../theme.dart';
 
 class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key});
@@ -51,7 +52,7 @@ class HistoryScreen extends StatelessWidget {
                           ? 'Your scans are saved on this phone. Create an account to keep them on any device.'
                           : 'Your scanned products will show up here.',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.black54),
+                      style: TextStyle(color: context.muted),
                     ),
                   ),
                 )
@@ -62,7 +63,7 @@ class HistoryScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(16),
                       margin: const EdgeInsets.only(bottom: 8),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: context.card,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Row(children: [
@@ -74,9 +75,9 @@ class HistoryScreen extends StatelessWidget {
                                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                             const SizedBox(height: 4),
                             Text('Average score $avg/100',
-                                style: const TextStyle(color: Colors.black54)),
+                                style: TextStyle(color: context.muted)),
                             if (s.guest)
-                              const Text('Guest mode: saved on this phone only', style: TextStyle(color: Color(0xFFB7791F))),
+                              Text('Guest mode: saved on this phone only', style: TextStyle(color: context.amberText)),
                           ]),
                         ),
                       ]),
@@ -106,7 +107,7 @@ class HistoryTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(color: context.card, borderRadius: BorderRadius.circular(16)),
         child: ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           leading: ProductThumb(url: entry.imageUrl, size: 48),

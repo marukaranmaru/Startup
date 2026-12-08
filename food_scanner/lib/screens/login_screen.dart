@@ -4,6 +4,7 @@ import '../services/app_state.dart';
 import '../widgets/google_button.dart';
 import 'complete_profile_screen.dart';
 import 'home_screen.dart';
+import '../theme.dart';
 
 class LoginScreen extends StatefulWidget {
   final bool startInSignUp;
@@ -86,7 +87,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 _signUp
                     ? 'Save your scans and diet preferences across devices.'
                     : 'Sign in to see your saved scans.',
-                style: t.bodyLarge!.copyWith(color: Colors.black54),
+                style: t.bodyLarge!.copyWith(color: context.muted),
               ),
               const SizedBox(height: 28),
               if (_signUp) ...[

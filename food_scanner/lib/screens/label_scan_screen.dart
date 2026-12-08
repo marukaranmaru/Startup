@@ -7,6 +7,7 @@ import '../services/label_reader.dart';
 import '../services/ocr.dart';
 import '../widgets/score_badge.dart';
 import 'result_screen.dart';
+import '../theme.dart';
 
 /// For packages without a barcode: photograph the ingredients list (and,
 /// optionally, the nutrition facts and the product itself), check the text the phone read, then score it.
@@ -185,11 +186,11 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
           Text('Take a photo of the ingredients list. Add the Nutrition Facts too for a full score.',
-              style: t.bodyLarge!.copyWith(color: Colors.black54)),
+              style: t.bodyLarge!.copyWith(color: context.muted)),
           if (!Ocr.available) ...[
             const SizedBox(height: 10),
             Text('Reading photos works in the Android app. Here you can type the ingredients or try a sample.',
-                style: t.bodyMedium!.copyWith(color: const Color(0xFFB7791F))),
+                style: t.bodyMedium!.copyWith(color: context.amberText)),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(onPressed: _useSample, child: const Text('Try a sample label')),
@@ -222,8 +223,8 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
             onCamera: Ocr.available ? () => _readNutrition(ImageSource.camera) : null,
             onGallery: Ocr.available ? () => _readNutrition(ImageSource.gallery) : null,
             child: n == null
-                ? const Text('Without them the score uses the ingredients only.',
-                    style: TextStyle(color: Colors.black54))
+                ? Text('Without them the score uses the ingredients only.',
+                    style: TextStyle(color: context.muted))
                 : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text(n.per100g ? 'Read per 100 g' : 'Read per serving',
                         style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -257,8 +258,8 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
             onCamera: Ocr.available ? () => _pickProductPhoto(ImageSource.camera) : null,
             onGallery: Ocr.available ? () => _pickProductPhoto(ImageSource.gallery) : null,
             child: _productPhoto == null
-                ? const Text('A picture of the package, shown on the result.',
-                    style: TextStyle(color: Colors.black54))
+                ? Text('A picture of the package, shown on the result.',
+                    style: TextStyle(color: context.muted))
                 : Row(children: [
                     ProductThumb(url: _productPhoto, size: 64),
                     const SizedBox(width: 10),
@@ -332,7 +333,7 @@ class _Step extends StatelessWidget {
     final green = Theme.of(context).colorScheme.primary;
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+      decoration: BoxDecoration(color: context.card, borderRadius: BorderRadius.circular(16)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           CircleAvatar(
