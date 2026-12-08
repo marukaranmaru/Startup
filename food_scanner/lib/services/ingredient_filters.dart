@@ -9,6 +9,13 @@ class IngredientFilter {
   final List<String> terms; // lower case words or phrases
   /// The Vegan list: catches every ingredient that no other list names.
   final bool catchAll;
+  /// What a scan does when a product has an ingredient from this list:
+  /// [AlertLevel.alert] (banner at the top, vibration, highlighted ingredients),
+  /// [AlertLevel.highlight] (ingredients coloured in the list) or
+  /// [AlertLevel.silent] (nothing shown; the list is just for reference).
+  /// Built-in lists start as highlight, the user's own lists as alert.
+  /// Vegan (the catch-all) is always highlight.
+  final String alertLevel;
 
   const IngredientFilter({
     required this.id,
@@ -16,16 +23,22 @@ class IngredientFilter {
     required this.color,
     required this.terms,
     this.catchAll = false,
+    this.alertLevel = AlertLevel.highlight,
   });
+
+  bool get alerts => alertLevel == AlertLevel.alert && !catchAll;
+  bool get silent => alertLevel == AlertLevel.silent && !catchAll;
 
   bool get builtIn => IngredientFilters.defaultIds.contains(id);
 
-  IngredientFilter copyWith({String? name, int? color, List<String>? terms}) => IngredientFilter(
+  IngredientFilter copyWith({String? name, int? color, List<String>? terms, String? alertLevel}) =>
+      IngredientFilter(
         id: id,
         name: name ?? this.name,
         color: color ?? this.color,
         terms: terms ?? this.terms,
         catchAll: catchAll,
+        alertLevel: alertLevel ?? this.alertLevel,
       );
 
   Map<String, dynamic> toJson() => {
@@ -34,15 +47,44 @@ class IngredientFilter {
         'color': color,
         'terms': terms,
         if (catchAll) 'catch_all': true,
+        'alert': alertLevel,
       };
 
-  factory IngredientFilter.fromJson(Map<String, dynamic> j) => IngredientFilter(
-        id: j['id'].toString(),
-        name: (j['name'] ?? '').toString(),
-        color: (j['color'] as num?)?.toInt() ?? 0xFF607D8B,
-        terms: ((j['terms'] as List?) ?? const []).map((e) => e.toString()).toList(),
-        catchAll: j['catch_all'] == true,
-      );
+  factory IngredientFilter.fromJson(Map<String, dynamic> j) {
+    final id = j['id'].toString();
+    final level = j['alert']?.toString();
+    return IngredientFilter(
+      id: id,
+      name: (j['name'] ?? '').toString(),
+      color: (j['color'] as num?)?.toInt() ?? 0xFF607D8B,
+      terms: ((j['terms'] as List?) ?? const []).map((e) => e.toString()).toList(),
+      catchAll: j['catch_all'] == true,
+      alertLevel: AlertLevel.all.contains(level)
+          ? level!
+          : (IngredientFilters.defaultIds.contains(id) ? AlertLevel.highlight : AlertLevel.alert),
+    );
+  }
+}
+
+/// Alert levels a list can have (see [IngredientFilter.alertLevel]).
+class AlertLevel {
+  static const alert = 'alert';
+  static const highlight = 'highlight';
+  static const silent = 'silent';
+  static const all = [alert, highlight, silent];
+
+  static String label(String level) => switch (level) {
+        alert => 'Alert',
+        silent => 'Silent',
+        _ => 'Highlight',
+      };
+
+  static String describe(String level) => switch (level) {
+        alert => 'A banner at the top of the result and a vibration, plus the ingredients highlighted. '
+            'For allergies and things you never want to buy.',
+        silent => 'Nothing shows when you scan. Keep the list for reference only.',
+        _ => 'The ingredients are coloured in this list on the result. No banner or vibration.',
+      };
 }
 
 /// An ingredient from a product, and which of the user's lists it falls in.
@@ -196,6 +238,15 @@ class IngredientFilters {
     return out;
   }
 
+  /// The lists a scan uses: every list except Silent ones.
+  static List<IngredientFilter> active(List<IngredientFilter> filters) =>
+      filters.where((f) => !f.silent).toList();
+
+  /// The product's ingredients that are in Alert lists, grouped by list.
+  static List<(IngredientFilter, List<IngredientMatch>)> alertsFor(
+          List<String> ingredients, List<IngredientFilter> filters) =>
+      group(ingredients, active(filters)).where((g) => g.$1.alerts).toList();
+
   /// Ingredients grouped by list, in list order; empty lists are left out.
   /// An ingredient in several lists shows up in each of them.
   static List<(IngredientFilter, List<IngredientMatch>)> group(
@@ -281,6 +332,7 @@ class IngredientFilters {
       name: name.trim(),
       color: color,
       terms: const [],
+      alertLevel: AlertLevel.alert,
     );
   }
 

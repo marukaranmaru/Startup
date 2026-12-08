@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/product.dart';
@@ -224,6 +225,10 @@ class _ResultScreenState extends State<ResultScreen> {
         _score = sc;
         _loading = false;
       });
+      // One vibration when the product has something from an Alert list.
+      if (IngredientFilters.alertsFor(p.listItems, AppState.I.filters).isNotEmpty) {
+        HapticFeedback.vibrate();
+      }
       if (!widget.browse && !widget.fromPhoto) {
         if (saved != null) {
           AppState.I.recordProductHit(p.code.isEmpty ? widget.barcode : p.code);
@@ -589,9 +594,12 @@ class _ResultScreenState extends State<ResultScreen> {
     final p = _product!;
     final s = scoreProduct(p, prefs: AppState.I.prefs, additiveLevels: AppState.I.additiveLevels);
     final t = Theme.of(context).textTheme;
+    final alerts = IngredientFilters.alertsFor(p.listItems, AppState.I.filters);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       children: [
+        // Alert lists (My Ingredient Rules) this product breaks, at the very top.
+        for (final (f, items) in alerts) _AlertBanner(list: f, items: items),
         // Header
         _Card(
           child: Row(children: [
@@ -975,6 +983,43 @@ class _RiskLegend extends StatelessWidget {
 }
 
 /// Ingredients sorted into the user's own lists (Non-veg, Egg, Dairy, Veg...).
+/// Banner for an Alert list the product breaks, e.g. "Contains 2 from Don't buy:
+/// palm oil, red 40", in the list's colour.
+class _AlertBanner extends StatelessWidget {
+  final IngredientFilter list;
+  final List<IngredientMatch> items;
+  const _AlertBanner({required this.list, required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Color(list.color);
+    final names = items.map((m) => m.text).toSet().toList();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: c.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: c, width: 2),
+        ),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.warning_amber_rounded, color: c, size: 28),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Contains ${names.length} from ${list.name}',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: c)),
+              const SizedBox(height: 4),
+              Text(names.join(', ')),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// Tap an ingredient to see what it is. An ingredient in
 /// several lists shows up under each of them.
 class _GroupedIngredients extends StatelessWidget {
@@ -983,7 +1028,7 @@ class _GroupedIngredients extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final groups = IngredientFilters.group(ingredients, AppState.I.filters);
+    final groups = IngredientFilters.group(ingredients, IngredientFilters.active(AppState.I.filters));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (final (f, items) in groups) ...[
         Padding(

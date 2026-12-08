@@ -16,7 +16,8 @@ class ListTemplate {
   /// A new list from this template. [n] keeps ids unique when several are added at once.
   IngredientFilter toFilter(List<IngredientFilter> existing, {int n = 0}) {
     final f = IngredientFilters.newList(existing, name);
-    return IngredientFilter(id: n == 0 ? f.id : '${f.id}_$n', name: name, color: color, terms: terms);
+    return IngredientFilter(
+        id: n == 0 ? f.id : '${f.id}_$n', name: name, color: color, terms: terms, alertLevel: AlertLevel.alert);
   }
 
   /// True if the user already has a list with this name.

@@ -408,6 +408,10 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
         for (final x in AppState.I.filters) x.id == widget.id ? x.copyWith(color: c) : x,
       ]);
 
+  Future<void> _setLevel(String level) => AppState.I.saveFilters([
+        for (final x in AppState.I.filters) x.id == widget.id ? x.copyWith(alertLevel: level) : x,
+      ]);
+
   Future<void> _rename() async {
     final f = _f!;
     final name = await _askText(context, title: 'Rename list', label: 'List name', initial: f.name);
@@ -491,6 +495,31 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                     ),
                   ),
               ]),
+              const SizedBox(height: 16),
+              const Text('When I scan a product with these', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              if (f.catchAll)
+                Text('Vegan is always highlighted on the result.', style: TextStyle(color: context.muted))
+              else ...[
+                Wrap(spacing: 8, children: [
+                  for (final level in AlertLevel.all)
+                    ChoiceChip(
+                      avatar: Icon(
+                        switch (level) {
+                          AlertLevel.alert => Icons.notifications_active_outlined,
+                          AlertLevel.silent => Icons.notifications_off_outlined,
+                          _ => Icons.format_color_fill_rounded,
+                        },
+                        size: 18,
+                      ),
+                      label: Text(AlertLevel.label(level)),
+                      selected: f.alertLevel == level,
+                      onSelected: (_) => _setLevel(level),
+                    ),
+                ]),
+                const SizedBox(height: 6),
+                Text(AlertLevel.describe(f.alertLevel), style: TextStyle(color: context.muted, fontSize: 13)),
+              ],
               const SizedBox(height: 16),
               TextField(
                 controller: _word,
