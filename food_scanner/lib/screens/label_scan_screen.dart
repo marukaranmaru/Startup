@@ -4,15 +4,18 @@ import 'package:image_picker/image_picker.dart';
 import '../config.dart';
 import '../services/label_reader.dart';
 import '../services/ocr.dart';
+import '../widgets/score_badge.dart';
 import 'result_screen.dart';
 
 /// For packages without a barcode: photograph the ingredients list (and,
-/// optionally, the nutrition facts), check the text the phone read, then score it.
+/// optionally, the nutrition facts and the product itself), check the text the phone read, then score it.
 class LabelScanScreen extends StatefulWidget {
   /// Photos already taken on the label camera; read as soon as the page opens.
   final String? ingredientsPhoto;
   final String? nutritionPhoto;
-  const LabelScanScreen({super.key, this.ingredientsPhoto, this.nutritionPhoto});
+  /// Optional photo of the product itself, shown as its picture on the result.
+  final String? productPhoto;
+  const LabelScanScreen({super.key, this.ingredientsPhoto, this.nutritionPhoto, this.productPhoto});
 
   @override
   State<LabelScanScreen> createState() => _LabelScanScreenState();
@@ -27,6 +30,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
   bool _readingNutrition = false;
   /// The label's "Contains: ..." allergen statement, read from the ingredients photo.
   String _contains = '';
+  late String? _productPhoto = widget.productPhoto;
 
   @override
   void initState() {
@@ -73,6 +77,11 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     } finally {
       if (mounted) setState(() => _readingIngredients = false);
     }
+  }
+
+  Future<void> _pickProductPhoto(ImageSource source) async {
+    final file = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 88);
+    if (file != null && mounted) setState(() => _productPhoto = file.path);
   }
 
   Future<void> _readNutrition(ImageSource source) => _readNutritionFrom(() => _photoText(source));
@@ -129,6 +138,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
       contains: _contains,
       nutrition: _nutrition,
       servingGrams: grams,
+      productPhoto: _productPhoto,
     );
     Navigator.of(context).push(MaterialPageRoute(
         builder: (_) => ResultScreen(barcode: '', product: product)));
@@ -207,6 +217,23 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
                         ),
                       ),
                     ],
+                  ]),
+          ),
+          const SizedBox(height: 14),
+          _Step(
+            number: 3,
+            title: 'Product photo (optional)',
+            busy: false,
+            onCamera: Ocr.available ? () => _pickProductPhoto(ImageSource.camera) : null,
+            onGallery: Ocr.available ? () => _pickProductPhoto(ImageSource.gallery) : null,
+            child: _productPhoto == null
+                ? const Text('A picture of the package, shown on the result.',
+                    style: TextStyle(color: Colors.black54))
+                : Row(children: [
+                    ProductThumb(url: _productPhoto, size: 64),
+                    const SizedBox(width: 10),
+                    TextButton(
+                        onPressed: () => setState(() => _productPhoto = null), child: const Text('Remove')),
                   ]),
           ),
           const SizedBox(height: 14),

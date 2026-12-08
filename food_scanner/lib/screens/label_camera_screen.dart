@@ -8,11 +8,13 @@ import 'label_scan_screen.dart';
 class LabelPhotos {
   final String? ingredients;
   final String? nutrition;
-  const LabelPhotos({this.ingredients, this.nutrition});
+  final String? product;
+  const LabelPhotos({this.ingredients, this.nutrition, this.product});
 }
 
 /// "No barcode?" entry point used by Home and the barcode scanner. On the phone
-/// it opens the camera straight away (ingredients, then nutrition facts), then
+/// it opens the camera straight away (ingredients, then nutrition facts, then the
+/// product itself; the last two optional), then
 /// shows the No barcode page with what was read. Where the camera can't be used
 /// (web demo, no camera, permission refused) it opens the No barcode page directly.
 Future<void> openLabelScan(BuildContext context) async {
@@ -28,12 +30,14 @@ Future<void> openLabelScan(BuildContext context) async {
     builder: (_) => LabelScanScreen(
       ingredientsPhoto: photos.ingredients,
       nutritionPhoto: photos.nutrition,
+      productPhoto: photos.product,
     ),
   ));
 }
 
-/// Full-screen camera that stays open for two shots: 1. the ingredients list,
-/// 2. the Nutrition Facts panel (optional, can be skipped).
+/// Full-screen camera that stays open for three shots: 1. the ingredients list,
+/// 2. the Nutrition Facts panel (optional), 3. the front of the product
+/// (optional, shown as its picture on the result). Steps 2 and 3 can be skipped.
 class LabelCameraScreen extends StatefulWidget {
   /// Only the ingredients photo (used for a barcode product with no ingredient list).
   final bool ingredientsOnly;
@@ -49,8 +53,9 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
   bool _taking = false;
   bool _torch = false;
   String? _ingredientsPath;
-
-  bool get _onNutrition => _ingredientsPath != null;
+  String? _nutritionPath;
+  /// 1 = ingredients, 2 = nutrition facts, 3 = product photo.
+  int _step = 1;
 
   @override
   void initState() {
@@ -128,17 +133,22 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
       if (widget.ingredientsOnly) {
         _ingredientsPath = file.path;
         _finish();
-      } else if (!_onNutrition) {
+      } else if (_step == 1) {
         // Ingredients done: keep the camera on for the nutrition facts.
-        setState(() => _ingredientsPath = file.path);
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(
-            content: Text('Ingredients photo taken'),
-            duration: Duration(seconds: 1),
-          ));
+        setState(() {
+          _ingredientsPath = file.path;
+          _step = 2;
+        });
+        _taken('Ingredients photo taken');
+      } else if (_step == 2) {
+        // Nutrition facts done: keep the camera on for the product photo.
+        setState(() {
+          _nutritionPath = file.path;
+          _step = 3;
+        });
+        _taken('Nutrition facts photo taken');
       } else {
-        _finish(nutrition: file.path);
+        _finish(product: file.path);
       }
     } catch (e) {
       if (mounted) {
@@ -150,22 +160,53 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
     }
   }
 
-  void _finish({String? nutrition}) {
-    Navigator.of(context).pop(LabelPhotos(ingredients: _ingredientsPath, nutrition: nutrition));
+  void _taken(String message) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 1)));
+
+  void _finish({String? product}) {
+    Navigator.of(context).pop(
+        LabelPhotos(ingredients: _ingredientsPath, nutrition: _nutritionPath, product: product));
   }
 
-  void _retakeIngredients() => setState(() => _ingredientsPath = null);
+  /// Skip: on step 2 go on to the product photo; on step 3 finish.
+  void _skip() {
+    if (_step == 2) {
+      setState(() {
+        _nutritionPath = null;
+        _step = 3;
+      });
+    } else {
+      _finish();
+    }
+  }
+
+  /// Back one step to take that photo again.
+  void _back() => setState(() {
+        if (_step == 3) {
+          _nutritionPath = null;
+          _step = 2;
+        } else {
+          _ingredientsPath = null;
+          _step = 1;
+        }
+      });
 
   @override
   Widget build(BuildContext context) {
     final c = _controller;
-    final step = _onNutrition ? 2 : 1;
-    final title = _onNutrition
-        ? 'Take a picture of the nutrition facts'
-        : 'Take a picture of the ingredients';
-    final hint = _onNutrition
-        ? 'Optional. Fit the Nutrition Facts panel in the frame, or tap Skip.'
-        : 'Fit the whole ingredients list in the frame, flat and in good light.';
+    final step = _step;
+    final title = switch (step) {
+      2 => 'Take a picture of the nutrition facts',
+      3 => 'Take a picture of the product',
+      _ => 'Take a picture of the ingredients',
+    };
+    final hint = switch (step) {
+      2 => 'Optional. Fit the Nutrition Facts panel in the frame, or tap Skip.',
+      3 => 'Optional. The front of the package, so you can recognise it later. Or tap Skip.',
+      _ => 'Fit the whole ingredients list in the frame, flat and in good light.',
+    };
+    final later = step > 1;
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -173,7 +214,7 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
-        title: Text(widget.ingredientsOnly ? 'Ingredients' : 'Step $step of 2'),
+        title: Text(widget.ingredientsOnly ? 'Ingredients' : 'Step $step of 3'),
         actions: [
           IconButton(
             tooltip: 'Torch',
@@ -236,12 +277,12 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: _onNutrition
+                      child: later
                           ? TextButton.icon(
                               style: TextButton.styleFrom(foregroundColor: Colors.white),
-                              onPressed: _taking ? null : _retakeIngredients,
+                              onPressed: _taking ? null : _back,
                               icon: const Icon(Icons.replay_rounded),
-                              label: const Text('Retake\ningredients'),
+                              label: Text(step == 3 ? 'Retake\nnutrition' : 'Retake\ningredients'),
                             )
                           : const SizedBox.shrink(),
                     ),
@@ -250,9 +291,9 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerRight,
-                      child: _onNutrition
+                      child: later
                           ? FilledButton.tonal(
-                              onPressed: _taking ? null : () => _finish(),
+                              onPressed: _taking ? null : _skip,
                               child: const Text('Skip'),
                             )
                           : const SizedBox.shrink(),

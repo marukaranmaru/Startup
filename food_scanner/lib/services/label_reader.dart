@@ -205,6 +205,7 @@ class LabelReader {
     String contains = '',
     NutritionRead? nutrition,
     double? servingGrams,
+    String? productPhoto,
   }) {
     // Allergens and diet also come from the "Contains:" statement.
     final withContains = contains.trim().isEmpty ? ingredients : '$ingredients. Contains: $contains';
@@ -236,6 +237,8 @@ class LabelReader {
       'allergens_tags': allergenTags(withContains),
       'ingredients_analysis_tags': analysisTags(withContains),
       'source': 'photo',
+      // Local file path of the product photo; ProductThumb shows it with Image.file.
+      if (productPhoto != null) 'image_front_url': productPhoto,
     };
     return Product.fromOff(data);
   }

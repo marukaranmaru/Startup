@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../services/scoring.dart';
@@ -84,9 +87,14 @@ class ProductThumb extends StatelessWidget {
       child: Icon(Icons.local_grocery_store_outlined, color: const Color(0xFF5A8A4A), size: size * 0.5),
     );
     if (url == null || url!.isEmpty) return placeholder;
+    // A photo taken on the phone (No barcode > product photo) is a local file path.
+    final local = !kIsWeb && !url!.startsWith('http');
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
-      child: Image.network(url!,
+      child: local
+          ? Image.file(File(url!.replaceFirst('file://', '')),
+              width: size, height: size, fit: BoxFit.cover, errorBuilder: (_, __, ___) => placeholder)
+          : Image.network(url!,
           width: size,
           height: size,
           fit: BoxFit.cover,
