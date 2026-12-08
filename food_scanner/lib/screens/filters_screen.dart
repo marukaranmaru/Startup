@@ -138,6 +138,50 @@ class _FiltersScreenState extends State<FiltersScreen> {
     await AppState.I.saveFilters(l);
   }
 
+  /// Puts the app's own lists (Non-veg, Egg, Dairy, Vegetarian, Vegan) back to how
+  /// they came: their words, names, colours, alert levels and order. The user
+  /// chooses whether their own lists (made, from templates or shared) stay or go.
+  Future<void> _resetAll(BuildContext context) async {
+    final own = AppState.I.filters.where((f) => !f.builtIn).toList();
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reset to the app\'s lists?'),
+        content: Text(own.isEmpty
+            ? 'Non-veg, Egg, Dairy, Vegetarian and Vegan go back to how they came with the app. '
+                'Your changes to them are lost.'
+            : 'Non-veg, Egg, Dairy, Vegetarian and Vegan go back to how they came with the app. '
+                'Your changes to them are lost.\n\nYou also have ${own.length} list'
+                '${own.length == 1 ? '' : 's'} of your own (${own.map((f) => f.name).join(', ')}). '
+                'Keep ${own.length == 1 ? 'it' : 'them'}, or remove ${own.length == 1 ? 'it' : 'them'} too?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+          if (own.isNotEmpty)
+            TextButton(
+              onPressed: () => Navigator.of(context).pop('all'),
+              child: const Text('Remove mine too'),
+            ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop('keep'),
+            child: Text(own.isEmpty ? 'Reset' : 'Keep mine'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null) return;
+    final defaults = IngredientFilters.defaults();
+    await AppState.I.saveFilters(choice == 'all'
+        ? defaults
+        : [...defaults.where((f) => !f.catchAll), ...own, ...defaults.where((f) => f.catchAll)]);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(choice == 'all'
+            ? 'Back to the app\'s lists.'
+            : 'The app\'s lists are reset. Your own lists are kept.'),
+      ));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -158,6 +202,11 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 tooltip: 'Import a shared list',
                 icon: const Icon(Icons.download_rounded),
                 onPressed: () => showImportListDialog(context),
+              ),
+              IconButton(
+                tooltip: 'Reset to the app\'s lists',
+                icon: const Icon(Icons.restore_rounded),
+                onPressed: () => _resetAll(context),
               ),
             ],
           ),
