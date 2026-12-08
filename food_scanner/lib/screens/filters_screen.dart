@@ -138,11 +138,8 @@ class _FiltersScreenState extends State<FiltersScreen> {
     await AppState.I.saveFilters(l);
   }
 
-  /// The original of a list, if it has one: the app's default for a built-in list,
-  /// or the template it was added from (matched by name). Null for lists the user
-  /// made themselves or imported.
-  static IngredientFilter? _original(IngredientFilter f) {
-    if (f.builtIn) return IngredientFilters.defaults().firstWhere((d) => d.id == f.id);
+  /// The original of a template list (matched by name), or null.
+  static IngredientFilter? _templateOriginal(IngredientFilter f) {
     for (final t in ListTemplates.all) {
       if (t.name.toLowerCase() == f.name.trim().toLowerCase()) {
         return IngredientFilter(
@@ -152,13 +149,28 @@ class _FiltersScreenState extends State<FiltersScreen> {
     return null;
   }
 
-  /// Reset: every list that has an original (the app's built-in lists and lists
-  /// added from templates) with a checkbox; the ticked ones go back to their
-  /// original words, name, colour and alert level. Other lists aren't touched.
+  /// Reset lists: one checkbox per app list (Non-veg, Egg, Dairy, Vegetarian,
+  /// Vegan) and per template list the user has. An app list the user still has
+  /// goes back to how it came; one that's missing (deleted, or renamed, which
+  /// makes it the user's own list) is added back as a new list. Template lists go
+  /// back to their template. Nothing else is touched.
   Future<void> _resetAll(BuildContext context) async {
     final lists = AppState.I.filters;
-    final resettable = [for (final f in lists) if (_original(f) != null) f];
-    final others = lists.where((f) => _original(f) == null).map((f) => f.name).toList();
+    final defaults = IngredientFilters.defaults();
+    // (key, label, subtitle, colour)
+    final options = <(String, String, String, int)>[
+      for (final d in defaults)
+        lists.any((f) => f.id == d.id)
+            ? ('app:${d.id}', d.name, 'Came with the app: reset it', d.color)
+            : ('app:${d.id}', d.name, 'Not in your lists: add it back', d.color),
+      for (final f in lists)
+        if (!f.builtIn && _templateOriginal(f) != null)
+          ('tpl:${f.id}', f.name, 'From a template: reset it', f.color),
+    ];
+    final others = lists
+        .where((f) => !f.builtIn && _templateOriginal(f) == null)
+        .map((f) => f.name)
+        .toList();
     final picked = <String>{};
     final ok = await showDialog<bool>(
       context: context,
@@ -173,32 +185,32 @@ class _FiltersScreenState extends State<FiltersScreen> {
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('All', style: TextStyle(fontWeight: FontWeight.w700)),
-                value: picked.length == resettable.length
+                tristate: true,
+                value: picked.length == options.length
                     ? true
                     : picked.isEmpty
                         ? false
                         : null,
-                tristate: true,
                 onChanged: (_) => setLocal(() {
-                  if (picked.length == resettable.length) {
+                  if (picked.length == options.length) {
                     picked.clear();
                   } else {
-                    picked.addAll(resettable.map((f) => f.id));
+                    picked.addAll(options.map((o) => o.$1));
                   }
                 }),
               ),
-              for (final f in resettable)
+              for (final o in options)
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
-                  secondary: CircleAvatar(radius: 8, backgroundColor: Color(f.color)),
-                  title: Text(f.name),
-                  subtitle: Text(f.builtIn ? 'Came with the app' : 'From a template'),
-                  value: picked.contains(f.id),
-                  onChanged: (v) => setLocal(() => v == true ? picked.add(f.id) : picked.remove(f.id)),
+                  secondary: CircleAvatar(radius: 8, backgroundColor: Color(o.$4)),
+                  title: Text(o.$2),
+                  subtitle: Text(o.$3),
+                  value: picked.contains(o.$1),
+                  onChanged: (v) => setLocal(() => v == true ? picked.add(o.$1) : picked.remove(o.$1)),
                 ),
               if (others.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text('Lists you made or imported have no original to reset to: ${others.join(', ')}.',
+                Text('Your own lists stay as they are: ${others.join(', ')}.',
                     style: TextStyle(color: context.muted, fontSize: 13)),
               ],
             ]),
@@ -214,9 +226,21 @@ class _FiltersScreenState extends State<FiltersScreen> {
       ),
     );
     if (ok != true || picked.isEmpty) return;
-    await AppState.I.saveFilters([
-      for (final f in AppState.I.filters) picked.contains(f.id) ? (_original(f) ?? f) : f,
-    ]);
+    var out = [
+      for (final f in AppState.I.filters)
+        if (f.builtIn && picked.contains('app:${f.id}'))
+          defaults.firstWhere((d) => d.id == f.id)
+        else if (picked.contains('tpl:${f.id}'))
+          _templateOriginal(f) ?? f
+        else
+          f,
+    ];
+    for (final d in defaults) {
+      if (picked.contains('app:${d.id}') && !out.any((f) => f.id == d.id)) {
+        out = IngredientFilters.withList(out, d);
+      }
+    }
+    await AppState.I.saveFilters(out);
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text('${picked.length} list${picked.length == 1 ? '' : 's'} reset.'),
@@ -506,7 +530,26 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
   Future<void> _rename() async {
     final f = _f!;
     final name = await _askText(context, title: 'Rename list', label: 'List name', initial: f.name);
-    if (name == null || name.trim().isEmpty) return;
+    if (name == null || name.trim().isEmpty || name.trim() == f.name) return;
+    // Renaming one of the app's lists (except Vegan) makes it the user's own list,
+    // with a new id. The app's original can then be brought back with Reset lists
+    // as a separate list, without touching this one.
+    if (f.builtIn && !f.catchAll) {
+      final mine = IngredientFilter(
+        id: 'c${DateTime.now().millisecondsSinceEpoch}',
+        name: name.trim(),
+        color: f.color,
+        terms: f.terms,
+        alertLevel: f.alertLevel,
+      );
+      await AppState.I.saveFilters([
+        for (final x in AppState.I.filters) x.id == f.id ? mine : x,
+      ]);
+      if (!mounted) return;
+      Navigator.of(context)
+          .pushReplacement(MaterialPageRoute(builder: (_) => FilterEditScreen(id: mine.id)));
+      return;
+    }
     await AppState.I.saveFilters([
       for (final x in AppState.I.filters) x.id == f.id ? x.copyWith(name: name.trim()) : x,
     ]);
