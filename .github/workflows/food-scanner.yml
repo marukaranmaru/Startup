@@ -87,19 +87,26 @@ jobs:
         # Build number = the workflow run number, so each APK is newer than the last
         # (Obtainium and Android see it as an update). Not a release version.
         run: flutter build apk --release --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
+      # The APK is named food-scanner.apk everywhere it is downloaded.
+      - run: cp build/app/outputs/flutter-apk/app-release.apk food-scanner.apk
       - uses: actions/upload-artifact@v4
         with:
           name: food-scanner-apk
-          path: food_scanner/build/app/outputs/flutter-apk/app-release.apk
+          path: food_scanner/food-scanner.apk
       # Publish to a fixed release page, so the phone can download the APK directly (no zip).
       - name: Publish APK to the food-scanner-latest release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: food-scanner-latest
           name: Food Scanner (latest build)
-          body: Install on Android - tap app-release.apk below, then open it and allow "Install unknown apps".
+          body: Install on Android - tap food-scanner.apk below, then open it and allow "Install unknown apps".
           make_latest: false
-          files: food_scanner/build/app/outputs/flutter-apk/app-release.apk
+          files: food_scanner/food-scanner.apk
+      # Drop the old app-release.apk file from that release (it was renamed).
+      - name: Remove old APK name from the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release delete-asset food-scanner-latest app-release.apk --repo "$GITHUB_REPOSITORY" --yes || true
 
       # One release per build for Obtainium (auto-update on the phone): tag
       # food-scanner-v0.1.<run>, older food-scanner-v* releases and tags are deleted,
@@ -109,7 +116,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: food-scanner-v0.1.${{ github.run_number }}
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk food-scanner.apk
           gh release create "$TAG" food-scanner.apk \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Food Scanner build ${{ github.run_number }}" \
