@@ -3,10 +3,11 @@ import 'package:flutter/material.dart';
 import '../services/app_state.dart';
 import 'welcome_screen.dart';
 
-/// Phone numbers: 10 to 15 digits, with optional +, spaces, dashes, dots or brackets.
+/// Phone numbers are optional. When given: 10 to 15 digits, with optional +,
+/// spaces, dashes, dots or brackets.
 String? validatePhone(String? v) {
   final s = (v ?? '').trim();
-  if (s.isEmpty) return 'Enter your phone number';
+  if (s.isEmpty) return null;
   if (!RegExp(r'^\+?[0-9 ()\-.]+$').hasMatch(s)) return 'Use digits only (and + if needed)';
   final digits = s.replaceAll(RegExp(r'[^0-9]'), '').length;
   if (digits < 10 || digits > 15) return 'Enter a valid phone number';
@@ -55,16 +56,16 @@ class ContactFields extends StatelessWidget {
         autofillHints: const [AutofillHints.telephoneNumber],
         textInputAction: TextInputAction.next,
         decoration: const InputDecoration(
-            labelText: 'Phone number', hintText: 'e.g. 908 555 0123', prefixIcon: Icon(Icons.phone_outlined)),
+            labelText: 'Phone number (optional)', hintText: 'e.g. 908 555 0123', prefixIcon: Icon(Icons.phone_outlined)),
         validator: validatePhone,
       ),
     ]);
   }
 }
 
-/// Shown after signing in when the account has no phone number yet (first
-/// Google sign-in, or an older account). Phone is required, so there is no skip;
-/// the user can sign out instead.
+/// Shown after signing in only when the account has no first or last name
+/// (Google didn't share one). Names are required, so there is no skip; the user
+/// can sign out instead. The phone number here is optional.
 class CompleteProfileScreen extends StatefulWidget {
   const CompleteProfileScreen({super.key});
 
@@ -117,7 +118,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
             child: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), children: [
               Text('Finish your profile', style: t.headlineSmall!.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              Text('Add your name and phone number to continue.${AppState.I.email == null ? '' : ' Signed in as ${AppState.I.email}.'}',
+              Text('Add your name to continue.${AppState.I.email == null ? '' : ' Signed in as ${AppState.I.email}.'}',
                   style: t.bodyLarge!.copyWith(color: Colors.black54)),
               const SizedBox(height: 24),
               ContactFields(first: _first, last: _last, phone: _phone),

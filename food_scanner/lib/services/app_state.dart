@@ -30,9 +30,10 @@ class AppState extends ChangeNotifier {
   String lastName = '';
   String phone = '';
 
-  /// Signed in but no phone number saved yet (e.g. after a first Google sign-in,
-  /// or an account made before phone numbers were asked): the app asks for it.
-  bool get needsPhone => signedIn && !AppConfig.demo && phone.trim().isEmpty;
+  /// Signed in but no first or last name saved (Google didn't share one): the
+  /// app asks for it once. The phone number is optional, so it never triggers this.
+  bool get needsProfile =>
+      signedIn && !AppConfig.demo && (firstName.trim().isEmpty || lastName.trim().isEmpty);
 
   /// Splits "Karan Maru" into first and last name.
   static (String, String) splitName(String full) {
@@ -145,6 +146,12 @@ class AppState extends ChangeNotifier {
       await _loadUser(user);
       await _setGuestMode(false);
       await _mergeGuestHistory();
+      // A brand-new Google account (made in the last 10 minutes) gets the
+      // welcome right away, since there is no sign-up form to finish.
+      final created = DateTime.tryParse(user.createdAt);
+      if (created != null && DateTime.now().toUtc().difference(created.toUtc()).inMinutes < 10 && !needsProfile) {
+        welcome();
+      }
       onExternalSignIn?.call();
     });
   }
@@ -344,7 +351,7 @@ class AppState extends ChangeNotifier {
     await _setGuestMode(false);
   }
 
-  /// Welcome after signing up (or after a Google user finishes their profile):
+  /// Welcome after signing up (or on a new Google account's first sign-in):
   /// a notification on the phone, plus a one-time welcome email sent by the
   /// `welcome-email` Supabase function. Runs in the background; never throws.
   void welcome() {
@@ -361,7 +368,7 @@ class AppState extends ChangeNotifier {
     }();
   }
 
-  /// Saves first name, last name and phone number to the user's profile.
+  /// Saves first name, last name and phone number (may be empty: it's optional) to the user's profile.
   Future<void> saveContact(String first, String last, String phoneNumber) async {
     firstName = first.trim();
     lastName = last.trim();

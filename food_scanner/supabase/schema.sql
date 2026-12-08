@@ -14,7 +14,7 @@ create table if not exists public.profiles (
 alter table public.profiles add column if not exists ingredient_filters jsonb;
 -- The user's own concern level for additives they changed: {"e332": "high", ...}.
 alter table public.profiles add column if not exists additive_levels jsonb;
--- Contact details asked at sign-up (phone is required in the app; not verified by SMS).
+-- Contact details asked at sign-up (phone is optional in the app; not verified by SMS).
 alter table public.profiles add column if not exists first_name text;
 alter table public.profiles add column if not exists last_name text;
 alter table public.profiles add column if not exists email text;

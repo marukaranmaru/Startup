@@ -23,7 +23,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _code = TextEditingController();
-  bool _askedPhone = false;
+  bool _askedProfile = false;
 
   @override
   void initState() {
@@ -32,10 +32,10 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkProfile());
   }
 
-  /// Phone number is required: ask for it once if the account has none yet.
+  /// Ask once for a name if the account has none (phone is optional).
   void _checkProfile() {
-    if (_askedPhone || !mounted || !AppState.I.needsPhone) return;
-    _askedPhone = true;
+    if (_askedProfile || !mounted || !AppState.I.needsProfile) return;
+    _askedProfile = true;
     Navigator.of(context).push(MaterialPageRoute(
         fullscreenDialog: true, builder: (_) => const CompleteProfileScreen()));
   }
