@@ -263,7 +263,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
             title: const FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text('Customize Ingredient Rules'),
+              child: Text('Manage Ingredient Rules'),
             ),
             actions: [
               IconButton(
