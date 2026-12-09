@@ -51,6 +51,10 @@ class _ResultScreenState extends State<ResultScreen> {
   bool _krogerLoading = true;
   StorePrices? _stores; // Google Shopping prices (SerpApi), saved or searched
   bool _storesLoading = false;
+  bool _storesOpen = true; // chevron on the card hides / shows the list
+  bool _storesAll = false; // first 3 results, or all of them
+  bool _perServing = true; // nutrition facts: per serving (default) or per 100 g/ml
+  final Set<String> _closedAlerts = {}; // alert banners closed with X (until the page is opened again)
 
   String _code(Product p) => p.code.isEmpty ? widget.barcode : p.code;
 
@@ -420,15 +424,32 @@ class _ResultScreenState extends State<ResultScreen> {
               const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
             else if (!hasResults)
               FilledButton.tonal(onPressed: () => _lookupStores(p, search: true), child: const Text('Search'))
-            else
+            else ...[
               IconButton(
                 tooltip: 'Search again',
                 icon: const Icon(Icons.refresh_rounded),
                 onPressed: () => _lookupStores(p, search: true, refresh: true),
               ),
+              if (offers.isNotEmpty)
+                IconButton(
+                  tooltip: _storesOpen ? 'Hide results' : 'Show results',
+                  icon: Icon(_storesOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+                  onPressed: () => setState(() => _storesOpen = !_storesOpen),
+                ),
+            ],
           ]),
-          for (final o in offers) _offerTile(o),
-          if (hasResults && offers.isNotEmpty)
+          if (_storesOpen) ...[
+            for (final o in (_storesAll ? offers : offers.take(3))) _offerTile(o),
+            if (offers.length > 3)
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => setState(() => _storesAll = !_storesAll),
+                  icon: Icon(_storesAll ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+                  label: Text(_storesAll ? 'Show less' : 'Show all ${offers.length} results'),
+                ),
+              ),
+          ],
+          if (_storesOpen && hasResults && offers.isNotEmpty)
             Padding(
               padding: EdgeInsets.only(top: 6),
               child: Text('From Google Shopping, mostly online prices. Searched by name, so check the size.',
@@ -612,7 +633,9 @@ class _ResultScreenState extends State<ResultScreen> {
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       children: [
         // Alert lists (My Ingredient Rules) this product breaks, at the very top.
-        for (final (f, items) in alerts) _AlertBanner(list: f, items: items),
+        for (final (f, items) in alerts)
+          if (!_closedAlerts.contains(f.id))
+            _AlertBanner(list: f, items: items, onClose: () => setState(() => _closedAlerts.add(f.id))),
         // Header
         _Card(
           child: Row(children: [
@@ -690,16 +713,30 @@ class _ResultScreenState extends State<ResultScreen> {
               ),
         ]),
         if (s.nutrients.isNotEmpty)
-          _Section(title: 'Nutrition facts', children: [
-            _NutrientHeader(
-              serving: s.nutrients.any((n) => n.perServing != null)
-                  ? (p.servingSize != null ? 'Per serving\n(${p.servingSize})' : 'Per serving')
-                  : null,
-              per100: p.isBeverage ? 'Per 100 ml' : 'Per 100 g',
-            ),
-            for (final n in s.nutrients)
-              _NutrientRow(n, showServing: s.nutrients.any((x) => x.perServing != null)),
-          ]),
+          Builder(builder: (context) {
+            // Per serving by default; per 100 g/ml when the product has no serving data or the user picks it.
+            final hasServing = s.nutrients.any((n) => n.perServing != null);
+            final serving = hasServing && _perServing;
+            final per100 = p.isBeverage ? 'Per 100 ml' : 'Per 100 g';
+            return _Section(title: 'Nutrition facts', children: [
+              if (hasServing)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: [
+                      const ButtonSegment(value: true, label: Text('Per serving')),
+                      ButtonSegment(value: false, label: Text(per100)),
+                    ],
+                    selected: {serving},
+                    onSelectionChanged: (v) => setState(() => _perServing = v.first),
+                  ),
+                ),
+              _NutrientHeader(
+                  label: serving ? (p.servingSize != null ? 'Per serving (${p.servingSize})' : 'Per serving') : per100),
+              for (final n in s.nutrients) _NutrientRow(n, serving: serving),
+            ]);
+          }),
         _Section(title: 'Additives (${s.additives.length})', children: [
           if (s.additives.isEmpty)
             const _Bullet(icon: Icons.check_circle_outline_rounded, color: Color(0xFF1E9E4A), text: 'No additives listed.')
@@ -860,19 +897,15 @@ class _Bar extends StatelessWidget {
 }
 
 class _NutrientHeader extends StatelessWidget {
-  final String? serving; // null when the product has no serving size
-  final String per100;
-  const _NutrientHeader({required this.serving, required this.per100});
+  final String label; // which amounts the column shows
+  const _NutrientHeader({required this.label});
   @override
   Widget build(BuildContext context) {
     final style = TextStyle(color: context.muted, fontSize: 12, fontWeight: FontWeight.w600);
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-        const Expanded(child: SizedBox()),
-        if (serving != null)
-          SizedBox(width: 96, child: Text(serving!, textAlign: TextAlign.right, style: style)),
-        SizedBox(width: 72, child: Text(per100, textAlign: TextAlign.right, style: style)),
+      child: Row(children: [
+        Expanded(child: Text(label, style: style)),
         const SizedBox(width: 82),
       ]),
     );
@@ -883,8 +916,8 @@ String _num(double v) => v >= 10 ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
 
 class _NutrientRow extends StatelessWidget {
   final NutrientLine n;
-  final bool showServing;
-  const _NutrientRow(this.n, {this.showServing = false});
+  final bool serving; // show the per-serving amount (else per 100 g/ml)
+  const _NutrientRow(this.n, {this.serving = false});
   @override
   Widget build(BuildContext context) {
     final color = n.isGood
@@ -893,24 +926,17 @@ class _NutrientRow extends StatelessWidget {
             ? const Color(0xFFE0453A)
             : const Color(0xFFF29A2E);
     final word = switch (n.level) { Level.low => 'Low', Level.moderate => 'Moderate', Level.high => 'High' };
-    final serving = n.perServing;
+    final v = serving ? n.perServing : n.value;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(children: [
         Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 10),
         Expanded(child: Text(n.name)),
-        if (showServing)
-          SizedBox(
-            width: 96,
-            child: Text(serving == null ? '–' : '${_num(serving)} ${n.unit}',
-                textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w600)),
-          ),
         SizedBox(
-          width: 72,
-          child: Text('${_num(n.value)} ${n.unit}',
-              textAlign: TextAlign.right,
-              style: TextStyle(fontWeight: showServing ? FontWeight.w400 : FontWeight.w600)),
+          width: 96,
+          child: Text(v == null ? '–' : '${_num(v)} ${n.unit}',
+              textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w600)),
         ),
         const SizedBox(width: 10),
         SizedBox(
@@ -936,7 +962,6 @@ class _AdditiveRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = colorFor(a.risk);
-    final word = a.userSet ? 'Your setting' : (a.known ? a.risk.label : 'Not rated');
     final what = [
       if (a.purpose.isNotEmpty) a.purpose,
       a.note,
@@ -959,15 +984,19 @@ class _AdditiveRow extends StatelessWidget {
             Text(what, style: TextStyle(color: context.muted, fontSize: 13)),
           ]),
         ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(8),
+        // The level is already the group heading above (High, Moderate...), so no label on
+        // every row; only additives the user set themselves are marked.
+        if (a.userSet) ...[
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text('Your setting', style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
           ),
-          child: Text(word, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
-        ),
+        ],
       ]),
       ),
     );
@@ -1001,7 +1030,8 @@ class _RiskLegend extends StatelessWidget {
 class _AlertBanner extends StatelessWidget {
   final IngredientFilter list;
   final List<IngredientMatch> items;
-  const _AlertBanner({required this.list, required this.items});
+  final VoidCallback onClose;
+  const _AlertBanner({required this.list, required this.items, required this.onClose});
 
   @override
   Widget build(BuildContext context) {
@@ -1041,6 +1071,12 @@ class _AlertBanner extends StatelessWidget {
                   Text('On your ${list.name} alert list',
                       style: TextStyle(fontSize: 12.5, color: onC.withValues(alpha: 0.85))),
                 ]),
+              ),
+              IconButton(
+                tooltip: 'Close',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close_rounded, color: onC),
+                onPressed: onClose,
               ),
             ]),
           ),

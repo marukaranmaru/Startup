@@ -278,7 +278,12 @@ class AppState extends ChangeNotifier {
           .eq('user_id', user.id)
           .order('scanned_at', ascending: false)
           .limit(200);
-      history = rows.map<ScanEntry>((r) => ScanEntry.fromRow(r)).toList();
+      // One entry per product, the latest scan (rows come newest first).
+      final seen = <String>{};
+      history = [
+        for (final e in rows.map<ScanEntry>((r) => ScanEntry.fromRow(r)))
+          if (seen.add(e.barcode)) e
+      ];
     } catch (e) {
       debugPrint('Profile/history load failed: $e');
     }
@@ -568,6 +573,8 @@ class AppState extends ChangeNotifier {
     if (guest && !signedIn && !AppConfig.demo) await _writeGuestHistory();
     if (AppConfig.hasSupabase && signedIn) {
       try {
+        // Keep one row per product: drop this product's older scans, then save the new one.
+        await _db.from('scans').delete().eq('user_id', userId!).eq('barcode', e.barcode);
         await _db.from('scans').insert(e.toRow(userId!));
       } catch (err) {
         debugPrint('Saving scan failed: $err');

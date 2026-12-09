@@ -202,10 +202,11 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
   Widget build(BuildContext context) {
     final c = _controller;
     final step = _step;
-    final title = switch (step) {
-      2 => 'Take a picture of the nutrition facts',
-      3 => 'Take a picture of the product',
-      _ => widget.notFoundBarcode != null ? 'No product found' : 'Take a picture of the ingredients',
+    // Small lead-in, then what to photograph in big letters so it catches the eye.
+    final (String? lead, String title) = switch (step) {
+      2 => ('Take a picture of the', 'Nutrition Facts'),
+      3 => ('Take a picture of the', 'Product'),
+      _ => widget.notFoundBarcode != null ? (null, 'No product found') : ('Take a picture of the', 'Ingredients'),
     };
     final hint = switch (step) {
       2 => 'Optional. Fit the Nutrition Facts panel in the frame, or tap Skip.',
@@ -252,9 +253,14 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (lead != null)
+                  Text(lead,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w600)),
                 Text(title,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                    style: const TextStyle(
+                        color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900, height: 1.15, letterSpacing: 0.3)),
                 const SizedBox(height: 4),
                 Text(hint,
                     textAlign: TextAlign.center,

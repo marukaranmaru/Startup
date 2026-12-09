@@ -189,57 +189,96 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 16),
               // The app's main feature: the user's own ingredient rules.
-              Material(
-                color: context.orangeTint,
-                borderRadius: BorderRadius.circular(20),
-                child: InkWell(
+              // White card with a soft shadow, a gradient icon tile, and the lists as colour-dot pills.
+              Container(
+                decoration: BoxDecoration(
+                  color: context.card,
                   borderRadius: BorderRadius.circular(20),
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const FiltersScreen())),
-                  child: Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFF29A2E), width: 1.5),
+                  border: Border.all(color: context.faintest.withValues(alpha: 0.25)),
+                  boxShadow: [
+                    BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6)),
+                  ],
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => const FiltersScreen())),
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF6C5CE7), Color(0xFF8E7CF8)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(15),
+                            ),
+                            child: const Icon(Icons.checklist_rounded, color: Colors.white, size: 28),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text('My Ingredient Rules',
+                                  style: t.titleLarge!.copyWith(fontWeight: FontWeight.w800, height: 1.15)),
+                              const SizedBox(height: 2),
+                              Text(
+                                  '${s.filters.length} list${s.filters.length == 1 ? '' : 's'}'
+                                  ' · ${s.filters.where((f) => f.alerts).length} with alerts',
+                                  style: TextStyle(color: context.faint, fontSize: 13, fontWeight: FontWeight.w600)),
+                            ]),
+                          ),
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF6C5CE7).withValues(alpha: 0.12),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.chevron_right_rounded, color: Color(0xFF6C5CE7)),
+                          ),
+                        ]),
+                        const SizedBox(height: 12),
+                        Text('Choose the ingredients you avoid, and we\'ll flag them on every scan.',
+                            style: t.bodyMedium!.copyWith(color: context.muted, height: 1.35)),
+                        const SizedBox(height: 12),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          for (final f in s.filters.take(6))
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: Color(f.color).withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(color: Color(f.color), shape: BoxShape.circle)),
+                                const SizedBox(width: 6),
+                                Text(f.name,
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.strong)),
+                              ]),
+                            ),
+                          if (s.filters.length > 6)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: context.faintest.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text('+${s.filters.length - 6} more',
+                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.muted)),
+                            ),
+                        ]),
+                      ]),
                     ),
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF29A2E).withValues(alpha: 0.18),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Icon(Icons.rule_rounded, color: context.amberText, size: 28),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Text('My Ingredient Rules',
-                              style: t.titleLarge!.copyWith(fontWeight: FontWeight.w800)),
-                        ),
-                        Icon(Icons.chevron_right_rounded, color: context.amberText),
-                      ]),
-                      const SizedBox(height: 8),
-                      Text('Choose the ingredients you avoid, and we\'ll flag them on every scan.',
-                          style: t.bodyMedium!.copyWith(color: context.strong)),
-                      const SizedBox(height: 10),
-                      Wrap(spacing: 6, runSpacing: 6, children: [
-                        for (final f in s.filters.take(6))
-                          Chip(
-                            label: Text(f.name),
-                            visualDensity: VisualDensity.compact,
-                            backgroundColor: context.card,
-                            side: BorderSide(color: Color(f.color), width: 1.2),
-                          ),
-                        if (s.filters.length > 6)
-                          Chip(
-                            label: Text('+${s.filters.length - 6} more'),
-                            visualDensity: VisualDensity.compact,
-                            backgroundColor: context.card,
-                          ),
-                      ]),
-                    ]),
                   ),
                 ),
               ),
