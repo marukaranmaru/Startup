@@ -745,12 +745,6 @@ class _ResultScreenState extends State<ResultScreen> {
           ..._tipLines(s),
           ]),
         ),
-        // Products from the user's photos (No barcode): product, then Nutrition facts, then Ingredients,
-        // then the rest as usual. Barcode scans keep the normal order.
-        if (widget.fromPhoto) ...[
-          if (nutritionTile != null) nutritionTile,
-          ingredientsTile,
-        ],
         if (s.warnings.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -764,37 +758,10 @@ class _ResultScreenState extends State<ResultScreen> {
                 ),
             ]),
           ),
-        if (!widget.fromPhoto) _pricesCard(p),
-        if (!widget.fromPhoto)
-        _Section(title: 'Healthier alternatives', children: [
-          if (_altsLoading)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 6),
-              child: Row(children: [
-                SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
-                SizedBox(width: 12),
-                Text('Finding healthier options…', style: TextStyle(color: context.muted)),
-              ]),
-            )
-          else if (_alts.isEmpty)
-            Text(
-                s.score >= 75
-                    ? 'This is already one of the better choices in its category.'
-                    : 'No healthier alternatives found for this product yet.',
-                style: TextStyle(color: context.muted))
-          else
-            for (final (a, sc) in _alts)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: ProductThumb(url: a.imageUrl, size: 48),
-                title: Text(a.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text(_whyBetter(p, a), maxLines: 2, overflow: TextOverflow.ellipsis),
-                trailing: ScoreChip(score: sc),
-                onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => ResultScreen(barcode: a.code, browse: widget.browse))),
-              ),
-        ]),
-        if (!widget.fromPhoto && nutritionTile != null) nutritionTile,
+        // Order (barcode scans and photo products alike): product card (with warnings), Nutrition facts,
+        // Ingredients, Additives, Prices, then Healthier alternatives.
+        if (nutritionTile != null) nutritionTile,
+        ingredientsTile,
         _Section(title: 'Additives (${s.additives.length})', children: [
           if (s.additives.isEmpty)
             const _Bullet(icon: Icons.check_circle_outline_rounded, color: Color(0xFF1E9E4A), text: 'No additives listed.')
@@ -831,7 +798,36 @@ class _ResultScreenState extends State<ResultScreen> {
             ),
           ],
         ]),
-        if (!widget.fromPhoto) ingredientsTile,
+        if (!widget.fromPhoto) _pricesCard(p),
+        if (!widget.fromPhoto)
+        _Section(title: 'Healthier alternatives', children: [
+          if (_altsLoading)
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: Row(children: [
+                SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                SizedBox(width: 12),
+                Text('Finding healthier options…', style: TextStyle(color: context.muted)),
+              ]),
+            )
+          else if (_alts.isEmpty)
+            Text(
+                s.score >= 75
+                    ? 'This is already one of the better choices in its category.'
+                    : 'No healthier alternatives found for this product yet.',
+                style: TextStyle(color: context.muted))
+          else
+            for (final (a, sc) in _alts)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: ProductThumb(url: a.imageUrl, size: 48),
+                title: Text(a.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: Text(_whyBetter(p, a), maxLines: 2, overflow: TextOverflow.ellipsis),
+                trailing: ScoreChip(score: sc),
+                onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => ResultScreen(barcode: a.code, browse: widget.browse))),
+              ),
+        ]),
         const SizedBox(height: 16),
         Text(
             widget.fromPhoto
