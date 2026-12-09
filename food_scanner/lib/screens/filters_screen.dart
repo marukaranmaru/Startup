@@ -258,14 +258,10 @@ class _FiltersScreenState extends State<FiltersScreen> {
         final list = AppState.I.filters;
         return Scaffold(
           appBar: AppBar(
-            title: const Text('My Ingredient Rules'),
+            // Short title so it isn't cut off by the buttons. Ready-made lists are opened
+            // from the green card at the top of the page, so they have no button here.
+            title: const Text('Ingredient Rules'),
             actions: [
-              IconButton(
-                tooltip: 'Ready-made lists',
-                icon: const Icon(Icons.library_add_outlined),
-                onPressed: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const ListTemplatesScreen())),
-              ),
               IconButton(
                 tooltip: 'Import a shared list',
                 icon: const Icon(Icons.download_rounded),
