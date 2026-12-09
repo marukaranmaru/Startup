@@ -629,6 +629,52 @@ class _ResultScreenState extends State<ResultScreen> {
     final s = scoreProduct(p, prefs: AppState.I.prefs, additiveLevels: AppState.I.additiveLevels);
     final t = Theme.of(context).textTheme;
     final alerts = IngredientFilters.alertsFor(p.listItems, AppState.I.filters);
+    final Widget? nutritionTile = s.nutrients.isEmpty
+        ? null
+        : Builder(builder: (context) {
+            // Per serving by default; per 100 g/ml when the product has no serving data or the user picks it.
+            final hasServing = s.nutrients.any((n) => n.perServing != null);
+            final serving = hasServing && _perServing;
+            final per100 = p.isBeverage ? 'Per 100 ml' : 'Per 100 g';
+            return _Section(title: 'Nutrition facts', children: [
+              if (hasServing)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: SegmentedButton<bool>(
+                    showSelectedIcon: false,
+                    segments: [
+                      const ButtonSegment(value: true, label: Text('Per serving')),
+                      ButtonSegment(value: false, label: Text(per100)),
+                    ],
+                    selected: {serving},
+                    onSelectionChanged: (v) => setState(() => _perServing = v.first),
+                  ),
+                ),
+              _NutrientHeader(
+                  label: serving ? (p.servingSize != null ? 'Per serving (${p.servingSize})' : 'Per serving') : per100),
+              for (final n in s.nutrients) _NutrientRow(n, serving: serving),
+            ]);
+          });
+    final Widget ingredientsTile = _Section(title: 'Ingredients', children: [
+          if (p.ingredientList.isEmpty) ...[
+            Text('No ingredient list for this product yet.', style: TextStyle(color: context.muted)),
+            if (!widget.fromPhoto && Ocr.available) ...[
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                onPressed: _readingPhoto ? null : _ingredientsFromPhoto,
+                icon: _readingPhoto
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.photo_camera_outlined),
+                label: const Text('Take a picture of the ingredients'),
+              ),
+            ],
+          ],
+          if (p.listItems.isNotEmpty)
+            ListenableBuilder(
+              listenable: AppState.I,
+              builder: (context, _) => _GroupedIngredients(p.listItems),
+            ),
+        ]);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       children: [
@@ -655,6 +701,12 @@ class _ResultScreenState extends State<ResultScreen> {
             ScoreRing(score: s.score, size: 84),
           ]),
         ),
+        // Products from the user's photos (No barcode): product, then Nutrition facts, then Ingredients,
+        // then the rest as usual. Barcode scans keep the normal order.
+        if (widget.fromPhoto) ...[
+          if (nutritionTile != null) nutritionTile,
+          ingredientsTile,
+        ],
         if (s.warnings.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 10),
@@ -712,31 +764,7 @@ class _ResultScreenState extends State<ResultScreen> {
                     MaterialPageRoute(builder: (_) => ResultScreen(barcode: a.code, browse: widget.browse))),
               ),
         ]),
-        if (s.nutrients.isNotEmpty)
-          Builder(builder: (context) {
-            // Per serving by default; per 100 g/ml when the product has no serving data or the user picks it.
-            final hasServing = s.nutrients.any((n) => n.perServing != null);
-            final serving = hasServing && _perServing;
-            final per100 = p.isBeverage ? 'Per 100 ml' : 'Per 100 g';
-            return _Section(title: 'Nutrition facts', children: [
-              if (hasServing)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: SegmentedButton<bool>(
-                    showSelectedIcon: false,
-                    segments: [
-                      const ButtonSegment(value: true, label: Text('Per serving')),
-                      ButtonSegment(value: false, label: Text(per100)),
-                    ],
-                    selected: {serving},
-                    onSelectionChanged: (v) => setState(() => _perServing = v.first),
-                  ),
-                ),
-              _NutrientHeader(
-                  label: serving ? (p.servingSize != null ? 'Per serving (${p.servingSize})' : 'Per serving') : per100),
-              for (final n in s.nutrients) _NutrientRow(n, serving: serving),
-            ]);
-          }),
+        if (!widget.fromPhoto && nutritionTile != null) nutritionTile,
         _Section(title: 'Additives (${s.additives.length})', children: [
           if (s.additives.isEmpty)
             const _Bullet(icon: Icons.check_circle_outline_rounded, color: Color(0xFF1E9E4A), text: 'No additives listed.')
@@ -773,26 +801,7 @@ class _ResultScreenState extends State<ResultScreen> {
             ),
           ],
         ]),
-        _Section(title: 'Ingredients', children: [
-          if (p.ingredientList.isEmpty) ...[
-            Text('No ingredient list for this product yet.', style: TextStyle(color: context.muted)),
-            if (!widget.fromPhoto && Ocr.available) ...[
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: _readingPhoto ? null : _ingredientsFromPhoto,
-                icon: _readingPhoto
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.photo_camera_outlined),
-                label: const Text('Take a picture of the ingredients'),
-              ),
-            ],
-          ],
-          if (p.listItems.isNotEmpty)
-            ListenableBuilder(
-              listenable: AppState.I,
-              builder: (context, _) => _GroupedIngredients(p.listItems),
-            ),
-        ]),
+        if (!widget.fromPhoto) ingredientsTile,
         const SizedBox(height: 16),
         Text(
             widget.fromPhoto
