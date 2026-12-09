@@ -722,12 +722,6 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
         if (!widget.fromPhoto) _priceCard(p),
         if (!widget.fromPhoto) _storesCard(p),
-        // Score breakdown
-        _Section(title: 'Score breakdown', children: [
-          _Bar(label: 'Nutrition (60%)', value: s.nutrition),
-          _Bar(label: 'Additives (30%)', value: s.additivesScore),
-          _Bar(label: 'Organic (10%)', value: s.organic ? 100 : 0),
-        ]),
         if (s.suggestions.isNotEmpty || s.positives.isNotEmpty)
           _Section(title: 'Suggestions', children: [
             for (final x in s.suggestions)
@@ -883,34 +877,6 @@ class _Bullet extends StatelessWidget {
           Expanded(child: Text(text, style: const TextStyle(height: 1.35))),
         ]),
       );
-}
-
-class _Bar extends StatelessWidget {
-  final String label;
-  final int value;
-  const _Bar({required this.label, required this.value});
-  @override
-  Widget build(BuildContext context) {
-    final c = HealthScore.colorFor(value);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(children: [
-        SizedBox(width: 120, child: Text(label, style: const TextStyle(fontSize: 13))),
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: value / 100,
-              minHeight: 10,
-              backgroundColor: c.withValues(alpha: 0.15),
-              valueColor: AlwaysStoppedAnimation(c),
-            ),
-          ),
-        ),
-        SizedBox(width: 36, child: Text('$value', textAlign: TextAlign.right)),
-      ]),
-    );
-  }
 }
 
 class _NutrientHeader extends StatelessWidget {
