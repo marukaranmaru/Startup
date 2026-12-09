@@ -333,7 +333,7 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   /// Estimated price (Open Prices, reported by shoppers) and a Compare prices button.
-  Widget _priceCard(Product p) {
+  Widget _priceBody(Product p) {
     final e = _price;
     final k = _kroger;
     final String line;
@@ -351,10 +351,7 @@ class _ResultScreenState extends State<ResultScreen> {
           '${e.reports > 1 ? ' · ${e.range}' : ''}$when'
           '${e.latestStore != null ? ' at ${e.latestStore}' : ''}';
     }
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: _Card(
-        child: Row(children: [
+    return Row(children: [
           const Icon(Icons.sell_outlined, color: Color(0xFF1E9E4A)),
           const SizedBox(width: 12),
           Expanded(
@@ -371,9 +368,7 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
           const SizedBox(width: 8),
           OutlinedButton(onPressed: () => _comparePrices(p), child: const Text('Compare prices')),
-        ]),
-      ),
-    );
+        ]);
   }
 
   /// Alert lists: buzz-pause-buzz (about 1 second) with the phone's vibration motor.
@@ -390,7 +385,7 @@ class _ResultScreenState extends State<ResultScreen> {
 
   /// Prices at many stores from Google Shopping (SerpApi free plan), best match first, then cheapest.
   /// Every result is listed; ones whose size looks different are marked.
-  Widget _storesCard(Product p) {
+  Widget _storesBody(Product p) {
     final r = _stores;
     final offers = r?.offers ?? const <StoreOffer>[];
     final hasResults = r != null && r.status == 'ok';
@@ -406,10 +401,7 @@ class _ResultScreenState extends State<ResultScreen> {
       sub = '${offers.length} result${offers.length == 1 ? '' : 's'}, best match first'
           '${d == null ? '' : ' · checked ${d.month}/${d.day}'}';
     }
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: _Card(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             const Icon(Icons.storefront_outlined, color: Color(0xFF1E9E4A)),
             const SizedBox(width: 12),
@@ -455,10 +447,20 @@ class _ResultScreenState extends State<ResultScreen> {
               child: Text('From Google Shopping, mostly online prices. Searched by name, so check the size.',
                   style: TextStyle(color: context.faint, fontSize: 11)),
             ),
-        ]),
-      ),
-    );
+        ]);
   }
+
+  /// One Prices card: the price estimate (shopper reports, Kroger) on top, then prices at other stores.
+  Widget _pricesCard(Product p) => Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: _Card(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _priceBody(p),
+            const Divider(height: 24),
+            _storesBody(p),
+          ]),
+        ),
+      );
 
   Widget _offerTile(StoreOffer o) {
     final notes = [
@@ -727,8 +729,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 ),
             ]),
           ),
-        if (!widget.fromPhoto) _priceCard(p),
-        if (!widget.fromPhoto) _storesCard(p),
+        if (!widget.fromPhoto) _pricesCard(p),
         if (s.suggestions.isNotEmpty || s.positives.isNotEmpty)
           _Section(title: 'Suggestions', children: [
             for (final x in s.suggestions)
