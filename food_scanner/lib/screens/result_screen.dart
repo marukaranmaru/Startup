@@ -53,6 +53,7 @@ class _ResultScreenState extends State<ResultScreen> {
   bool _storesLoading = false;
   bool _storesOpen = true; // chevron on the card hides / shows the list
   bool _storesAll = false; // first 3 results, or all of them
+  bool _tipsAll = false; // product card shows 2 suggestions, or all of them
   bool _perServing = true; // nutrition facts: per serving (default) or per 100 g/ml
   final Set<String> _closedAlerts = {}; // alert banners closed with X (until the page is opened again)
 
@@ -330,6 +331,38 @@ class _ResultScreenState extends State<ResultScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(AppState.I.signedIn ? 'Added to your history' : 'Added to your history on this phone'),
     ));
+  }
+
+  /// Suggestions (to watch) then positives, as compact lines; first 2 shown, "+N more" expands.
+  List<Widget> _tipLines(HealthScore s) {
+    final tips = [
+      for (final x in s.suggestions) (Icons.tips_and_updates_outlined, const Color(0xFFE07B00), x),
+      for (final x in s.positives) (Icons.check_circle_outline_rounded, const Color(0xFF1E9E4A), x),
+    ];
+    if (tips.isEmpty) return const [];
+    final shown = _tipsAll ? tips : tips.take(2);
+    return [
+      const SizedBox(height: 8),
+      for (final (icon, color, text) in shown)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, color: color, size: 16),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text, style: const TextStyle(fontSize: 13, height: 1.3))),
+          ]),
+        ),
+      if (tips.length > 2)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+            onPressed: () => setState(() => _tipsAll = !_tipsAll),
+            child: Text(_tipsAll ? 'Show less' : '+${tips.length - 2} more'),
+          ),
+        ),
+    ];
   }
 
   /// Estimated price (Open Prices, reported by shoppers) and a Compare prices button.
@@ -708,6 +741,8 @@ class _ResultScreenState extends State<ResultScreen> {
           _Bar(label: 'Nutrition (60%)', value: s.nutrition),
           _Bar(label: 'Additives (30%)', value: s.additivesScore),
           _Bar(label: 'Organic (10%)', value: s.organic ? 100 : 0),
+          // Short suggestions, kept inside the product card (no separate Suggestions tile).
+          ..._tipLines(s),
           ]),
         ),
         // Products from the user's photos (No barcode): product, then Nutrition facts, then Ingredients,
@@ -730,13 +765,6 @@ class _ResultScreenState extends State<ResultScreen> {
             ]),
           ),
         if (!widget.fromPhoto) _pricesCard(p),
-        if (s.suggestions.isNotEmpty || s.positives.isNotEmpty)
-          _Section(title: 'Suggestions', children: [
-            for (final x in s.suggestions)
-              _Bullet(icon: Icons.tips_and_updates_outlined, color: const Color(0xFFE07B00), text: x),
-            for (final x in s.positives)
-              _Bullet(icon: Icons.check_circle_outline_rounded, color: const Color(0xFF1E9E4A), text: x),
-          ]),
         if (!widget.fromPhoto)
         _Section(title: 'Healthier alternatives', children: [
           if (_altsLoading)
