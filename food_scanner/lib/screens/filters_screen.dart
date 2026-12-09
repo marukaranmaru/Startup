@@ -258,9 +258,13 @@ class _FiltersScreenState extends State<FiltersScreen> {
         final list = AppState.I.filters;
         return Scaffold(
           appBar: AppBar(
-            // Short title so it isn't cut off by the buttons. Ready-made lists are opened
-            // from the green card at the top of the page, so they have no button here.
-            title: const Text('Ingredient Rules'),
+            // Title shrinks to fit beside the buttons instead of being cut off. Ready-made
+            // lists are opened from the green card at the top of the page (no button here).
+            title: const FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text('Customize Ingredient Rules'),
+            ),
             actions: [
               IconButton(
                 tooltip: 'Import a shared list',
