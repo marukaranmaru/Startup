@@ -120,7 +120,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                       Navigator.of(context).pop(ScannerScreen.usePhotos);
                     },
                     icon: const Icon(Icons.photo_camera_outlined, size: 22),
-                    label: const Text('No barcode? Take a photo instead'),
+                    label: const Text('No Barcode? Take a Photo Instead'),
                   ),
                 ),
               ]);

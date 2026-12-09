@@ -474,7 +474,7 @@ class _SubmissionDetailState extends State<_SubmissionDetail> {
       body: ListView(padding: const EdgeInsets.all(16), children: [
         Text(
           '${_date(r['created_at'])} · ${r['user_id'] ?? 'guest'}\n'
-          '${code.isEmpty ? 'No barcode' : 'Barcode $code (scan found nothing)'} · ${status.toUpperCase()}'
+          '${code.isEmpty ? 'No Barcode' : 'Barcode $code (scan found nothing)'} · ${status.toUpperCase()}'
           '${r['reviewed_by'] == null ? '' : ' by ${r['reviewed_by']}'}'
           '${r['review_note'] == null ? '' : '\nNote: ${r['review_note']}'}',
           style: TextStyle(color: context.muted),
