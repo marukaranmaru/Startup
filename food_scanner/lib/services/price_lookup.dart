@@ -67,6 +67,9 @@ class StoreOffer {
   String get priceText => '\$${price.toStringAsFixed(2)}';
   String? get oldPriceText => oldPrice == null ? null : '\$${oldPrice!.toStringAsFixed(2)}';
 
+  /// How well this result's title matches the scanned product (higher is better), see [relevanceOf].
+  double relevance(String name, String brand) => relevanceOf(title, sizeMatch, name: name, brand: brand);
+
   factory StoreOffer.fromJson(Map m) => StoreOffer(
         store: (m['store'] ?? '').toString(),
         title: (m['title'] ?? '').toString(),
@@ -77,6 +80,55 @@ class StoreOffer {
         delivery: m['delivery']?.toString(),
         sizeMatch: m['size_match'] as bool?,
       );
+}
+
+const _stopWords = {
+  'the', 'and', 'with', 'for', 'of', 'in', 'a', 'an', 'oz', 'fl', 'lb', 'lbs', 'ct', 'count', 'pack',
+  'g', 'kg', 'ml', 'l', 'gal', 'size', 'each', 'value',
+};
+
+List<String> _words(String s) => s
+    .toLowerCase()
+    .replaceAll('&', ' and ')
+    .split(RegExp(r'[^a-z0-9]+'))
+    .where((w) => w.length >= 2 && !_stopWords.contains(w) && !RegExp(r'^\d+(\.\d+)?$').hasMatch(w))
+    .toList();
+
+bool _hasWord(Set<String> title, String w) =>
+    title.contains(w) ||
+    title.any((t) => t.length >= 4 && w.length >= 4 && (t.startsWith(w) || w.startsWith(t))); // plural/singular
+
+/// Relevance of a Google Shopping result to the scanned product, from its title:
+///   share of the product's name words found in the title (0..1)
+///   + 0.3 when every brand word is in the title, - 0.3 when none is
+///   + 0.2 when the size matches, - 0.2 when it's a different size.
+/// Results are listed best match first; price breaks ties between equally good matches.
+double relevanceOf(String title, bool? sizeMatch, {required String name, required String brand}) {
+  final t = _words(title).toSet();
+  final b = _words(brand);
+  final n = _words(name).where((w) => !b.contains(w)).toList();
+  var score = n.isEmpty ? 0.5 : n.where((w) => _hasWord(t, w)).length / n.length;
+  if (b.isNotEmpty) {
+    final found = b.where((w) => _hasWord(t, w)).length;
+    if (found == b.length) {
+      score += 0.3;
+    } else if (found == 0) {
+      score -= 0.3;
+    }
+  }
+  if (sizeMatch == true) score += 0.2;
+  if (sizeMatch == false) score -= 0.2;
+  return score;
+}
+
+/// Sorts offers best match first ([relevanceOf], in steps of 0.1 so near-equal matches
+/// count as equal), then cheapest first.
+List<StoreOffer> sortByRelevance(List<StoreOffer> offers, {required String name, required String brand}) {
+  final r = {for (final o in offers) o: (o.relevance(name, brand) * 10).round()};
+  return [...offers]..sort((a, b) {
+      final c = r[b]!.compareTo(r[a]!);
+      return c != 0 ? c : a.price.compareTo(b.price);
+    });
 }
 
 /// The answer from the `store-prices` function.
@@ -228,10 +280,10 @@ class PriceLookup {
       final list = (d['results'] as List?) ?? const [];
       return StorePrices(
         'ok',
-        offers: [
+        offers: sortByRelevance([
           for (final r in list)
             if (r is Map && r['price'] is num) StoreOffer.fromJson(r)
-        ],
+        ], name: name, brand: brand),
         fetchedAt: DateTime.tryParse((d['fetched_at'] ?? '').toString())?.toLocal(),
         query: (d['query'] ?? '').toString(),
         cached: d['cached'] == true,

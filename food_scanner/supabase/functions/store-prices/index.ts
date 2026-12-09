@@ -6,7 +6,7 @@
 // To make the free searches last, results are saved in public.shopping_prices and reused by every
 // user for 7 days, and the function stops searching once the month's limit is reached ("quota").
 // Google Shopping can't look up a barcode, so it searches by brand + name + size; every result is
-// returned (cheapest first) with size_match telling whether the size in its title matches the product.
+// returned (cheapest first; the app re-orders them best match first) with size_match telling whether the size in its title matches the product.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const CACHE_DAYS = 7;

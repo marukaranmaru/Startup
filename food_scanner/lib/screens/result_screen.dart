@@ -371,7 +371,7 @@ class _ResultScreenState extends State<ResultScreen> {
     );
   }
 
-  /// Prices at many stores from Google Shopping (SerpApi free plan), cheapest first.
+  /// Prices at many stores from Google Shopping (SerpApi free plan), best match first, then cheapest.
   /// Every result is listed; ones whose size looks different are marked.
   Widget _storesCard(Product p) {
     final r = _stores;
@@ -386,7 +386,7 @@ class _ResultScreenState extends State<ResultScreen> {
       sub = 'No store prices found for "${r.query}".';
     } else {
       final d = r.fetchedAt;
-      sub = '${offers.length} result${offers.length == 1 ? '' : 's'}, cheapest first'
+      sub = '${offers.length} result${offers.length == 1 ? '' : 's'}, best match first'
           '${d == null ? '' : ' · checked ${d.month}/${d.day}'}';
     }
     return Padding(
