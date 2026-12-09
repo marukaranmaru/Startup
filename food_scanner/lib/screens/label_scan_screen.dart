@@ -178,7 +178,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('Enter Product Name'),
+        title: const Text('Enter Product Name (optional)'),
         content: SizedBox(
           width: double.maxFinite,
           child: SingleChildScrollView(
@@ -187,7 +187,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
                 controller: c,
                 autofocus: true,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(hintText: 'e.g. Granola bar (optional)'),
+                decoration: const InputDecoration(hintText: 'e.g. Granola bar'),
                 onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
               ),
               const SizedBox(height: 18),
@@ -217,7 +217,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(null), child: const Text('Skip')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(c.text.trim()), child: const Text('Continue')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(c.text.trim()), child: const Text('Check how healthy it is')),
         ],
       ),
     );
