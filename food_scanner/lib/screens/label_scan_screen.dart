@@ -245,18 +245,10 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     );
   }
 
-  /// The ingredients photo's text exactly as the phone read it (before cleaning up).
-  void _showRawText(BuildContext ctx) {
-    final raw = (_ingredientsRaw ?? '').trim().isNotEmpty ? _ingredientsRaw!.trim() : _ingredients.text.trim();
-    showDialog<void>(
-      context: ctx,
-      builder: (c) => AlertDialog(
-        title: const Text('Raw Ingredient Text'),
-        content: SingleChildScrollView(child: SelectableText(raw.isEmpty ? 'No text was read from the photo.' : raw)),
-        actions: [TextButton(onPressed: () => Navigator.of(c).pop(), child: const Text('Close'))],
-      ),
-    );
-  }
+  String get _rawText =>
+      (_ingredientsRaw ?? '').trim().isNotEmpty ? _ingredientsRaw!.trim() : _ingredients.text.trim();
+
+  void _showRawText(BuildContext ctx) => showRawIngredientText(ctx, _rawText);
 
   /// [replace]: swap this page for the result (auto-submit), so Back goes to where the scan started.
   void _analyse({bool replace = false}) {
@@ -294,7 +286,8 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
       );
     }
     final route = MaterialPageRoute(
-        builder: (_) => ResultScreen(barcode: widget.barcode ?? '', product: product, alertBuzzed: _buzzed));
+        builder: (_) => ResultScreen(
+            barcode: widget.barcode ?? '', product: product, alertBuzzed: _buzzed, rawIngredientsText: _rawText));
     if (replace) {
       Navigator.of(context).pushReplacement(route);
     } else {

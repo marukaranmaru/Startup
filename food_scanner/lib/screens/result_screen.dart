@@ -30,7 +30,9 @@ class ResultScreen extends StatefulWidget {
   final Product? product;
   /// The photo flow already buzzed for Alert lists on the Enter Product Name step: don't buzz again.
   final bool alertBuzzed;
-  const ResultScreen({super.key, required this.barcode, this.browse = false, this.product, this.alertBuzzed = false});
+  /// Photo flow: the ingredients photo's text exactly as the phone read it (Raw Ingredient Text link).
+  final String? rawIngredientsText;
+  const ResultScreen({super.key, required this.barcode, this.browse = false, this.product, this.alertBuzzed = false, this.rawIngredientsText});
 
   bool get fromPhoto => product != null;
 
@@ -699,6 +701,16 @@ class _ResultScreenState extends State<ResultScreen> {
               listenable: AppState.I,
               builder: (context, _) => GroupedIngredients(p.listItems),
             ),
+          if ((widget.rawIngredientsText ?? '').trim().isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: () => showRawIngredientText(context, widget.rawIngredientsText!),
+                icon: const Icon(Icons.notes_rounded, size: 18),
+                label: const Text('Raw Ingredient Text'),
+              ),
+            ),
         ]);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
@@ -854,6 +866,19 @@ String _whyBetter(Product current, Product alt) {
 
 /// Alert lists: buzz-pause-buzz (about 1 second) with the phone's vibration motor.
 /// HapticFeedback alone is a tiny tick that many phones skip when touch vibration is off.
+/// The ingredients photo's text exactly as the phone read it (selectable, so it can be copied).
+void showRawIngredientText(BuildContext context, String raw) {
+  showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Raw Ingredient Text'),
+      content: SingleChildScrollView(
+          child: SelectableText(raw.trim().isEmpty ? 'No text was read from the photo.' : raw.trim())),
+      actions: [TextButton(onPressed: () => Navigator.of(c).pop(), child: const Text('Close'))],
+    ),
+  );
+}
+
 Future<void> alertVibrate() async {
   try {
     if (await Vibration.hasVibrator() == true) {
