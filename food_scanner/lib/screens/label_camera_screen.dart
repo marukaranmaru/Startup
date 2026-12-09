@@ -35,6 +35,7 @@ Future<void> openLabelScan(BuildContext context, {String? barcode}) async {
       nutritionPhoto: photos.nutrition,
       productPhoto: photos.product,
       barcode: barcode,
+      autoSubmit: true,
     ),
   ));
 }

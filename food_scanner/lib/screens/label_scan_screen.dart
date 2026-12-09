@@ -19,8 +19,16 @@ class LabelScanScreen extends StatefulWidget {
   final String? productPhoto;
   /// Set when a barcode scan found nothing: the submission is saved under it.
   final String? barcode;
+  /// From the label camera: read the photos and go straight to the result, no form.
+  /// The form only shows if nothing could be read from the photos.
+  final bool autoSubmit;
   const LabelScanScreen(
-      {super.key, this.ingredientsPhoto, this.nutritionPhoto, this.productPhoto, this.barcode});
+      {super.key,
+      this.ingredientsPhoto,
+      this.nutritionPhoto,
+      this.productPhoto,
+      this.barcode,
+      this.autoSubmit = false});
 
   @override
   State<LabelScanScreen> createState() => _LabelScanScreenState();
@@ -40,16 +48,26 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
   String? _ingredientsPhoto, _nutritionPhoto, _ingredientsRaw, _nutritionRaw;
   /// What was last saved, so tapping Check again without changes doesn't save twice.
   String? _savedKey;
+  /// Auto-submit couldn't read anything: show the form so the user can retake or type.
+  bool _autoFailed = false;
 
   @override
   void initState() {
     super.initState();
     final i = widget.ingredientsPhoto, n = widget.nutritionPhoto;
     if (i == null && n == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      if (i != null) _readIngredientsFrom(() async => (i, await Ocr.read(i)));
-      if (n != null) _readNutritionFrom(() async => (n, await Ocr.read(n)));
+      await Future.wait([
+        if (i != null) _readIngredientsFrom(() async => (i, await Ocr.read(i))),
+        if (n != null) _readNutritionFrom(() async => (n, await Ocr.read(n))),
+      ]);
+      if (!mounted || !widget.autoSubmit) return;
+      if (_ingredients.text.trim().isEmpty && (_nutrition?.isEmpty ?? true)) {
+        setState(() => _autoFailed = true);
+        return;
+      }
+      _analyse(replace: true);
     });
   }
 
@@ -141,7 +159,8 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
         'Total Fat 7g\nSaturated Fat 1g\nSodium 180mg\nDietary Fiber 2g\nTotal Sugars 11g\nProtein 3g'));
   }
 
-  void _analyse() {
+  /// [replace]: swap this page for the result (auto-submit), so Back goes to where the scan started.
+  void _analyse({bool replace = false}) {
     final ingredients = _ingredients.text.trim();
     if (ingredients.isEmpty && (_nutrition?.isEmpty ?? true)) {
       _toast('Add a photo of the ingredients first.');
@@ -175,8 +194,12 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
         servingGrams: grams,
       );
     }
-    Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => ResultScreen(barcode: widget.barcode ?? '', product: product)));
+    final route = MaterialPageRoute(builder: (_) => ResultScreen(barcode: widget.barcode ?? '', product: product));
+    if (replace) {
+      Navigator.of(context).pushReplacement(route);
+    } else {
+      Navigator.of(context).push(route);
+    }
   }
 
   @override
@@ -184,6 +207,21 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     final t = Theme.of(context).textTheme;
     final n = _nutrition;
     final needsServing = n != null && !n.per100g;
+    if (widget.autoSubmit && !_autoFailed) {
+      // Photos from the camera are being read; the result opens by itself.
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.barcode == null ? 'No barcode' : 'Add this product')),
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 18),
+            Text('Reading your photos…', style: t.titleMedium!.copyWith(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            Text('Checking how healthy it is', style: t.bodyMedium!.copyWith(color: context.muted)),
+          ]),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(widget.barcode == null ? 'No barcode' : 'Add this product')),
       body: ListView(
