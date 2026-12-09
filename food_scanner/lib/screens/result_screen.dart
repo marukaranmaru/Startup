@@ -707,7 +707,7 @@ class _ResultScreenState extends State<ResultScreen> {
           if (p.listItems.isNotEmpty)
             ListenableBuilder(
               listenable: AppState.I,
-              builder: (context, _) => _GroupedIngredients(p.listItems),
+              builder: (context, _) => GroupedIngredients(p.listItems),
             ),
         ]);
     return ListView(
@@ -1135,9 +1135,11 @@ class _AlertBanner extends StatelessWidget {
 /// Ingredients sorted into the user's own lists (Non-veg, Egg, Dairy, Veg...).
 /// Tap an ingredient to see what it is. An ingredient in
 /// several lists shows up under each of them.
-class _GroupedIngredients extends StatelessWidget {
+/// Ingredients sorted into the user's ingredient rule lists (also used on the
+/// Enter Product Name step of the photo flow).
+class GroupedIngredients extends StatelessWidget {
   final List<String> ingredients;
-  const _GroupedIngredients(this.ingredients);
+  const GroupedIngredients(this.ingredients, {super.key});
 
   @override
   Widget build(BuildContext context) {

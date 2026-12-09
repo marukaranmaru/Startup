@@ -272,3 +272,5 @@ Titles and headings use **Title Case** (e.g. *Scan a Product* on Home, *Healthie
 The ingredient lists page (opened from **My Ingredient Rules** on Home) is titled **Manage Ingredient Rules** (the title shrinks slightly on narrow phones instead of being cut off); its top bar has only **Import** and **Reset** buttons (Ready-made lists open from the green card at the top of the page).
 
 The Home floating button for the no-barcode photo flow is labelled **Scan Ingredients** (was *No barcode*); it sits just above **Scan** and opens the label camera as before.
+
+**Enter Product Name step (photo flow):** after the ingredients, nutrition and product photos, the *Enter Product Name* box also shows an **Ingredients** section: the ingredients read from the photo, sorted into the user's **ingredient rule lists** (same coloured groups as on the product page; tap one for its description). It shows *Reading the ingredients…* until the photo has been read, then fills in by itself (`_askName` in `lib/screens/label_scan_screen.dart`, using `GroupedIngredients` from `result_screen.dart`).

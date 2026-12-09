@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../config.dart';
+import '../services/app_state.dart';
 import '../services/product_submission.dart';
 import '../services/label_reader.dart';
 import '../services/ocr.dart';
@@ -50,6 +51,8 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
   String? _savedKey;
   /// Auto-submit couldn't read anything: show the form so the user can retake or type.
   bool _autoFailed = false;
+  /// Bumped when the ingredients photo has been read, so the Enter Product Name step updates.
+  final _readTick = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -81,6 +84,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     _name.dispose();
     _ingredients.dispose();
     _serving.dispose();
+    _readTick.dispose();
     super.dispose();
   }
 
@@ -112,6 +116,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
       _toast('Could not read the photo: $e');
     } finally {
       if (mounted) setState(() => _readingIngredients = false);
+      _readTick.value++;
     }
   }
 
@@ -164,7 +169,9 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
         'Total Fat 7g\nSaturated Fat 1g\nSodium 180mg\nDietary Fiber 2g\nTotal Sugars 11g\nProtein 3g'));
   }
 
-  /// "Enter product name" prompt shown after the photos (auto-submit). Skip leaves it empty.
+  /// "Enter Product Name" step shown after the photos (auto-submit). Skip leaves the name empty.
+  /// Below the name, the ingredients read from the photo are shown sorted into the user's
+  /// ingredient rule lists (filled in as soon as the photo has been read).
   Future<String?> _askName() {
     final c = TextEditingController();
     return showDialog<String>(
@@ -172,12 +179,41 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
         title: const Text('Enter Product Name'),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'e.g. Granola bar (optional)'),
-          onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: SingleChildScrollView(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              TextField(
+                controller: c,
+                autofocus: true,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(hintText: 'e.g. Granola bar (optional)'),
+                onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+              ),
+              const SizedBox(height: 18),
+              Text('Ingredients',
+                  style: Theme.of(ctx).textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              ListenableBuilder(
+                listenable: Listenable.merge([_readTick, AppState.I]),
+                builder: (ctx, _) {
+                  if (_readingIngredients || (widget.ingredientsPhoto != null && _readTick.value == 0)) {
+                    return Row(children: [
+                      const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                      const SizedBox(width: 10),
+                      Text('Reading the ingredients…', style: TextStyle(color: ctx.muted)),
+                    ]);
+                  }
+                  final text = _ingredients.text.trim();
+                  if (text.isEmpty && _contains.trim().isEmpty) {
+                    return Text('No ingredients could be read from the photo.', style: TextStyle(color: ctx.muted));
+                  }
+                  final items = LabelReader.buildProduct(name: '', ingredients: text, contains: _contains).listItems;
+                  return GroupedIngredients(items);
+                },
+              ),
+            ]),
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(null), child: const Text('Skip')),
