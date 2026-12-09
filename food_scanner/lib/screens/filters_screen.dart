@@ -660,9 +660,8 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
               const SizedBox(height: 16),
               const Text('When I scan a product with these', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
-              if (f.catchAll)
-                Text('Unlisted is always highlighted on the result.', style: TextStyle(color: context.muted))
-              else ...[
+              // Every list has an alert level, Unlisted included (it starts as Silent).
+              ...[
                 Wrap(spacing: 8, children: [
                   for (final level in AlertLevel.all)
                     ChoiceChip(

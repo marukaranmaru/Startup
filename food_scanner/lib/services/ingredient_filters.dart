@@ -15,7 +15,7 @@ class IngredientFilter {
   /// [AlertLevel.highlight] (ingredients coloured in the list) or
   /// [AlertLevel.silent] (nothing shown; the list is just for reference).
   /// Built-in lists start as highlight, the user's own lists as alert.
-  /// Unlisted (the catch-all) is always highlight.
+  /// Unlisted (the catch-all) starts as silent.
   final String alertLevel;
 
   const IngredientFilter({
@@ -27,8 +27,8 @@ class IngredientFilter {
     this.alertLevel = AlertLevel.highlight,
   });
 
-  bool get alerts => alertLevel == AlertLevel.alert && !catchAll;
-  bool get silent => alertLevel == AlertLevel.silent && !catchAll;
+  bool get alerts => alertLevel == AlertLevel.alert;
+  bool get silent => alertLevel == AlertLevel.silent;
 
   bool get builtIn => IngredientFilters.defaultIds.contains(id);
 
@@ -62,7 +62,9 @@ class IngredientFilter {
       catchAll: j['catch_all'] == true,
       alertLevel: AlertLevel.all.contains(level)
           ? level!
-          : (IngredientFilters.defaultIds.contains(id) ? AlertLevel.highlight : AlertLevel.alert),
+          : id == IngredientFilters.unlistedId
+              ? AlertLevel.silent
+              : (IngredientFilters.defaultIds.contains(id) ? AlertLevel.highlight : AlertLevel.alert),
     );
   }
 }
@@ -141,7 +143,9 @@ class IngredientFilters {
         IngredientFilter(id: 'veg', name: 'Vegan', color: 0xFF1E9E4A, terms: veganTerms),
         // Unlisted: every ingredient that no list names, so nothing is called vegan
         // (or anything else) without a list saying so.
-        IngredientFilter(id: unlistedId, name: 'Unlisted', color: 0xFF78909C, catchAll: true, terms: []),
+        IngredientFilter(
+            id: unlistedId, name: 'Unlisted', color: 0xFF78909C, catchAll: true, terms: [],
+            alertLevel: AlertLevel.silent),
       ];
 
   static const veganTerms = [
@@ -360,7 +364,9 @@ class IngredientFilters {
 
   /// The lists a scan uses: every list except Silent ones.
   static List<IngredientFilter> active(List<IngredientFilter> filters) =>
-      filters.where((f) => !f.silent).toList();
+      // Unlisted stays in even when Silent, so unnamed ingredients still fall
+      // into it (and are then hidden by [group]) instead of into another list.
+      filters.where((f) => !f.silent || f.catchAll).toList();
 
   /// The product's ingredients that are in Alert lists, grouped by list.
   static List<(IngredientFilter, List<IngredientMatch>)> alertsFor(
@@ -379,7 +385,8 @@ class IngredientFilters {
     }
     return [
       for (final f in filters)
-        if (byId[f.id] != null) (f, byId[f.id]!),
+        // A Silent Unlisted is left out: its ingredients are not shown.
+        if (byId[f.id] != null && !(f.catchAll && f.silent)) (f, byId[f.id]!),
     ];
   }
 

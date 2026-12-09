@@ -39,7 +39,7 @@ void main() {
     ];
     expect(listOf('Dehydrated onion', own), 'Onion & garlic');
     final groups = IngredientFilters.group(['sugar', 'garlic powder', 'whey'], own);
-    expect(groups.map((g) => g.$1.name), ['Dairy', 'Onion & garlic', 'Unlisted']); // no Vegan list here
+    expect(groups.map((g) => g.$1.name), ['Dairy', 'Onion & garlic']); // no Vegan list here; Unlisted is Silent
   });
 
   test('saved lists round trip', () {
@@ -79,6 +79,15 @@ void main() {
     expect(old.first.catchAll, isFalse);
     expect(old.first.terms, containsAll(['tofu skin', 'sugar']));
     expect(old.last.catchAll, isTrue);
+  });
+
+  test('Unlisted has an alert level and starts Silent', () {
+    expect(d.last.silent, isTrue);
+    final ingredients = ['Natural flavor', 'Whey'];
+    // Silent: unnamed ingredients are hidden, not pushed into another list.
+    expect(IngredientFilters.group(ingredients, IngredientFilters.active(d)).map((g) => g.$1.name), ['Dairy']);
+    final alerting = [for (final f in d) f.catchAll ? f.copyWith(alertLevel: AlertLevel.alert) : f];
+    expect(IngredientFilters.alertsFor(ingredients, alerting).map((g) => g.$1.name), ['Unlisted']);
   });
 
   test('words are saved as their singular', () {
