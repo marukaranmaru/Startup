@@ -7,7 +7,7 @@ void main() {
       IngredientFilters.classify(ingredient, f ?? d).filter.name;
 
   test('default lists', () {
-    expect(listOf('Chicken broth'), 'Non-veg');
+    expect(listOf('Chicken broth'), 'Non-Veg');
     expect(listOf('Whole eggs'), 'Egg');
     expect(listOf('Nonfat milk'), 'Dairy');
     expect(listOf('Wheat flour'), 'Vegan');
@@ -17,9 +17,9 @@ void main() {
     expect(listOf('Eggplant'), 'Vegan');
     expect(listOf('Milk chocolate (sugar, cocoa butter, milk)'), 'Dairy');
     expect(listOf('Natural flavor'), 'Unlisted'); // not assumed vegan
-    expect(listOf('Chicken broth (water, salt)'), 'Non-veg');
-    expect(IngredientFilters.classifyAll('Chicken broth (water, salt)', d).map((m) => m.filter.name), ['Non-veg']);
-    expect(listOf('Seasoning (salt, chicken fat, onion)'), 'Non-veg');
+    expect(listOf('Chicken broth (water, salt)'), 'Non-Veg');
+    expect(IngredientFilters.classifyAll('Chicken broth (water, salt)', d).map((m) => m.filter.name), ['Non-Veg']);
+    expect(listOf('Seasoning (salt, chicken fat, onion)'), 'Non-Veg');
   });
 
   test('moving egg changes only that list', () {
@@ -27,7 +27,7 @@ void main() {
     expect(listOf('Eggs', toVeg), 'Vegetarian');
     expect(toVeg.firstWhere((f) => f.id == 'egg').terms, isNot(contains('egg')));
     final toNonVeg = IngredientFilters.moveTerm(d, 'egg', 'nonveg');
-    expect(listOf('Eggs', toNonVeg), 'Non-veg');
+    expect(listOf('Eggs', toNonVeg), 'Non-Veg');
     expect(listOf('Egg yolk', toNonVeg), 'Egg'); // the longer phrase still in Egg
   });
 
@@ -97,7 +97,7 @@ void main() {
     expect(IngredientFilters.canonical('Egg Whites'), 'egg white');
     expect(IngredientFilters.canonical('molasses'), 'molasses');
     expect(IngredientFilters.canonical('cookies'), 'cookie');
-    expect(listOf('Blueberries', IngredientFilters.copyTerm(d, 'blueberries', 'nonveg')), 'Non-veg');
+    expect(listOf('Blueberries', IngredientFilters.copyTerm(d, 'blueberries', 'nonveg')), 'Non-Veg');
     expect(IngredientFilters.existing(['egg'], 'EGGS'), 'egg');
   });
 
