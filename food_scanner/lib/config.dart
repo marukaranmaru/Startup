@@ -20,4 +20,7 @@ class AppConfig {
       !demo && supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
   static const appName = 'Food Scanner';
+
+  /// Where Help & Support > Submit a Query emails go (the user's email app opens with it filled in).
+  static const supportEmail = 'marukaran@gmail.com';
 }

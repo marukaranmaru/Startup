@@ -14,17 +14,18 @@ class AdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 3,
+        length: 4,
         child: Scaffold(
           appBar: AppBar(
             title: const Text('Admin'),
-            bottom: const TabBar(tabs: [
+            bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
               Tab(text: 'Overview'),
               Tab(text: 'Users'),
               Tab(text: 'Submissions'),
+              Tab(text: 'Feedback'),
             ]),
           ),
-          body: const TabBarView(children: [_Overview(), _Users(), _Submissions()]),
+          body: const TabBarView(children: [_Overview(), _Users(), _Submissions(), _Feedback()]),
         ),
       );
 }
@@ -530,4 +531,117 @@ class _SubmissionDetailState extends State<_SubmissionDetail> {
       ]),
     );
   }
+}
+
+
+// ---------------- Feedback: bug reports and support queries ----------------
+
+class _Feedback extends StatefulWidget {
+  const _Feedback();
+
+  @override
+  State<_Feedback> createState() => _FeedbackState();
+}
+
+class _FeedbackState extends State<_Feedback> {
+  /// 'open' / 'fixed' / 'closed' bug reports, or 'queries'.
+  String _view = 'open';
+  int _reload = 0;
+
+  Future<void> _setStatus(Map<String, dynamic> r, String status) async {
+    try {
+      await _db.from('bug_reports').update({'status': status}).eq('id', r['id']);
+      if (mounted) setState(() => _reload++);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not update: $e')));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+          child: Wrap(spacing: 8, children: [
+            for (final (k, label) in const [
+              ('open', 'Open Bugs'),
+              ('fixed', 'Fixed'),
+              ('closed', 'Closed'),
+              ('queries', 'Queries'),
+            ])
+              ChoiceChip(label: Text(label), selected: _view == k, onSelected: (_) => setState(() => _view = k)),
+          ]),
+        ),
+        Expanded(
+          child: _Loader<List<Map<String, dynamic>>>(
+            key: ValueKey('$_view$_reload'),
+            load: () async => (await (_view == 'queries'
+                        ? _db.from('support_queries').select().order('created_at', ascending: false)
+                        : _db
+                            .from('bug_reports')
+                            .select()
+                            .eq('status', _view)
+                            .order('created_at', ascending: false))
+                    .limit(200))
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList(),
+            builder: (context, rows) => rows.isEmpty
+                ? ListView(padding: const EdgeInsets.all(24), children: [
+                    Text(_view == 'queries' ? 'No queries yet.' : 'No $_view bug reports.',
+                        style: TextStyle(color: context.muted)),
+                  ])
+                : ListView.builder(
+                    padding: const EdgeInsets.all(12),
+                    itemCount: rows.length,
+                    itemBuilder: (context, i) {
+                      final r = rows[i];
+                      final who = (r['user_email'] ?? (r['user_id'] == null ? 'guest' : 'signed in')).toString();
+                      if (_view == 'queries') {
+                        return Card(
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          child: ListTile(
+                            leading: const Icon(Icons.mail_outline_rounded),
+                            title: Text((r['subject'] ?? 'Query').toString()),
+                            subtitle: SelectableText('${_date(r['created_at'])} · $who\n${r['message'] ?? ''}'),
+                          ),
+                        );
+                      }
+                      final details = r['details'] is Map ? Map<String, dynamic>.from(r['details']) : const {};
+                      return Card(
+                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(r['screen']?.toString() ?? '-', style: const TextStyle(fontWeight: FontWeight.w800)),
+                            Text('${_date(r['created_at'])} · $who · v${r['app_version'] ?? '?'}',
+                                style: TextStyle(color: context.muted, fontSize: 12)),
+                            const SizedBox(height: 6),
+                            SelectableText((r['description'] ?? '').toString()),
+                            if (details.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              SelectableText(
+                                [for (final e in details.entries) if (e.value != null) '${e.key}: ${e.value}'].join('\n'),
+                                style: TextStyle(color: context.muted, fontSize: 12),
+                              ),
+                            ],
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Wrap(spacing: 4, children: [
+                                for (final st in const ['open', 'fixed', 'closed'])
+                                  if (st != _view)
+                                    TextButton(
+                                      onPressed: () => _setStatus(r, st),
+                                      child: Text('Mark ${st[0].toUpperCase()}${st.substring(1)}'),
+                                    ),
+                              ]),
+                            ),
+                          ]),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ),
+      ]);
 }

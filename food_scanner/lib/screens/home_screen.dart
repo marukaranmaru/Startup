@@ -15,6 +15,8 @@ import 'welcome_screen.dart';
 import 'complete_profile_screen.dart';
 import '../services/shared_lists.dart';
 import '../theme.dart';
+import 'support_screen.dart';
+import '../services/bug_report.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -99,6 +101,60 @@ class _HomeScreenState extends State<HomeScreen> {
   /// No barcode: opens the camera straight away (ingredients, then nutrition facts).
   void _openPhotos() => openLabelScan(context);
 
+  /// The left-side menu (opened with the ☰ button or a swipe from the left edge).
+  Widget _menu(BuildContext context, AppState s) {
+    final t = Theme.of(context).textTheme;
+    void go(Widget page) {
+      Navigator.of(context).pop(); // close the menu
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    }
+
+    Widget item(IconData icon, String label, VoidCallback onTap) =>
+        ListTile(leading: Icon(icon), title: Text(label), onTap: onTap);
+    final name = s.fullName.trim();
+    return Drawer(
+      child: SafeArea(
+        child: ListView(padding: EdgeInsets.zero, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(AppConfig.appName, style: t.titleLarge!.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text(
+                  s.signedIn
+                      ? (name.isEmpty ? (s.email ?? 'Signed in') : name)
+                      : 'Guest: scans stay on this phone',
+                  style: t.bodyMedium!.copyWith(color: context.muted)),
+            ]),
+          ),
+          const Divider(),
+          if (s.signedIn)
+            item(Icons.account_circle_outlined, 'Profile', () => go(const ProfileScreen()))
+          else
+            item(Icons.login_rounded, 'Sign In', () {
+              Navigator.of(context).pop();
+              Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
+            }),
+          item(Icons.tune_rounded, 'Manage Ingredient Rules', () => go(const FiltersScreen())),
+          item(Icons.history_rounded, 'History', () => go(const HistoryScreen())),
+          item(Icons.format_list_bulleted_rounded, 'Food Explorer', () => go(const FoodsScreen())),
+          const Divider(),
+          item(Icons.help_outline_rounded, 'Help & Support', () => go(const SupportScreen())),
+          item(Icons.bug_report_outlined, 'Report a Bug', () {
+            Navigator.of(context).pop();
+            showReportBug(context, screen: 'Home menu');
+          }),
+          item(Icons.info_outline_rounded, 'About Us', () => go(const AboutScreen())),
+          if (s.isAdmin) ...[
+            const Divider(),
+            item(Icons.admin_panel_settings_outlined, 'Admin', () => go(const AdminScreen())),
+          ],
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -111,16 +167,11 @@ class _HomeScreenState extends State<HomeScreen> {
         // Greeting shows the first name with a capital first letter (e.g. "karan" -> "Karan").
         final first = raw.isEmpty ? raw : raw[0].toUpperCase() + raw.substring(1);
         return Scaffold(
+          // Left-side menu (☰): profile, rules, support, about... keeps the top bar short.
+          drawer: _menu(context, s),
           appBar: AppBar(
             title: Text(AppConfig.appName, style: const TextStyle(fontWeight: FontWeight.w800)),
             actions: [
-              if (s.isAdmin)
-                IconButton(
-                  tooltip: 'Admin',
-                  icon: const Icon(Icons.admin_panel_settings_outlined),
-                  onPressed: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const AdminScreen())),
-                ),
               IconButton(
                 tooltip: 'Food Explorer',
                 icon: const Icon(Icons.format_list_bulleted_rounded),
@@ -132,19 +183,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: const Icon(Icons.history_rounded),
                 onPressed: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const HistoryScreen())),
-              ),
-              IconButton(
-                tooltip: s.signedIn ? 'Profile' : 'Sign in',
-                icon: Icon(s.signedIn ? Icons.account_circle_outlined : Icons.login_rounded),
-                onPressed: () {
-                  if (s.signedIn) {
-                    Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => const ProfileScreen()));
-                  } else {
-                    Navigator.of(context).pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
-                  }
-                },
               ),
               const SizedBox(width: 4),
             ],

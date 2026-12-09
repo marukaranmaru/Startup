@@ -5,6 +5,7 @@ import '../services/app_state.dart';
 import '../widgets/score_badge.dart';
 import 'result_screen.dart';
 import '../theme.dart';
+import '../services/bug_report.dart';
 
 class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key});
@@ -22,6 +23,7 @@ class HistoryScreen extends StatelessWidget {
           appBar: AppBar(
             title: const Text('History'),
             actions: [
+              const ReportBugButton(screen: 'History'),
               if (s.history.isNotEmpty)
                 IconButton(
                   tooltip: 'Clear history',

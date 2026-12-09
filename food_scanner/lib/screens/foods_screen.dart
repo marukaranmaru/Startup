@@ -9,6 +9,7 @@ import '../services/scoring.dart';
 import '../widgets/score_badge.dart';
 import 'result_screen.dart';
 import '../theme.dart';
+import '../services/bug_report.dart';
 
 /// Food Explorer: every food in our database (scanned by users or imported from
 /// Open Food Facts), with its score, category and quick facts. Search, browse by
@@ -123,6 +124,7 @@ class _FoodsScreenState extends State<FoodsScreen> {
       appBar: AppBar(
         title: const Text('Food Explorer', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
+          const ReportBugButton(screen: 'Food Explorer'),
           IconButton(
             tooltip: 'Categories',
             icon: const Icon(Icons.category_outlined),

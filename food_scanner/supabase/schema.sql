@@ -869,3 +869,51 @@ select public.link_lists_for(p.id, p.ingredient_filters)
   from public.profiles p
  where p.ingredient_filters is not null
    and not exists (select 1 from public.list_ingredients li where li.user_id = p.id);
+
+-- ---- Bug reports and support queries (safe to re-run) ----
+-- Report a Bug (app bar bug icon on most pages, and Help & Support) and
+-- Help & Support > Submit a Query. Anyone can add; only admins can read
+-- (Admin > Feedback) and change a bug's status.
+create table if not exists public.bug_reports (
+  id           bigint generated always as identity primary key,
+  created_at   timestamptz not null default now(),
+  user_id      uuid references auth.users(id) on delete set null,
+  user_email   text,
+  screen       text not null,          -- page it was sent from, e.g. 'Product page'
+  description  text not null,
+  details      jsonb,                  -- context: barcode, product name, platform...
+  app_version  text,
+  status       text not null default 'open'
+);
+alter table public.bug_reports drop constraint if exists bug_reports_status_check;
+alter table public.bug_reports add constraint bug_reports_status_check
+  check (status in ('open', 'fixed', 'closed'));
+create index if not exists bug_reports_status on public.bug_reports (status, created_at desc);
+alter table public.bug_reports enable row level security;
+drop policy if exists "anyone can report bugs" on public.bug_reports;
+create policy "anyone can report bugs" on public.bug_reports
+  for insert to anon, authenticated
+  with check ((user_id is null or user_id = auth.uid()) and status = 'open');
+drop policy if exists "admins read bugs" on public.bug_reports;
+create policy "admins read bugs" on public.bug_reports
+  for select to authenticated using (public.is_admin());
+drop policy if exists "admins update bugs" on public.bug_reports;
+create policy "admins update bugs" on public.bug_reports
+  for update to authenticated using (public.is_admin()) with check (public.is_admin());
+
+create table if not exists public.support_queries (
+  id          bigint generated always as identity primary key,
+  created_at  timestamptz not null default now(),
+  user_id     uuid references auth.users(id) on delete set null,
+  user_email  text,
+  subject     text,
+  message     text not null
+);
+alter table public.support_queries enable row level security;
+drop policy if exists "anyone can send queries" on public.support_queries;
+create policy "anyone can send queries" on public.support_queries
+  for insert to anon, authenticated
+  with check (user_id is null or user_id = auth.uid());
+drop policy if exists "admins read queries" on public.support_queries;
+create policy "admins read queries" on public.support_queries
+  for select to authenticated using (public.is_admin());

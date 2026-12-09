@@ -6,6 +6,7 @@ import 'complete_profile_screen.dart';
 import 'filters_screen.dart';
 import '../theme.dart';
 import 'welcome_screen.dart';
+import 'support_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -127,6 +128,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
               selected: {AppState.I.themeMode},
               onSelectionChanged: (sel) => AppState.I.setThemeMode(sel.first),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Material(
+            color: context.card,
+            borderRadius: BorderRadius.circular(16),
+            child: ListTile(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              leading: const Icon(Icons.help_outline_rounded),
+              title: const Text('Help & Support', style: TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: const Text('Submit a query, report a bug, about us'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const SupportScreen())),
             ),
           ),
           const SizedBox(height: 28),

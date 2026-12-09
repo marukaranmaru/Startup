@@ -10,6 +10,7 @@ import '../services/ocr.dart';
 import '../widgets/score_badge.dart';
 import 'result_screen.dart';
 import '../theme.dart';
+import '../services/bug_report.dart';
 
 /// For packages without a barcode: photograph the ingredients list (and,
 /// optionally, the nutrition facts and the product itself), check the text the phone read, then score it.
@@ -316,7 +317,19 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: Text(widget.barcode == null ? 'No Barcode' : 'Add This Product')),
+      appBar: AppBar(
+        title: Text(widget.barcode == null ? 'No Barcode' : 'Add This Product'),
+        actions: [
+          ReportBugButton(
+            screen: 'Photo flow (ingredients form)',
+            details: () => {
+              if (widget.barcode != null) 'barcode': widget.barcode,
+              'ingredients_text': _ingredients.text,
+              if ((_ingredientsRaw ?? '').isNotEmpty) 'raw_ingredients_text': _ingredientsRaw,
+            },
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [

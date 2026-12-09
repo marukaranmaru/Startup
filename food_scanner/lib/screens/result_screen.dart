@@ -17,6 +17,7 @@ import '../widgets/score_badge.dart';
 import 'filters_screen.dart';
 import 'label_camera_screen.dart';
 import '../theme.dart';
+import '../services/bug_report.dart';
 
 class ResultScreen extends StatefulWidget {
   final String barcode;
@@ -294,7 +295,19 @@ class _ResultScreenState extends State<ResultScreen> {
     final canAdd = widget.browse && _product != null && _score != null;
     return Scaffold(
       appBar: AppBar(
-          title: Text(widget.fromPhoto ? 'From Your Photos' : widget.browse ? 'Food Details' : 'Result')),
+          title: Text(widget.fromPhoto ? 'From Your Photos' : widget.browse ? 'Food Details' : 'Result'),
+          actions: [
+            ReportBugButton(
+              screen: widget.fromPhoto ? 'Product from photos' : 'Product page',
+              details: () => {
+                'barcode': _product?.code.isNotEmpty == true ? _product!.code : widget.barcode,
+                if (_product != null) 'product_name': _product!.name,
+                if (_score != null) 'score': _score!.score,
+                if (widget.fromPhoto) 'ingredients_text': _product?.raw['ingredients_text'],
+                if ((widget.rawIngredientsText ?? '').isNotEmpty) 'raw_ingredients_text': widget.rawIngredientsText,
+              },
+            ),
+          ]),
       floatingActionButton: canAdd
           ? ListenableBuilder(
               listenable: AppState.I,

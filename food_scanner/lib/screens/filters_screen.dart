@@ -12,6 +12,7 @@ import '../services/shared_lists.dart';
 import '../widgets/mic_button.dart';
 import 'scanner_screen.dart';
 import '../theme.dart';
+import '../services/bug_report.dart';
 
 /// "My ingredient lists": the user's own lists (Non-veg, Egg, Dairy, Vegetarian,
 /// Vegan, Unlisted and any they add). Each ingredient on a product goes into every
@@ -266,6 +267,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
               child: Text('Manage Ingredient Rules'),
             ),
             actions: [
+              const ReportBugButton(screen: 'Manage Ingredient Rules'),
               IconButton(
                 tooltip: 'Import a shared list',
                 icon: const Icon(Icons.download_rounded),

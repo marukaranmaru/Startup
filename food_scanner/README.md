@@ -274,3 +274,14 @@ The ingredient lists page (opened from **My Ingredient Rules** on Home) is title
 The Home floating button for the no-barcode photo flow is labelled **Scan Ingredients** (was *No barcode*); it sits just above **Scan** and opens the label camera as before.
 
 **Enter Product Name step (photo flow):** after the ingredients, nutrition and product photos, the *Enter Product Name (optional)* box (buttons **Skip**, which goes on without a name, and **Check how healthy it is**, which uses the name typed; both open the result) also shows an **Ingredients** section: the ingredients read from the photo, sorted into the user's **ingredient rule lists** (same coloured groups as on the product page; tap one for its description). Any **Alert** list the ingredients break shows its red banner on top and the phone buzzes once (the result page then doesn't buzz again; `ResultScreen.alertBuzzed`). A **Raw Ingredient Text** link under the groups opens the text exactly as the phone read it from the ingredients photo (selectable, so it can be copied). The same link is in the **Ingredients** section of the result page for products from photos (`ResultScreen.rawIngredientsText`); admins also see it in the submission review. It shows *Reading the ingredients…* until the photo has been read, then fills in by itself (`_askName` in `lib/screens/label_scan_screen.dart`, using `GroupedIngredients` from `result_screen.dart`).
+
+## Menu, Help & Support, bug reports
+
+**Home menu (☰, top left, or swipe from the left edge):** Profile (or Sign In for guests), Manage Ingredient Rules, History, Food Explorer, then Help & Support, Report a Bug, About Us, and Admin for admins. The Home top bar keeps only Food Explorer and History; Admin and Profile moved into the menu.
+
+**Help & Support** (`lib/screens/support_screen.dart`, from the menu and from Profile): **Submit a Query** (subject + message; saved to the `support_queries` table, then the phone's email app opens addressed to `AppConfig.supportEmail` with it filled in, ready to send), **Report a Bug**, **About Us** (what the app does, data from Open Food Facts and user submissions, not medical advice), the contact email and app version.
+
+**Report a Bug** (`lib/services/bug_report.dart`): a bug icon in the top bar of the product page, Food Explorer, History, Manage Ingredient Rules and the photo (No Barcode) form, plus the menu and Help & Support. The user describes the problem; it's saved to the `bug_reports` table with the page it came from and context (barcode, product name, score, ingredient text, raw text read from the photo, platform, app version). Guests can report too.
+
+**Admin > Feedback** tab: open / fixed / closed bug reports (buttons to change the status) and support queries. Both tables are insert-only for users; only admins can read them (`supabase/schema.sql`, applied to the food-scanner project).
+
