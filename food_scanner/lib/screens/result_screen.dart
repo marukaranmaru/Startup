@@ -684,7 +684,8 @@ class _ResultScreenState extends State<ResultScreen> {
             _AlertBanner(list: f, items: items, onClose: () => setState(() => _closedAlerts.add(f.id))),
         // Header
         _Card(
-          child: Row(children: [
+          child: Column(children: [
+          Row(children: [
             ProductThumb(url: p.imageUrl, size: 76),
             const SizedBox(width: 14),
             Expanded(
@@ -699,6 +700,12 @@ class _ResultScreenState extends State<ResultScreen> {
               ]),
             ),
             ScoreRing(score: s.score, size: 84),
+          ]),
+          // Compact score breakdown, kept inside the product card (no separate tile).
+          const SizedBox(height: 10),
+          _Bar(label: 'Nutrition (60%)', value: s.nutrition),
+          _Bar(label: 'Additives (30%)', value: s.additivesScore),
+          _Bar(label: 'Organic (10%)', value: s.organic ? 100 : 0),
           ]),
         ),
         // Products from the user's photos (No barcode): product, then Nutrition facts, then Ingredients,
@@ -877,6 +884,34 @@ class _Bullet extends StatelessWidget {
           Expanded(child: Text(text, style: const TextStyle(height: 1.35))),
         ]),
       );
+}
+
+class _Bar extends StatelessWidget {
+  final String label;
+  final int value;
+  const _Bar({required this.label, required this.value});
+  @override
+  Widget build(BuildContext context) {
+    final c = HealthScore.colorFor(value);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(children: [
+        SizedBox(width: 110, child: Text(label, style: TextStyle(fontSize: 12, color: context.muted))),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: value / 100,
+              minHeight: 6,
+              backgroundColor: c.withValues(alpha: 0.15),
+              valueColor: AlwaysStoppedAnimation(c),
+            ),
+          ),
+        ),
+        SizedBox(width: 30, child: Text('$value', textAlign: TextAlign.right, style: const TextStyle(fontSize: 12))),
+      ]),
+    );
+  }
 }
 
 class _NutrientHeader extends StatelessWidget {
