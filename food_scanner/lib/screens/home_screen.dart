@@ -169,7 +169,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Row(children: [
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('Scan a Product',
+                          Text('Scan Product',
                               style: t.titleLarge!.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 6),
                           Text('Point your camera at the barcode',
