@@ -745,24 +745,32 @@ class _ResultScreenState extends State<ResultScreen> {
               if (s.additives.any((a) => a.risk == r)) ...[
                 Padding(
                   padding: const EdgeInsets.only(top: 6, bottom: 2),
-                  child: Row(children: [
-                    Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(color: _AdditiveRow.colorFor(r), shape: BoxShape.circle)),
-                    const SizedBox(width: 8),
-                    Text('${r.label} (${s.additives.where((a) => a.risk == r).length})',
-                        style: TextStyle(fontWeight: FontWeight.w700, color: _AdditiveRow.colorFor(r))),
-                  ]),
+                  // Tap the level name to see what it means (keeps the page short: no legend).
+                  child: Tooltip(
+                    message: '${r.label}: ${r.meaning}',
+                    triggerMode: TooltipTriggerMode.tap,
+                    showDuration: const Duration(seconds: 5),
+                    preferBelow: false,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(color: _AdditiveRow.colorFor(r), shape: BoxShape.circle)),
+                      const SizedBox(width: 8),
+                      Text('${r.label} (${s.additives.where((a) => a.risk == r).length})',
+                          style: TextStyle(fontWeight: FontWeight.w700, color: _AdditiveRow.colorFor(r))),
+                      const SizedBox(width: 4),
+                      Icon(Icons.info_outline_rounded, size: 15, color: _AdditiveRow.colorFor(r)),
+                    ]),
+                  ),
                 ),
                 for (final a in s.additives.where((a) => a.risk == r)) _AdditiveRow(a),
               ],
             Padding(
               padding: EdgeInsets.only(top: 4),
-              child: Text('Tap an additive to set your own concern level.',
+              child: Text('Tap a level to see what it means. Tap an additive to set your own level.',
                   style: TextStyle(color: context.faint, fontSize: 12)),
             ),
-            const _RiskLegend(),
           ],
         ]),
         _Section(title: 'Ingredients', children: [
@@ -1001,27 +1009,6 @@ class _AdditiveRow extends StatelessWidget {
       ),
     );
   }
-}
-
-/// What the concern levels mean, shown under the additive list.
-class _RiskLegend extends StatelessWidget {
-  const _RiskLegend();
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          for (final r in Risk.values)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: Text.rich(TextSpan(children: [
-                TextSpan(
-                    text: '${r.label}: ',
-                    style: TextStyle(color: _AdditiveRow.colorFor(r), fontWeight: FontWeight.w600, fontSize: 12)),
-                TextSpan(text: r.meaning, style: TextStyle(color: context.muted, fontSize: 12)),
-              ])),
-            ),
-        ]),
-      );
 }
 
 /// Banner for an Alert list the product breaks, at the top of the result:
