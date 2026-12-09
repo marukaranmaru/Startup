@@ -58,11 +58,16 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     if (i == null && n == null) return;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await Future.wait([
+      final reading = Future.wait([
         if (i != null) _readIngredientsFrom(() async => (i, await Ocr.read(i))),
         if (n != null) _readNutritionFrom(() async => (n, await Ocr.read(n))),
       ]);
-      if (!mounted || !widget.autoSubmit) return;
+      if (!widget.autoSubmit) return;
+      // While the photos are read in the background, ask for the product's name (optional).
+      final name = await _askName();
+      if (name != null) _name.text = name;
+      await reading;
+      if (!mounted) return;
       if (_ingredients.text.trim().isEmpty && (_nutrition?.isEmpty ?? true)) {
         setState(() => _autoFailed = true);
         return;
@@ -157,6 +162,29 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     _contains = LabelReader.extractContains(label);
     _setNutrition(LabelReader.parseNutrition('Nutrition Facts\nServing size 2 bars (42g)\nCalories 190\n'
         'Total Fat 7g\nSaturated Fat 1g\nSodium 180mg\nDietary Fiber 2g\nTotal Sugars 11g\nProtein 3g'));
+  }
+
+  /// "Enter product name" prompt shown after the photos (auto-submit). Skip leaves it empty.
+  Future<String?> _askName() {
+    final c = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Enter product name'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(hintText: 'e.g. Granola bar (optional)'),
+          onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(null), child: const Text('Skip')),
+          FilledButton(onPressed: () => Navigator.of(ctx).pop(c.text.trim()), child: const Text('Continue')),
+        ],
+      ),
+    );
   }
 
   /// [replace]: swap this page for the result (auto-submit), so Back goes to where the scan started.
