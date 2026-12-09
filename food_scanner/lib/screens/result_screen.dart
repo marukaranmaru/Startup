@@ -28,7 +28,9 @@ class ResultScreen extends StatefulWidget {
   /// A product read from photos of its label (no barcode): shown as is,
   /// not looked up, not saved to the catalogue or history.
   final Product? product;
-  const ResultScreen({super.key, required this.barcode, this.browse = false, this.product});
+  /// The photo flow already buzzed for Alert lists on the Enter Product Name step: don't buzz again.
+  final bool alertBuzzed;
+  const ResultScreen({super.key, required this.barcode, this.browse = false, this.product, this.alertBuzzed = false});
 
   bool get fromPhoto => product != null;
 
@@ -232,8 +234,8 @@ class _ResultScreenState extends State<ResultScreen> {
         _loading = false;
       });
       // A clear double buzz when the product has something from an Alert list.
-      if (IngredientFilters.alertsFor(p.listItems, AppState.I.filters).isNotEmpty) {
-        _alertVibrate();
+      if (!widget.alertBuzzed && IngredientFilters.alertsFor(p.listItems, AppState.I.filters).isNotEmpty) {
+        alertVibrate();
       }
       if (!widget.browse && !widget.fromPhoto) {
         if (saved != null) {
@@ -402,18 +404,6 @@ class _ResultScreenState extends State<ResultScreen> {
           const SizedBox(width: 8),
           OutlinedButton(onPressed: () => _comparePrices(p), child: const Text('Compare prices')),
         ]);
-  }
-
-  /// Alert lists: buzz-pause-buzz (about 1 second) with the phone's vibration motor.
-  /// HapticFeedback alone is a tiny tick that many phones skip when touch vibration is off.
-  Future<void> _alertVibrate() async {
-    try {
-      if (await Vibration.hasVibrator() == true) {
-        await Vibration.vibrate(pattern: [0, 400, 200, 400]);
-        return;
-      }
-    } catch (_) {}
-    HapticFeedback.heavyImpact();
   }
 
   /// Prices at many stores from Google Shopping (SerpApi free plan), best match first, then cheapest.
@@ -716,7 +706,7 @@ class _ResultScreenState extends State<ResultScreen> {
         // Alert lists (My Ingredient Rules) this product breaks, at the very top.
         for (final (f, items) in alerts)
           if (!_closedAlerts.contains(f.id))
-            _AlertBanner(list: f, items: items, onClose: () => setState(() => _closedAlerts.add(f.id))),
+            AlertBanner(list: f, items: items, onClose: () => setState(() => _closedAlerts.add(f.id))),
         // Header
         _Card(
           child: Column(children: [
@@ -860,6 +850,18 @@ String _whyBetter(Product current, Product alt) {
   if (af != null && af - (cf ?? 0) >= 2) reasons.add('more fibre');
   final parts = [if (alt.brand.isNotEmpty) alt.brand, if (reasons.isNotEmpty) reasons.take(3).join(', ')];
   return parts.join(' · ');
+}
+
+/// Alert lists: buzz-pause-buzz (about 1 second) with the phone's vibration motor.
+/// HapticFeedback alone is a tiny tick that many phones skip when touch vibration is off.
+Future<void> alertVibrate() async {
+  try {
+    if (await Vibration.hasVibrator() == true) {
+      await Vibration.vibrate(pattern: [0, 400, 200, 400]);
+      return;
+    }
+  } catch (_) {}
+  HapticFeedback.heavyImpact();
 }
 
 class _Card extends StatelessWidget {
@@ -1049,11 +1051,13 @@ class _AdditiveRow extends StatelessWidget {
 /// Banner for an Alert list the product breaks, at the top of the result:
 /// a solid header in the list's colour ("Contains 2 from Don't buy"), then the
 /// matching ingredients as chips (tap one to see what it is).
-class _AlertBanner extends StatelessWidget {
+/// Banner for an Alert list the product breaks (result page and the photo flow's name step).
+class AlertBanner extends StatelessWidget {
   final IngredientFilter list;
   final List<IngredientMatch> items;
-  final VoidCallback onClose;
-  const _AlertBanner({required this.list, required this.items, required this.onClose});
+  /// Null hides the close button.
+  final VoidCallback? onClose;
+  const AlertBanner({super.key, required this.list, required this.items, this.onClose});
 
   @override
   Widget build(BuildContext context) {
@@ -1094,12 +1098,13 @@ class _AlertBanner extends StatelessWidget {
                       style: TextStyle(fontSize: 12.5, color: onC.withValues(alpha: 0.85))),
                 ]),
               ),
-              IconButton(
-                tooltip: 'Close',
-                visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.close_rounded, color: onC),
-                onPressed: onClose,
-              ),
+              if (onClose != null)
+                IconButton(
+                  tooltip: 'Close',
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(Icons.close_rounded, color: onC),
+                  onPressed: onClose,
+                ),
             ]),
           ),
           Container(

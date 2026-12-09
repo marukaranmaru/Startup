@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../config.dart';
 import '../services/app_state.dart';
+import '../services/ingredient_filters.dart';
 import '../services/product_submission.dart';
 import '../services/label_reader.dart';
 import '../services/ocr.dart';
@@ -53,6 +54,8 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
   bool _autoFailed = false;
   /// Bumped when the ingredients photo has been read, so the Enter Product Name step updates.
   final _readTick = ValueNotifier<int>(0);
+  /// Buzzed for Alert lists on the name step, so the result page doesn't buzz again.
+  bool _buzzed = false;
 
   @override
   void initState() {
@@ -209,7 +212,26 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
                     return Text('No ingredients could be read from the photo.', style: TextStyle(color: ctx.muted));
                   }
                   final items = LabelReader.buildProduct(name: '', ingredients: text, contains: _contains).listItems;
-                  return GroupedIngredients(items);
+                  // Alert lists this product breaks: banner on top, and the phone buzzes once.
+                  final alerts = IngredientFilters.alertsFor(items, AppState.I.filters);
+                  if (alerts.isNotEmpty && !_buzzed) {
+                    _buzzed = true;
+                    alertVibrate();
+                  }
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    for (final (f, hits) in alerts) AlertBanner(list: f, items: hits),
+                    GroupedIngredients(items),
+                    // Link to the text exactly as the phone read it from the photo.
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                        onPressed: () => _showRawText(ctx),
+                        icon: const Icon(Icons.notes_rounded, size: 18),
+                        label: const Text('Raw Ingredient Text'),
+                      ),
+                    ),
+                  ]);
                 },
               ),
             ]),
@@ -219,6 +241,19 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
           TextButton(onPressed: () => Navigator.of(ctx).pop(null), child: const Text('Skip')),
           FilledButton(onPressed: () => Navigator.of(ctx).pop(c.text.trim()), child: const Text('Check how healthy it is')),
         ],
+      ),
+    );
+  }
+
+  /// The ingredients photo's text exactly as the phone read it (before cleaning up).
+  void _showRawText(BuildContext ctx) {
+    final raw = (_ingredientsRaw ?? '').trim().isNotEmpty ? _ingredientsRaw!.trim() : _ingredients.text.trim();
+    showDialog<void>(
+      context: ctx,
+      builder: (c) => AlertDialog(
+        title: const Text('Raw Ingredient Text'),
+        content: SingleChildScrollView(child: SelectableText(raw.isEmpty ? 'No text was read from the photo.' : raw)),
+        actions: [TextButton(onPressed: () => Navigator.of(c).pop(), child: const Text('Close'))],
       ),
     );
   }
@@ -258,7 +293,8 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
         servingGrams: grams,
       );
     }
-    final route = MaterialPageRoute(builder: (_) => ResultScreen(barcode: widget.barcode ?? '', product: product));
+    final route = MaterialPageRoute(
+        builder: (_) => ResultScreen(barcode: widget.barcode ?? '', product: product, alertBuzzed: _buzzed));
     if (replace) {
       Navigator.of(context).pushReplacement(route);
     } else {
