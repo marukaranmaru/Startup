@@ -86,7 +86,7 @@ class AlertLevel {
         alert => 'A banner at the top of the result and a vibration, plus the ingredients highlighted. '
             'For allergies and things you never want to buy.',
         silent => 'Nothing shows when you scan. Keep the list for reference only.',
-        _ => 'The ingredients are coloured in this list on the result. No banner or vibration.',
+        _ => 'The ingredients are shown in bold, in this list\'s colour, on the result. No banner or vibration.',
       };
 }
 
