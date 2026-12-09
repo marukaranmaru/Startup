@@ -128,7 +128,7 @@ class _ResultScreenState extends State<ResultScreen> {
     final text = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Ingredients read'),
+        title: const Text('Ingredients Read'),
         content: TextField(
           controller: ctrl,
           minLines: 4,
@@ -290,7 +290,7 @@ class _ResultScreenState extends State<ResultScreen> {
     final canAdd = widget.browse && _product != null && _score != null;
     return Scaffold(
       appBar: AppBar(
-          title: Text(widget.fromPhoto ? 'From your photos' : widget.browse ? 'Food details' : 'Result')),
+          title: Text(widget.fromPhoto ? 'From Your Photos' : widget.browse ? 'Food Details' : 'Result')),
       floatingActionButton: canAdd
           ? ListenableBuilder(
               listenable: AppState.I,
@@ -440,7 +440,7 @@ class _ResultScreenState extends State<ResultScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Prices at other stores', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                const Text('Prices at Other Stores', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                 Text(sub, style: TextStyle(color: context.muted, fontSize: 13)),
               ]),
             ),
@@ -600,7 +600,7 @@ class _ResultScreenState extends State<ResultScreen> {
         child: ListView(shrinkWrap: true, children: [
           const Padding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
-            child: Text('Compare prices', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            child: Text('Compare Prices', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -608,7 +608,7 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.location_on_outlined),
-            title: Text(zip.isEmpty ? 'Set your ZIP code for Kroger prices' : 'Kroger prices near $zip'),
+            title: Text(zip.isEmpty ? 'Set your ZIP code for Kroger prices' : 'Kroger Prices Near $zip'),
             subtitle: zip.isEmpty ? const Text('Without it, a reference store is used.') : null,
             trailing: const Text('Change'),
             onTap: () => Navigator.of(context).pop('zip'),
@@ -671,7 +671,7 @@ class _ResultScreenState extends State<ResultScreen> {
             final hasServing = s.nutrients.any((n) => n.perServing != null);
             final serving = hasServing && _perServing;
             final per100 = p.isBeverage ? 'Per 100 ml' : 'Per 100 g';
-            return _Section(title: 'Nutrition facts', children: [
+            return _Section(title: 'Nutrition Facts', children: [
               if (hasServing)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -800,7 +800,7 @@ class _ResultScreenState extends State<ResultScreen> {
         ]),
         if (!widget.fromPhoto) _pricesCard(p),
         if (!widget.fromPhoto)
-        _Section(title: 'Healthier alternatives', children: [
+        _Section(title: 'Healthier Alternatives', children: [
           if (_altsLoading)
             Padding(
               padding: EdgeInsets.symmetric(vertical: 6),

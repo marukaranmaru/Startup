@@ -171,7 +171,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('Enter product name'),
+        title: const Text('Enter Product Name'),
         content: TextField(
           controller: c,
           autofocus: true,
@@ -238,7 +238,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     if (widget.autoSubmit && !_autoFailed) {
       // Photos from the camera are being read; the result opens by itself.
       return Scaffold(
-        appBar: AppBar(title: Text(widget.barcode == null ? 'No barcode' : 'Add this product')),
+        appBar: AppBar(title: Text(widget.barcode == null ? 'No Barcode' : 'Add This Product')),
         body: Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const CircularProgressIndicator(),
@@ -251,7 +251,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
       );
     }
     return Scaffold(
-      appBar: AppBar(title: Text(widget.barcode == null ? 'No barcode' : 'Add this product')),
+      appBar: AppBar(title: Text(widget.barcode == null ? 'No Barcode' : 'Add This Product')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
@@ -293,7 +293,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
           const SizedBox(height: 14),
           _Step(
             number: 2,
-            title: 'Nutrition facts (optional)',
+            title: 'Nutrition Facts (optional)',
             busy: _readingNutrition,
             onCamera: Ocr.available ? () => _readNutrition(ImageSource.camera) : null,
             onGallery: Ocr.available ? () => _readNutrition(ImageSource.gallery) : null,
@@ -328,7 +328,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
           const SizedBox(height: 14),
           _Step(
             number: 3,
-            title: 'Product photo (optional)',
+            title: 'Product Photo (optional)',
             busy: false,
             onCamera: Ocr.available ? () => _pickProductPhoto(ImageSource.camera) : null,
             onGallery: Ocr.available ? () => _pickProductPhoto(ImageSource.gallery) : null,

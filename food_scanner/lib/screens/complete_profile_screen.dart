@@ -119,7 +119,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
           child: Form(
             key: _form,
             child: ListView(padding: const EdgeInsets.fromLTRB(24, 8, 24, 24), children: [
-              Text('Finish your profile', style: t.headlineSmall!.copyWith(fontWeight: FontWeight.w800)),
+              Text('Finish Your Profile', style: t.headlineSmall!.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Text('Check your name and add a phone number if you like (optional).${AppState.I.email == null ? '' : ' Signed in as ${AppState.I.email}.'}',
                   style: t.bodyLarge!.copyWith(color: context.muted)),

@@ -78,7 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final code = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Type a barcode'),
+        title: const Text('Type a Barcode'),
         content: TextField(
           controller: _code,
           autofocus: true,
@@ -107,7 +107,9 @@ class _HomeScreenState extends State<HomeScreen> {
       listenable: AppState.I,
       builder: (context, _) {
         final s = AppState.I;
-        final first = s.fullName.trim().split(' ').first;
+        final raw = s.fullName.trim().split(' ').first;
+        // Greeting shows the first name with a capital first letter (e.g. "karan" -> "Karan").
+        final first = raw.isEmpty ? raw : raw[0].toUpperCase() + raw.substring(1);
         return Scaffold(
           appBar: AppBar(
             title: Text(AppConfig.appName, style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -167,7 +169,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Row(children: [
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('Scan a product',
+                          Text('Scan a Product',
                               style: t.titleLarge!.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 6),
                           Text('Point your camera at the barcode',
@@ -319,7 +321,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 26),
               Row(children: [
-                Text('Recent scans', style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
+                Text('Recent Scans', style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
                 const Spacer(),
                 if (s.history.isNotEmpty)
                   TextButton(

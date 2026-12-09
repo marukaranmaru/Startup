@@ -52,7 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await showDialog<void>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('Check your email'),
+          title: const Text('Check Your Email'),
           content: Text('We sent a confirmation link to ${_email.text.trim()}. '
               'Open it, then come back and sign in.'),
           actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],

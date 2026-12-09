@@ -495,7 +495,7 @@ class _SubmissionDetailState extends State<_SubmissionDetail> {
           ),
           const SizedBox(height: 14),
         ],
-        const Text('Product details', style: TextStyle(fontWeight: FontWeight.w800)),
+        const Text('Product Details', style: TextStyle(fontWeight: FontWeight.w800)),
         field(_ingredients, 'Ingredients (required)', lines: 3),
         field(_name, 'Product name (optional)'),
         field(_brand, 'Brand (optional)'),

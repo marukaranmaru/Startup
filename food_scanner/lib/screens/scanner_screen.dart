@@ -57,7 +57,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
-        title: Text(widget.listQr ? 'Scan list QR code' : 'Scan barcode'),
+        title: Text(widget.listQr ? 'Scan List QR Code' : 'Scan Barcode'),
         actions: [
           IconButton(
             tooltip: 'Torch',

@@ -36,7 +36,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
   void _setQuery(String q) => setState(() => _query = q);
 
   Future<void> _add(BuildContext context) async {
-    final name = await _askText(context, title: 'New list', label: 'List name', hint: 'e.g. Onion & garlic');
+    final name = await _askText(context, title: 'New List', label: 'List name', hint: 'e.g. Onion & garlic');
     if (name == null || name.trim().isEmpty) return;
     final list = AppState.I.filters;
     final f = IngredientFilters.newList(list, name);
@@ -178,7 +178,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setLocal) => AlertDialog(
-          title: const Text('Reset lists'),
+          title: const Text('Reset Lists'),
           content: SizedBox(
             width: double.maxFinite,
             child: ListView(shrinkWrap: true, children: [
@@ -299,7 +299,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 child: ListTile(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   leading: const Icon(Icons.library_add_outlined, color: Color(0xFF1E9E4A)),
-                  title: const Text('Add ready-made lists', style: TextStyle(fontWeight: FontWeight.w700)),
+                  title: const Text('Add Ready-Made Lists', style: TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: const Text('Allergies (milk, eggs, peanuts...), halal, Jain, gluten and more'),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context)
@@ -360,7 +360,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
             },
             footer: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const SizedBox(height: 20),
-              const Text('My additive levels', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const Text('My Additive Levels', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               const SizedBox(height: 4),
               Text(
                 AppState.I.additiveLevels.isEmpty
@@ -557,7 +557,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
 
   Future<void> _rename() async {
     final f = _f!;
-    final name = await _askText(context, title: 'Rename list', label: 'List name', initial: f.name);
+    final name = await _askText(context, title: 'Rename List', label: 'List name', initial: f.name);
     if (name == null || name.trim().isEmpty || name.trim() == f.name) return;
     // Renaming one of the app's lists (except Unlisted) makes it the user's own list,
     // with a new id. The app's original can then be brought back with Reset lists
@@ -961,7 +961,7 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
                   value: newId,
                   groupValue: choice,
                   secondary: const Icon(Icons.add_rounded),
-                  title: const Text('New list'),
+                  title: const Text('New List'),
                   onChanged: (v) => setSheet(() => choice = v!),
                 ),
               ]),
@@ -1024,7 +1024,7 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
                 CheckboxListTile(
                   controlAffinity: ListTileControlAffinity.leading,
                   secondary: const Icon(Icons.add_rounded),
-                  title: const Text('New list'),
+                  title: const Text('New List'),
                   value: picked.contains(newId),
                   onChanged: (on) => setSheet(() => on == true ? picked.add(newId) : picked.remove(newId)),
                 ),
@@ -1051,7 +1051,7 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
   final toIds = <String>[];
   for (final id in targets) {
     if (id == newId) {
-      final name = await _askText(context, title: 'New list', label: 'List name', hint: 'e.g. Avoid');
+      final name = await _askText(context, title: 'New List', label: 'List name', hint: 'e.g. Avoid');
       if (name == null || name.trim().isEmpty || !context.mounted) return false;
       final f = IngredientFilters.newList(filters, name);
       filters = IngredientFilters.withList(filters, f);
@@ -1128,7 +1128,7 @@ Future<void> showImportListDialog(BuildContext context) async {
   final result = await showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Import a shared list'),
+      title: const Text('Import a Shared List'),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         Text('Enter the 6-character code someone shared with you, or scan their QR code.',
             style: TextStyle(color: context.muted)),
@@ -1256,7 +1256,7 @@ class ListTemplatesScreen extends StatelessWidget {
         final mine = AppState.I.filters;
         final allergyLeft = ListTemplates.inGroup(ListTemplates.allergies).where((t) => !t.addedIn(mine)).length;
         return Scaffold(
-          appBar: AppBar(title: const Text('Ready-made lists')),
+          appBar: AppBar(title: const Text('Ready-Made Lists')),
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
             children: [
