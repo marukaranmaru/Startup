@@ -80,7 +80,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
             children: [
-              Text(_signUp ? 'Create your account' : 'Welcome back',
+              Text(_signUp ? 'Create Your Account' : 'Welcome Back',
                   style: t.headlineSmall!.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               Text(

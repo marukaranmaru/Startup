@@ -30,7 +30,7 @@ class HistoryScreen extends StatelessWidget {
                     final ok = await showDialog<bool>(
                       context: context,
                       builder: (c) => AlertDialog(
-                        title: const Text('Clear history?'),
+                        title: const Text('Clear History?'),
                         content: const Text('This removes all your saved scans.'),
                         actions: [
                           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),

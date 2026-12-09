@@ -608,7 +608,7 @@ class _ResultScreenState extends State<ResultScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.location_on_outlined),
-            title: Text(zip.isEmpty ? 'Set your ZIP code for Kroger prices' : 'Kroger Prices Near $zip'),
+            title: Text(zip.isEmpty ? 'Set Your ZIP Code for Kroger Prices' : 'Kroger Prices Near $zip'),
             subtitle: zip.isEmpty ? const Text('Without it, a reference store is used.') : null,
             trailing: const Text('Change'),
             onTap: () => Navigator.of(context).pop('zip'),

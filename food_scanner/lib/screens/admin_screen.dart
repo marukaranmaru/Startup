@@ -109,8 +109,8 @@ class _Overview extends StatelessWidget {
                 const TableRow(children: [
                   _Cell('Day', bold: true),
                   _Cell('Sign-ups', bold: true),
-                  _Cell('History scans', bold: true),
-                  _Cell('No barcode', bold: true),
+                  _Cell('History Scans', bold: true),
+                  _Cell('No Barcode', bold: true),
                 ]),
                 for (final d in days.reversed)
                   TableRow(children: [

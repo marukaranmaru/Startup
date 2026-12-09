@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'list_templates.dart';
+
 /// One of the user's ingredient lists, e.g. "Non-veg" with beef, chicken, gelatin...
 /// Each user has their own copy: moving "egg" from Egg to Vegetarian only changes theirs.
 class IngredientFilter {
@@ -115,7 +117,7 @@ class IngredientFilters {
   ];
 
   static List<IngredientFilter> defaults() => const [
-        IngredientFilter(id: 'nonveg', name: 'Non-veg', color: 0xFFE0453A, terms: [
+        IngredientFilter(id: 'nonveg', name: 'Non-Veg', color: 0xFFE0453A, terms: [
           'meat', 'beef', 'pork', 'chicken', 'turkey', 'duck', 'lamb', 'mutton', 'goat', 'veal',
           'venison', 'bacon', 'ham', 'sausage', 'pepperoni', 'salami', 'prosciutto', 'chorizo',
           'jerky', 'fish', 'tuna', 'salmon', 'cod', 'anchovy', 'anchovies', 'sardine', 'mackerel',
@@ -175,7 +177,27 @@ class IngredientFilters {
   /// Keeps the user's order. Lists saved before Unlisted existed had Vegan as the
   /// catch-all: it becomes a normal list (their words plus the known vegan
   /// ingredients), and Unlisted is added at the end if missing.
-  static List<IngredientFilter> normalise(List<IngredientFilter> list) {
+  /// Title Case names for app and template lists saved before the rename
+  /// (e.g. "Non-veg" -> "Non-Veg", "Tree nuts" -> "Tree Nuts"). Only an exact
+  /// match ignoring case is changed, so the user's own names stay as typed.
+  static IngredientFilter _canonicalName(IngredientFilter f) {
+    final key = f.name.trim().toLowerCase();
+    String? name;
+    for (final d in defaults()) {
+      if (d.id == f.id && d.name.toLowerCase() == key) name = d.name;
+    }
+    if (name == null && !f.builtIn) {
+      for (final t in ListTemplates.all) {
+        if (t.name.toLowerCase() == key) name = t.name;
+      }
+    }
+    if (name == null || name == f.name) return f;
+    return IngredientFilter(
+        id: f.id, name: name, color: f.color, terms: f.terms, catchAll: f.catchAll, alertLevel: f.alertLevel);
+  }
+
+  static List<IngredientFilter> normalise(List<IngredientFilter> input) {
+    final list = [for (final f in input) _canonicalName(f)];
     final out = [
       for (final f in list)
         if (f.catchAll && f.id != unlistedId)

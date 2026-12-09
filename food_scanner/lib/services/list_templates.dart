@@ -26,9 +26,9 @@ class ListTemplate {
 }
 
 class ListTemplates {
-  static const allergies = 'Allergies (the 9 major US allergens)';
-  static const faith = 'Religion & diet';
-  static const health = 'Health & lifestyle';
+  static const allergies = 'Allergies (the 9 Major US Allergens)';
+  static const faith = 'Religion & Diet';
+  static const health = 'Health & Lifestyle';
   static const groups = [allergies, faith, health];
 
   static List<ListTemplate> inGroup(String g) => [for (final t in all) if (t.group == g) t];
@@ -56,7 +56,7 @@ class ListTemplates {
       'shellfish', 'shrimp', 'prawn', 'crab', 'lobster', 'crayfish', 'crawfish', 'krill', 'oyster', 'clam',
       'mussel', 'scallop', 'squid', 'calamari', 'octopus', 'oyster sauce', 'glucosamine',
     ], group: allergies),
-    ListTemplate('Tree nuts', 'Tree nut allergy. Always check the label\'s "Contains" line too.', 0xFF546E7A, [
+    ListTemplate('Tree Nuts', 'Tree nut allergy. Always check the label\'s "Contains" line too.', 0xFF546E7A, [
       'almond', 'cashew', 'walnut', 'pecan', 'pistachio', 'hazelnut', 'filbert', 'macadamia', 'brazil nut',
       'pine nut', 'chestnut', 'nut butter', 'nut oil', 'praline', 'marzipan', 'nougat', 'gianduja',
       'almond milk', 'cashew milk',
@@ -86,7 +86,7 @@ class ListTemplates {
       'bulgur', 'couscous', 'seitan', 'wheat gluten', 'vital wheat gluten', 'gluten', 'graham flour',
       'bread crumbs', 'breadcrumbs', 'brewer\'s yeast', 'wheat starch', 'oats',
     ]),
-    ListTemplate('Not halal', 'Pork, alcohol, blood and animal ingredients that are often not halal (gelatin, rennet, enzymes).', 0xFF00897B, group: faith, [
+    ListTemplate('Not Halal', 'Pork, alcohol, blood and animal ingredients that are often not halal (gelatin, rennet, enzymes).', 0xFF00897B, group: faith, [
       'pork', 'bacon', 'ham', 'lard', 'pepperoni', 'salami', 'prosciutto', 'chorizo', 'pancetta',
       'gelatin', 'gelatine', 'alcohol', 'ethanol', 'wine', 'beer', 'rum', 'brandy', 'whiskey', 'bourbon',
       'liqueur', 'sherry', 'mirin', 'vanilla extract', 'carmine', 'cochineal', 'rennet', 'animal rennet',
@@ -98,20 +98,20 @@ class ListTemplates {
       'radish', 'turnip', 'ginger', 'turmeric root', 'yam', 'cassava', 'tapioca', 'mushroom', 'yeast',
       'alcohol', 'wine', 'rennet', 'carmine',
     ]),
-    ListTemplate('Onion & garlic', 'For satvik, Jain-style or low-FODMAP cooking.', 0xFFD81B60, group: faith, [
+    ListTemplate('Onion & Garlic', 'For satvik, Jain-style or low-FODMAP cooking.', 0xFFD81B60, group: faith, [
       'onion', 'onion powder', 'garlic', 'garlic powder', 'shallot', 'leek', 'scallion', 'green onion',
       'chives', 'asafoetida',
     ]),
-    ListTemplate('Artificial colours', 'Synthetic food dyes.', 0xFFE0453A, [
+    ListTemplate('Artificial Colours', 'Synthetic food dyes.', 0xFFE0453A, [
       'red 40', 'red 3', 'yellow 5', 'yellow 6', 'blue 1', 'blue 2', 'green 3', 'allura red', 'tartrazine',
       'sunset yellow', 'brilliant blue', 'indigo carmine', 'erythrosine', 'fd&c', 'artificial color',
       'artificial colour', 'caramel color',
     ]),
-    ListTemplate('Artificial sweeteners', 'Low- and no-calorie sweeteners.', 0xFF3B82F6, [
+    ListTemplate('Artificial Sweeteners', 'Low- and no-calorie sweeteners.', 0xFF3B82F6, [
       'aspartame', 'sucralose', 'acesulfame', 'acesulfame potassium', 'saccharin', 'neotame', 'advantame',
       'cyclamate', 'sorbitol', 'maltitol', 'xylitol', 'erythritol',
     ]),
-    ListTemplate('Seed oils', 'Refined seed and vegetable oils.', 0xFFF29A2E, [
+    ListTemplate('Seed Oils', 'Refined seed and vegetable oils.', 0xFFF29A2E, [
       'canola oil', 'rapeseed oil', 'soybean oil', 'corn oil', 'cottonseed oil', 'sunflower oil',
       'safflower oil', 'grapeseed oil', 'rice bran oil', 'vegetable oil', 'peanut oil',
     ]),

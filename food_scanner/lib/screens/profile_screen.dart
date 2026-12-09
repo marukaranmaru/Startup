@@ -69,7 +69,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(width: 16),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(s.fullName.isEmpty ? 'Your profile' : s.fullName,
+                Text(s.fullName.isEmpty ? 'Your Profile' : s.fullName,
                     style: t.titleLarge!.copyWith(fontWeight: FontWeight.w800)),
                 Text(s.email ?? '', style: t.bodyMedium!.copyWith(color: context.muted)),
                 Text('${s.history.length} scans saved', style: t.bodySmall),
