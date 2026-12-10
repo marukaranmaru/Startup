@@ -317,3 +317,9 @@ One camera screen for both (`lib/screens/scanner_screen.dart`):
 ### Sharing several lists at once (in progress)
 
 The database can now hold several lists under one code: `shared_lists.lists` (jsonb array of `{name, color, terms}`), made with `create_shared_lists(p_lists jsonb)` and read with `import_shared_lists(p_code)` (one row per list; single-list codes return their one list). The app has `SharedLists.shareMany` and `SharedLists.fetchAll`; the checklist picker (with Select all) and the multi-list import screen are still to come. The share message names all the lists (`SharedLists.shareText(lists, code)`).
+
+### Prices: Compare prices only
+
+The product page's price card is now just **Price**: Kroger's shelf price near the user when one is found (the `kroger-price` function, as before), and a **Compare prices** button. The button opens a sheet with **Google Shopping**, **Walmart** and **Kroger**; each opens that store's search for the product in its app if installed (Android app links), otherwise in the browser. The Kroger ZIP code is set from the same sheet.
+
+Switched off for now (code kept in `result_screen.dart` and `price_lookup.dart`): the shopper-reported price from Open Prices (*No price reported yet*), and the in-app Google Shopping results list (SerpApi). Target, Amazon and Instacart were dropped from the sheet.

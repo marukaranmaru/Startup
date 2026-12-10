@@ -264,15 +264,9 @@ class _ResultScreenState extends State<ResultScreen> {
         return;
       }
       _lookupKroger(p);
-      _lookupStores(p); // saved results only: free
-      PriceLookup.estimate(p.code.isEmpty ? widget.barcode : p.code).then((v) {
-        if (mounted) {
-          setState(() {
-            _price = v;
-            _priceLoading = false;
-          });
-        }
-      });
+      // Shopper-reported prices (Open Prices) and the in-app Google Shopping list
+      // are switched off for now: Compare prices opens the stores instead.
+      setState(() => _priceLoading = false);
       final alts = await OffApi.alternatives(p, sc.score).catchError((_) => <(Product, int)>[]);
       if (mounted) {
         setState(() {
@@ -382,42 +376,25 @@ class _ResultScreenState extends State<ResultScreen> {
     ];
   }
 
-  /// Estimated price (Open Prices, reported by shoppers) and a Compare prices button.
+  /// Kroger's shelf price near the user (when found) and a Compare prices
+  /// button that opens Google Shopping, Walmart or Kroger.
   Widget _priceBody(Product p) {
-    final e = _price;
     final k = _kroger;
-    final String line;
-    final String? sub;
-    if (_priceLoading) {
-      line = 'Looking up the price…';
-      sub = null;
-    } else if (e == null) {
-      line = k != null ? 'No shopper price reported yet' : 'No price reported yet';
-      sub = k != null ? null : 'Compare prices at stores near you.';
-    } else {
-      line = 'Estimated price: ${e.typicalText}';
-      final when = e.latest == null ? '' : ', latest ${e.latest!.month}/${e.latest!.year}';
-      sub = '${e.reports == 1 ? '1 shopper report' : '${e.reports} shopper reports'}'
-          '${e.reports > 1 ? ' · ${e.range}' : ''}$when'
-          '${e.latestStore != null ? ' at ${e.latestStore}' : ''}';
-    }
     return Row(children: [
           const Icon(Icons.sell_outlined, color: Color(0xFF1E9E4A)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(line, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-              if (sub != null) Text(sub, style: TextStyle(color: context.muted, fontSize: 13)),
-              if (_krogerLoading && !_priceLoading)
-                Padding(
-                  padding: EdgeInsets.only(top: 6),
-                  child: Text('Checking Kroger…', style: TextStyle(color: context.muted, fontSize: 13)),
-                ),
+              const Text('Price', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              if (_krogerLoading)
+                Text('Checking Kroger…', style: TextStyle(color: context.muted, fontSize: 13))
+              else if (k == null)
+                Text('Google Shopping, Walmart, Kroger', style: TextStyle(color: context.muted, fontSize: 13)),
               if (k != null) ..._krogerLines(k),
             ]),
           ),
           const SizedBox(width: 8),
-          OutlinedButton(onPressed: () => _comparePrices(p), child: const Text('Compare prices')),
+          FilledButton(onPressed: () => _comparePrices(p), child: const Text('Compare prices')),
         ]);
   }
 
@@ -494,8 +471,6 @@ class _ResultScreenState extends State<ResultScreen> {
         child: _Card(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _priceBody(p),
-            const Divider(height: 24),
-            _storesBody(p),
           ]),
         ),
       );
@@ -608,8 +583,8 @@ class _ResultScreenState extends State<ResultScreen> {
             child: Text('Compare Prices', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('Opens the store\'s search for this product.', style: TextStyle(color: context.muted)),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text('Opens the app or website.', style: TextStyle(color: context.muted)),
           ),
           ListTile(
             leading: const Icon(Icons.location_on_outlined),

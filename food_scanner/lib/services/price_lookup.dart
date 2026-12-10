@@ -304,10 +304,7 @@ class PriceLookup {
     return [
       PriceLink('Google Shopping', Uri.https('www.google.com', '/search', {'tbm': 'shop', 'q': query})),
       PriceLink('Walmart', Uri.https('www.walmart.com', '/search', {'q': query})),
-      PriceLink('Target', Uri.https('www.target.com', '/s', {'searchTerm': query})),
-      PriceLink('Amazon', Uri.https('www.amazon.com', '/s', {'k': query})),
       PriceLink('Kroger', Uri.https('www.kroger.com', '/search', {'query': query})),
-      PriceLink('Instacart', Uri.https('www.instacart.com', '/store/s', {'k': query})),
     ];
   }
 }
