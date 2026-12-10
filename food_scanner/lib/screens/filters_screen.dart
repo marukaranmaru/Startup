@@ -541,22 +541,45 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     return null;
   }
 
-  /// One of the Add / Move / Copy / Delete buttons on a list's page.
-  Widget _actionButton(IconData icon, String label, VoidCallback? onPressed, {Color? color}) => Expanded(
-        child: OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: color,
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  /// One of the Add / Move / Copy / Delete buttons on a list's page: a tinted
+  /// tile with a large icon and a bold label. [solid] fills it (Add); [color]
+  /// tints it (Delete is red). Disabled ones are greyed out.
+  Widget _actionButton(IconData icon, String label, VoidCallback? onPressed, {Color? color, bool solid = false}) {
+    final scheme = Theme.of(context).colorScheme;
+    final base = color ?? scheme.primary;
+    final on = onPressed != null;
+    final bg = !on
+        ? scheme.onSurface.withValues(alpha: 0.06)
+        : solid
+            ? base
+            : base.withValues(alpha: 0.12);
+    final fg = !on
+        ? scheme.onSurface.withValues(alpha: 0.35)
+        : solid
+            ? Colors.white
+            : base;
+    return Expanded(
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, color: fg, size: 26),
+              const SizedBox(height: 4),
+              Text(label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 14)),
+            ]),
           ),
-          onPressed: onPressed,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon),
-            const SizedBox(height: 4),
-            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ]),
         ),
-      );
+      ),
+    );
+  }
 
   /// The Add button: adds what's typed in the search box; with nothing typed it
   /// puts the cursor in the search box (keyboard up) so the word can be typed or
@@ -642,6 +665,41 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
   }
 
   Future<void> _share(IngredientFilter f) => shareIngredientList(context, f);
+
+  /// Bottom sheet with the colour swatches; tapping one sets it and closes.
+  Future<void> _pickColor(IngredientFilter f) => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (c) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Colour for ${f.name}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 14),
+              Wrap(spacing: 12, runSpacing: 12, children: [
+                for (final col in IngredientFilters.colors)
+                  InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () {
+                      _setColor(col);
+                      Navigator.of(c).pop();
+                    },
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Color(col),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: col == f.color ? context.strong : Colors.transparent, width: 3),
+                      ),
+                      child: col == f.color ? const Icon(Icons.check_rounded, color: Colors.white, size: 22) : null,
+                    ),
+                  ),
+              ]),
+            ]),
+          ),
+        ),
+      );
 
   Future<void> _setColor(int c) => AppState.I.saveFilters([
         for (final x in AppState.I.filters) x.id == widget.id ? x.copyWith(color: c) : x,
@@ -732,26 +790,27 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                 style: TextStyle(color: context.muted),
               ),
               const SizedBox(height: 14),
-              const Text('Colour', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Wrap(spacing: 10, runSpacing: 10, children: [
-                for (final c in IngredientFilters.colors)
-                  InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => _setColor(c),
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: Color(c),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                            color: c == f.color ? context.strong : Colors.transparent, width: 3),
-                      ),
-                      child: c == f.color ? const Icon(Icons.check_rounded, color: Colors.white, size: 20) : null,
+              // Colour: one compact row (current colour + Change); the swatches open in a
+              // bottom sheet so they don't take up the page.
+              InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => _pickColor(f),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(children: [
+                    const Text('Colour', style: TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(width: 12),
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(color: Color(f.color), shape: BoxShape.circle),
                     ),
-                  ),
-              ]),
+                    const Spacer(),
+                    Text('Change', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
+                    Icon(Icons.chevron_right_rounded, color: context.muted),
+                  ]),
+                ),
+              ),
               const SizedBox(height: 16),
               const Text('When I scan a product with these', style: TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
@@ -801,8 +860,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
               // (it only holds what no other list names).
               if (_mode == null)
                 Row(children: [
-                  _actionButton(Icons.add_rounded, 'Add', f.catchAll ? null : _addPressed,
-                      color: Theme.of(context).colorScheme.primary),
+                  _actionButton(Icons.add_rounded, 'Add', f.catchAll ? null : _addPressed, solid: true),
                   const SizedBox(width: 8),
                   _actionButton(Icons.drive_file_move_outline, 'Move',
                       terms.isEmpty ? null : () => _startSelect('move')),
