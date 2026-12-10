@@ -25,13 +25,23 @@ class LabelScanScreen extends StatefulWidget {
   /// From the label camera: read the photos and go straight to the result, no form.
   /// The form only shows if nothing could be read from the photos.
   final bool autoSubmit;
+  /// Text already read from [ingredientsPhoto] (Scan Ingredients page), so it isn't read again.
+  final String? ingredientsRawText;
+  /// The ingredients were already shown against the user's lists (Scan Ingredients
+  /// page): the name prompt shows only the Raw Ingredient Text link, not the list.
+  final bool ingredientsChecked;
+  /// The phone already buzzed for Alert lists, so it doesn't buzz again.
+  final bool alertBuzzed;
   const LabelScanScreen(
       {super.key,
       this.ingredientsPhoto,
       this.nutritionPhoto,
       this.productPhoto,
       this.barcode,
-      this.autoSubmit = false});
+      this.autoSubmit = false,
+      this.ingredientsRawText,
+      this.ingredientsChecked = false,
+      this.alertBuzzed = false});
 
   @override
   State<LabelScanScreen> createState() => _LabelScanScreenState();
@@ -56,7 +66,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
   /// Bumped when the ingredients photo has been read, so the Enter Product Name step updates.
   final _readTick = ValueNotifier<int>(0);
   /// Buzzed for Alert lists on the name step, so the result page doesn't buzz again.
-  bool _buzzed = false;
+  late bool _buzzed = widget.alertBuzzed;
 
   @override
   void initState() {
@@ -66,7 +76,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final reading = Future.wait([
-        if (i != null) _readIngredientsFrom(() async => (i, await Ocr.read(i))),
+        if (i != null) _readIngredientsFrom(() async => (i, widget.ingredientsRawText ?? await Ocr.read(i))),
         if (n != null) _readNutritionFrom(() async => (n, await Ocr.read(n))),
       ]);
       if (!widget.autoSubmit) return;
@@ -194,6 +204,17 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
                 decoration: const InputDecoration(hintText: 'e.g. Granola bar'),
                 onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
               ),
+              if (widget.ingredientsChecked)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: TextButton.icon(
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    onPressed: () => _showRawText(ctx),
+                    icon: const Icon(Icons.notes_rounded, size: 18),
+                    label: const Text('Raw Ingredient Text'),
+                  ),
+                )
+              else ...[
               const SizedBox(height: 18),
               Text('Ingredients',
                   style: Theme.of(ctx).textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
@@ -235,6 +256,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
                   ]);
                 },
               ),
+              ],
             ]),
           ),
         ),

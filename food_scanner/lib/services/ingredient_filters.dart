@@ -412,6 +412,22 @@ class IngredientFilters {
     ];
   }
 
+  /// Scan Ingredients page: the product's ingredients that are on the user's
+  /// own lists, grouped by list in the user's order. Silent lists and
+  /// Unlisted (the catch-all) are left out.
+  static List<(IngredientFilter, List<IngredientMatch>)> onLists(
+          List<String> ingredients, List<IngredientFilter> filters) =>
+      group(ingredients, active(filters)).where((g) => !g.$1.catchAll).toList();
+
+  /// The ingredients that no list (other than Silent ones) names.
+  static List<String> notOnLists(List<String> ingredients, List<IngredientFilter> filters) {
+    final lists = active(filters);
+    return [
+      for (final i in ingredients)
+        if (classifyAll(i, lists).every((m) => m.filter.catchAll)) i,
+    ];
+  }
+
   /// The lists whose words include [term], in the user's order.
   static List<IngredientFilter> listsWith(List<IngredientFilter> filters, String term) {
     final t = clean(term);

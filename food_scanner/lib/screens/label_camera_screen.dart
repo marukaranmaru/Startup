@@ -2,6 +2,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 
 import '../services/ocr.dart';
+import 'ingredient_match_screen.dart';
 import 'label_scan_screen.dart';
 
 /// The photos taken on [LabelCameraScreen].
@@ -12,11 +13,13 @@ class LabelPhotos {
   const LabelPhotos({this.ingredients, this.nutrition, this.product});
 }
 
-/// "No barcode?" entry point used by Home and the barcode scanner. On the phone
-/// it opens the camera straight away (ingredients, then nutrition facts, then the
-/// product itself; the last two optional), then
-/// shows the No barcode page with what was read. Where the camera can't be used
-/// (web demo, no camera, permission refused) it opens the No barcode page directly.
+/// "Scan Ingredients" entry point used by Home and the barcode scanner. On the
+/// phone it opens the camera for the ingredients list, then the
+/// [IngredientMatchScreen] shows which ingredients are on the user's lists, with
+/// **Retake** (back to the camera) and **Next** (camera for the Nutrition Facts
+/// and the product photo, both optional, then the result). Where the camera
+/// can't be used (web demo, no camera, permission refused) it opens the No
+/// barcode page directly.
 ///
 /// [barcode] is set when a barcode scan found nothing, so the photos are submitted
 /// under that barcode.
@@ -26,18 +29,20 @@ Future<void> openLabelScan(BuildContext context, {String? barcode}) async {
     nav.push(MaterialPageRoute(builder: (_) => LabelScanScreen(barcode: barcode)));
     return;
   }
-  final photos = await nav.push<LabelPhotos>(
-      MaterialPageRoute(builder: (_) => LabelCameraScreen(notFoundBarcode: barcode)));
-  if (photos == null) return; // backed out
-  nav.push(MaterialPageRoute(
-    builder: (_) => LabelScanScreen(
-      ingredientsPhoto: photos.ingredients,
-      nutritionPhoto: photos.nutrition,
-      productPhoto: photos.product,
-      barcode: barcode,
-      autoSubmit: true,
-    ),
-  ));
+  while (true) {
+    final shot = await nav.push<LabelPhotos>(MaterialPageRoute(
+        builder: (_) => LabelCameraScreen(ingredientsOnly: true, notFoundBarcode: barcode)));
+    if (shot == null) return; // backed out
+    final photo = shot.ingredients;
+    if (photo == null) {
+      // Camera unavailable: the No barcode page can use the system camera or gallery.
+      nav.push(MaterialPageRoute(builder: (_) => LabelScanScreen(barcode: barcode)));
+      return;
+    }
+    final retake = await nav.push<bool>(
+        MaterialPageRoute(builder: (_) => IngredientMatchScreen(photo: photo, barcode: barcode)));
+    if (retake != true) return;
+  }
 }
 
 /// Full-screen camera that stays open for three shots: 1. the ingredients list,
@@ -48,7 +53,10 @@ class LabelCameraScreen extends StatefulWidget {
   final bool ingredientsOnly;
   /// Set when a scanned barcode wasn't found: the first step says so.
   final String? notFoundBarcode;
-  const LabelCameraScreen({super.key, this.ingredientsOnly = false, this.notFoundBarcode});
+  /// 2 starts at the Nutrition Facts (the ingredients photo was taken already):
+  /// returns only the nutrition and product photos.
+  final int startStep;
+  const LabelCameraScreen({super.key, this.ingredientsOnly = false, this.notFoundBarcode, this.startStep = 1});
 
   @override
   State<LabelCameraScreen> createState() => _LabelCameraScreenState();
@@ -62,7 +70,7 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
   String? _ingredientsPath;
   String? _nutritionPath;
   /// 1 = ingredients, 2 = nutrition facts, 3 = product photo.
-  int _step = 1;
+  late int _step = widget.startStep;
 
   @override
   void initState() {
@@ -218,7 +226,9 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
               'Fit the whole list in the frame, flat and in good light.'
           : 'Fit the whole ingredients list in the frame, flat and in good light.',
     };
-    final later = step > 1;
+    // Retake goes back a step, but not before the step this camera started at.
+    final canRetake = step > widget.startStep;
+    final canSkip = step > 1;
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -294,7 +304,7 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: later
+                      child: canRetake
                           ? TextButton.icon(
                               style: TextButton.styleFrom(foregroundColor: Colors.white),
                               onPressed: _taking ? null : _back,
@@ -308,7 +318,7 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerRight,
-                      child: later
+                      child: canSkip
                           ? FilledButton.tonal(
                               onPressed: _taking ? null : _skip,
                               child: const Text('Skip'),

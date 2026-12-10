@@ -108,4 +108,19 @@ void main() {
     expect(found.first.$2.first, 'egg'); // exact match first
     expect(IngredientFilters.search(d, 'xyz'), isEmpty);
   });
+
+  test('scan ingredients: on your lists vs not', () {
+    final items = ['Whole eggs', 'Sugar', 'Natural flavor', 'Milk', 'Honey'];
+    final groups = IngredientFilters.onLists(items, d);
+    expect(groups.map((g) => g.$1.name), ['Egg', 'Dairy', 'Vegetarian', 'Vegan']);
+    expect(groups.any((g) => g.$1.catchAll), isFalse);
+    expect(IngredientFilters.notOnLists(items, d), ['Natural flavor']);
+
+    // A Silent list doesn't count as being on your lists.
+    final silentEgg = [
+      for (final f in d) f.id == 'egg' ? f.copyWith(alertLevel: AlertLevel.silent) : f,
+    ];
+    expect(IngredientFilters.onLists(items, silentEgg).map((g) => g.$1.name), isNot(contains('Egg')));
+    expect(IngredientFilters.notOnLists(items, silentEgg), containsAll(['Whole eggs', 'Natural flavor']));
+  });
 }
