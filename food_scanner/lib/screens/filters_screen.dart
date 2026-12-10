@@ -557,7 +557,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
   }
 
   /// One of the Add / Move / Copy / Delete buttons on a list's page: a tinted
-  /// tile with a large icon and a bold label. [solid] fills it (Add); [color]
+  /// tile with a small icon and a bold label (made smaller Dec 2026). [solid] fills it (Add); [color]
   /// tints it (Delete is red). Disabled ones are greyed out.
   Widget _actionButton(IconData icon, String label, VoidCallback? onPressed, {Color? color, bool solid = false}) {
     final scheme = Theme.of(context).colorScheme;
@@ -576,19 +576,19 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     return Expanded(
       child: Material(
         color: bg,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           onTap: onPressed,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, color: fg, size: 26),
-              const SizedBox(height: 4),
+              Icon(icon, color: fg, size: 20),
+              const SizedBox(height: 2),
               Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 14)),
+                  style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 12.5)),
             ]),
           ),
         ),
@@ -608,10 +608,50 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     }
   }
 
+  /// What's typed, split at commas, semicolons and new lines ("sugar, salt; honey"),
+  /// each piece without stray punctuation around it (voice typing adds "honey.").
+  static List<String> _typedParts(String text) => [
+        for (final x in text.split(RegExp(r'[,;\n]+')))
+          if (IngredientFilters.clean(x.replaceAll(RegExp(r'^[\s.!?:"\'()]+|[\s.!?:"\'()]+$'), '')) case final c
+              when c.isNotEmpty)
+            c,
+      ];
+
+  /// Several ingredients typed at once ("a, b, c"): each is added unless the list
+  /// already has it (or the same word twice in what was typed); the message names
+  /// what was added and what was already there.
+  Future<void> _addWords(IngredientFilter f, List<String> parts) async {
+    var filters = AppState.I.filters;
+    final added = <String>[], already = <String>[];
+    for (final part in parts) {
+      final t = IngredientFilters.canonical(part);
+      final list = filters.firstWhere((x) => x.id == widget.id);
+      final have = IngredientFilters.existing(list.terms, t);
+      if (have != null) {
+        if (!already.contains(have) && !added.contains(have)) already.add(have);
+        continue;
+      }
+      filters = IngredientFilters.copyTerm(filters, t, widget.id);
+      added.add(t);
+    }
+    _word.clear();
+    if (added.isNotEmpty) await AppState.I.saveFilters(filters);
+    if (!mounted) return;
+    final q = (List<String> l) => l.map((x) => '"$x"').join(', ');
+    final msg = [
+      if (added.isNotEmpty) 'Added ${q(added)} to ${f.name}.',
+      if (already.isNotEmpty) '${q(already)} ${already.length == 1 ? 'is' : 'are'} already in ${f.name}.',
+    ].join(' ');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 5), content: Text(msg)));
+  }
+
   Future<void> _addWord() async {
+    final f0 = _f;
+    final parts = _typedParts(_word.text);
+    if (f0 != null && !f0.catchAll && parts.length > 1) return _addWords(f0, parts);
     // Saved as the cleaned-up singular ("Eggs" -> "egg"), the same form as the
     // ingredient it links to in the database.
-    final typed = IngredientFilters.clean(_word.text);
+    final typed = parts.isEmpty ? '' : parts.first;
     final t = IngredientFilters.canonical(typed);
     if (t.isEmpty) return;
     final f = _f!;
