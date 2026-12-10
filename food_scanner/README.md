@@ -201,6 +201,19 @@ The app is already linked to the `food-scanner` Supabase project (URL and anon k
 4. On GitHub, go to this repo's **Settings > Secrets and variables > Actions** and add `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The next APK build will include them.
 5. To let people sign in straight after signing up, turn off **Authentication > Sign In / Providers > Email > Confirm email** (done for the food-scanner project).
 
+## Rebuilding the database (if it's lost)
+
+Everything that makes up the database **structure** is saved in this repo, so a deleted or broken project can be rebuilt. Checked against the live food-scanner project on 10 Dec 2026: every table, function, trigger, access rule (policy) and storage bucket is in `supabase/schema.sql`.
+
+- **Tables, functions, triggers, access rules, storage buckets:** `supabase/schema.sql` (safe to run again; it only adds or updates).
+- **Edge Functions:** `supabase/functions/` (`store-prices`, `kroger-price`, `welcome-email`).
+- **Secrets** (not in the repo; set again in Supabase > Edge Functions > Secrets): `SERPAPI_KEY` (and optional `SERPAPI_MONTHLY_LIMIT`), `KROGER_CLIENT_ID`, `KROGER_CLIENT_SECRET`, `RESEND_API_KEY`.
+- **Not in the repo: the data** (users, profiles and their ingredient lists, scans, products, ingredients, submissions, bug reports). Rebuilding the structure gives an empty database; products can be refilled with the **Food Scanner import** workflow, but users and their lists can't.
+
+**To rebuild:** create a project, run `supabase/schema.sql` in the SQL Editor, deploy the three Edge Functions, set the secrets, add admins (`insert into public.admins ...`, see Admin screen), turn off *Confirm email* and redo the Google sign-in settings (below), then point the app at the new project (*Turn on login*, above).
+
+**Keep this up to date:** every database change goes into `supabase/schema.sql` first and is then applied to the project, so the file always matches the live database.
+
 ## Google sign-in (one-time setup)
 
 The app opens Google sign-in in the browser through Supabase (`signInWithOAuth`), and Google sends the user back to the app at `com.karanmaru.foodscanner://login-callback` (intent filter in `android/app/src/main/AndroidManifest.xml`). Guest scans move into the account, as with email sign-in. This works with any APK signing key, so the CI builds need nothing extra. It needs three settings outside the code:
