@@ -260,7 +260,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
         return Scaffold(
           appBar: AppBar(
             // The title has the top bar to itself, so it is shown large. It still shrinks
-            // on very narrow phones instead of being cut off. Report a Bug, Import and Reset
+            // on very narrow phones instead of being cut off. Report a Bug, Share, Import and Reset
             // sit together at the bottom left; New list stays at the bottom right.
             title: const FittedBox(
               fit: BoxFit.scaleDown,
@@ -282,8 +282,13 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     const ReportBugButton(screen: 'Manage Ingredient Rules'),
                     IconButton(
+                      tooltip: 'Share a list',
+                      icon: const Icon(Icons.share_rounded),
+                      onPressed: () => pickAndShareList(context),
+                    ),
+                    IconButton(
                       tooltip: 'Import a shared list',
-                      icon: const Icon(Icons.download_rounded),
+                      icon: const Icon(Icons.playlist_add_rounded),
                       onPressed: () => showImportListDialog(context),
                     ),
                     IconButton(
@@ -593,32 +598,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     if (mounted && await offerDeleteEmptyList(context, f.id) && mounted) Navigator.of(context).pop();
   }
 
-  Future<void> _share(IngredientFilter f) async {
-    if (f.terms.isEmpty) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Add some ingredients before sharing this list.')));
-      return;
-    }
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
-    );
-    String? code;
-    Object? error;
-    try {
-      code = await SharedLists.share(f);
-    } catch (e) {
-      error = e;
-    }
-    if (!mounted) return;
-    Navigator.of(context).pop(); // spinner
-    if (code == null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not share: $error')));
-      return;
-    }
-    await showShareCodeDialog(context, f, code);
-  }
+  Future<void> _share(IngredientFilter f) => shareIngredientList(context, f);
 
   Future<void> _setColor(int c) => AppState.I.saveFilters([
         for (final x in AppState.I.filters) x.id == widget.id ? x.copyWith(color: c) : x,
@@ -1202,6 +1182,65 @@ Future<bool> offerDeleteEmptyList(BuildContext context, String id) async {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text('"${f.name}" deleted')));
   return true;
+}
+
+/// Saves a copy of [f] online and shows its code and QR code to send on.
+Future<void> shareIngredientList(BuildContext context, IngredientFilter f) async {
+  if (f.terms.isEmpty) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Add some ingredients before sharing this list.')));
+    return;
+  }
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const Center(child: CircularProgressIndicator()),
+  );
+  String? code;
+  Object? error;
+  try {
+    code = await SharedLists.share(f);
+  } catch (e) {
+    error = e;
+  }
+  if (!context.mounted) return;
+  Navigator.of(context).pop(); // spinner
+  if (code == null) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not share: $error')));
+    return;
+  }
+  await showShareCodeDialog(context, f, code);
+}
+
+/// "Share a list" on Manage Ingredient Rules: pick one of the user's lists
+/// (Unlisted and empty lists aren't offered), then share it.
+Future<void> pickAndShareList(BuildContext context) async {
+  final lists = AppState.I.filters.where((f) => !f.catchAll && f.terms.isNotEmpty).toList();
+  if (lists.isEmpty) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Add some ingredients to a list before sharing it.')));
+    return;
+  }
+  final picked = await showDialog<IngredientFilter>(
+    context: context,
+    builder: (c) => SimpleDialog(
+      title: const Text('Share a List'),
+      children: [
+        for (final f in lists)
+          SimpleDialogOption(
+            onPressed: () => Navigator.of(c).pop(f),
+            child: Row(children: [
+              CircleAvatar(radius: 8, backgroundColor: Color(f.color)),
+              const SizedBox(width: 12),
+              Expanded(child: Text(f.name, style: const TextStyle(fontSize: 16))),
+              Text('${f.terms.length}', style: TextStyle(color: c.muted)),
+            ]),
+          ),
+      ],
+    ),
+  );
+  if (picked == null || !context.mounted) return;
+  await shareIngredientList(context, picked);
 }
 
 /// Shows the code and QR code for a shared list, with a Share button
