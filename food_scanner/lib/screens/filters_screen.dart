@@ -539,6 +539,23 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     return null;
   }
 
+  /// One of the Add / Move / Copy / Delete buttons on a list's page.
+  Widget _actionButton(IconData icon, String label, VoidCallback? onPressed, {Color? color}) => Expanded(
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: color,
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          onPressed: onPressed,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon),
+            const SizedBox(height: 4),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ]),
+        ),
+      );
+
   /// The Add ingredient button: adds what's typed in the box, or if the box is
   /// empty asks for the ingredient first (type it or tap the mic).
   Future<void> _addPressed() async {
@@ -769,48 +786,24 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              // Explicit Add button (the + in the box does the same). With nothing typed
-              // it asks for the ingredient (type or say it).
-              if (_mode == null) ...[
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    icon: const Icon(Icons.add_rounded),
-                    label: const Text('Add ingredient'),
-                    onPressed: _addPressed,
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
-              if (terms.isNotEmpty && _mode == null)
+              // One row of four same-size buttons: Add, Move, Copy, Delete (icon above the
+              // label so all four fit on narrow phones). Add does the same as the + in the
+              // box; with nothing typed it asks for the ingredient. Move/Copy/Delete are
+              // greyed out while the list is empty. Unlisted can't add or delete words
+              // (it only holds what no other list names).
+              if (_mode == null)
                 Row(children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.drive_file_move_outline),
-                      label: const Text('Move'),
-                      onPressed: () => _startSelect('move'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.copy_rounded),
-                      label: const Text('Copy'),
-                      onPressed: () => _startSelect('copy'),
-                    ),
-                  ),
-                  // Unlisted's words can't be deleted (they'd be in no list).
-                  if (!f.catchAll) ...[
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
-                        icon: const Icon(Icons.delete_outline_rounded),
-                        label: const Text('Delete'),
-                        onPressed: () => _startSelect('delete'),
-                      ),
-                    ),
-                  ],
+                  _actionButton(Icons.add_rounded, 'Add', f.catchAll ? null : _addPressed,
+                      color: Theme.of(context).colorScheme.primary),
+                  const SizedBox(width: 8),
+                  _actionButton(Icons.drive_file_move_outline, 'Move',
+                      terms.isEmpty ? null : () => _startSelect('move')),
+                  const SizedBox(width: 8),
+                  _actionButton(Icons.copy_rounded, 'Copy', terms.isEmpty ? null : () => _startSelect('copy')),
+                  const SizedBox(width: 8),
+                  _actionButton(Icons.delete_outline_rounded, 'Delete',
+                      terms.isEmpty || f.catchAll ? null : () => _startSelect('delete'),
+                      color: Theme.of(context).colorScheme.error),
                 ]),
               if (_mode != null)
                 Container(
