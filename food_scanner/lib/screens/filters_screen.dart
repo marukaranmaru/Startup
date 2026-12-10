@@ -424,7 +424,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
   final _word = TextEditingController();
   final _highlightKey = GlobalKey();
 
-  /// 'move' or 'copy' while the user is picking ingredients; null otherwise.
+  /// 'move', 'copy' or 'delete' while the user is picking ingredients; null otherwise.
   String? _mode;
   final _selected = <String>{};
 
@@ -440,12 +440,48 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
 
   Future<void> _next(IngredientFilter f) async {
     if (_selected.isEmpty) return;
+    if (_mode == 'delete') return _deleteSelected(f);
     final move = _mode == 'move';
     final terms = _selected.toList()..sort();
     final done = await moveOrCopyIngredients(context, terms: terms, from: f, move: move);
     if (done) _endSelect();
     // The list was emptied and deleted: leave its page.
     if (_f == null && mounted) Navigator.of(context).pop();
+  }
+
+  /// Delete mode: after a confirmation, takes the selected words out of this
+  /// list. Words no other list has go to Unlisted (an ingredient is never in no
+  /// list). If the list is left empty, offers to delete it.
+  Future<void> _deleteSelected(IngredientFilter f) async {
+    final terms = _selected.toList()..sort();
+    final filters = AppState.I.filters;
+    final onlyHere = terms.where((t) => IngredientFilters.listsWith(filters, t).every((x) => x.id == f.id)).length;
+    final n = terms.length;
+    final what = n == 1 ? '"${terms.first}"' : '$n ingredients';
+    final ok = await _confirm(
+        context,
+        'Delete $what from ${f.name}?',
+        [
+          if (n > 1) terms.join(', '),
+          if (onlyHere > 0)
+            onlyHere == n
+                ? '${n == 1 ? 'It isn\'t' : 'They aren\'t'} in any other list, so ${n == 1 ? 'it' : 'they'} will move to Unlisted.'
+                : '$onlyHere of them ${onlyHere == 1 ? 'isn\'t' : 'aren\'t'} in any other list and will move to Unlisted.',
+        ].join('\n\n'));
+    if (!ok || !mounted) return;
+    var out = AppState.I.filters;
+    for (final t in terms) {
+      out = IngredientFilters.removeTerm(out, f.id, t);
+    }
+    await AppState.I.saveFilters(out);
+    _endSelect();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text('$what deleted from ${f.name}'
+              '${onlyHere > 0 ? '. $onlyHere moved to Unlisted' : ''}')));
+    if (await offerDeleteEmptyList(context, f.id) && mounted) Navigator.of(context).pop();
   }
 
   /// What's typed in the box: filters the words below as you type.
@@ -734,6 +770,18 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                       onPressed: () => _startSelect('copy'),
                     ),
                   ),
+                  // Unlisted's words can't be deleted (they'd be in no list).
+                  if (!f.catchAll) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        label: const Text('Delete'),
+                        onPressed: () => _startSelect('delete'),
+                      ),
+                    ),
+                  ],
                 ]),
               if (_mode != null)
                 Container(
@@ -746,7 +794,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                     Expanded(
                       child: Text(
                         _selected.isEmpty
-                            ? 'Select the ingredients to ${_mode == 'move' ? 'move' : 'copy'}'
+                            ? 'Select the ingredients to $_mode'
                             : '${_selected.length} selected',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
@@ -763,8 +811,11 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                     ),
                     TextButton(onPressed: _endSelect, child: const Text('Cancel')),
                     FilledButton(
+                      style: _mode == 'delete'
+                          ? FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error)
+                          : null,
                       onPressed: _selected.isEmpty ? null : () => _next(f),
-                      child: const Text('Next'),
+                      child: Text(_mode == 'delete' ? 'Delete' : 'Next'),
                     ),
                   ]),
                 ),
@@ -1415,7 +1466,7 @@ Future<bool> _confirm(BuildContext context, String title, String text) async =>
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
-        content: Text(text),
+        content: SingleChildScrollView(child: Text(text)),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('OK')),
