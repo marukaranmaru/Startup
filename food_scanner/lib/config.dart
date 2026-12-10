@@ -23,4 +23,9 @@ class AppConfig {
 
   /// Where Help & Support > Submit a Query emails go (the user's email app opens with it filled in).
   static const supportEmail = 'marukaran@gmail.com';
+
+  /// Where people get the app; added to every shared ingredient list so people who
+  /// don't have Food Scanner yet can install it. Change this to the Play Store link
+  /// once the app is published (the GitHub release only works for people with repo access).
+  static const appDownloadUrl = 'https://github.com/marukaranmaru/Startup/releases/tag/food-scanner-latest';
 }

@@ -21,9 +21,13 @@ class SharedLists {
     return s.length == 6 ? s : null;
   }
 
+  /// The message sent with a shared list: the code, how to import it, and for people
+  /// who don't have the app yet, where to get it.
   static String shareText(String listName, String code) =>
-      'Here is my "$listName" ingredient list for Food Scanner. '
-      'In the app go to My Ingredient Rules > Import and enter code $code (or scan the QR code).';
+      'Here is my "$listName" ingredient list for ${AppConfig.appName}. '
+      'In the app go to Manage Ingredient Rules > Import and enter code $code (or scan the QR code).\n\n'
+      'Don\'t have ${AppConfig.appName} yet? It checks food labels against your own ingredient rules. '
+      'Get it here: ${AppConfig.appDownloadUrl}';
 
   static void _check() {
     if (AppConfig.demo || !AppConfig.hasSupabase) {
