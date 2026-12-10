@@ -1673,9 +1673,11 @@ Future<bool> deleteIngredientList(BuildContext context, IngredientFilter f) asyn
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-        content: Text(onlyHere == 0
-            ? '"${f.name}" deleted'
-            : '"${f.name}" deleted. $onlyHere ${onlyHere == 1 ? 'ingredient' : 'ingredients'} moved to Unlisted')));
+        content: Text([
+          '"${f.name}" deleted.',
+          if (toUnlisted > 0) '$toUnlisted ${toUnlisted == 1 ? 'ingredient' : 'ingredients'} moved to Unlisted.',
+          if (gone > 0) '$gone ${gone == 1 ? 'ingredient' : 'ingredients'} you added permanently deleted.',
+        ].join(' '))));
   return true;
 }
 

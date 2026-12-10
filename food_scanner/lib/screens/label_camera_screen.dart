@@ -50,8 +50,9 @@ Future<void> openLabelScan(BuildContext context, {String? barcode, String? first
       nav.push(MaterialPageRoute(builder: (_) => LabelScanScreen(barcode: barcode)));
       return;
     }
+    final shotPath = photo;
     final retake = await nav.push<bool>(
-        MaterialPageRoute(builder: (_) => IngredientMatchScreen(photo: photo, barcode: barcode)));
+        MaterialPageRoute(builder: (_) => IngredientMatchScreen(photo: shotPath, barcode: barcode)));
     if (retake != true) return;
   }
 }
