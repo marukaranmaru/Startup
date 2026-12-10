@@ -66,7 +66,11 @@ class _HomeScreenState extends State<HomeScreen> {
       if (c != null) await importSharedList(context, c);
       return;
     }
-    if (code == ScannerScreen.usePhotos) {
+    final photo = ScannerScreen.photoPath(code);
+    if (photo != null) {
+      // Ingredients photo taken on the scanner: straight to Your Ingredients.
+      if (mounted) openLabelScan(context, firstPhoto: photo);
+    } else if (code == ScannerScreen.usePhotos) {
       // Give the barcode scanner a moment to let go of the camera.
       await Future.delayed(const Duration(milliseconds: 350));
       if (mounted) _openPhotos();

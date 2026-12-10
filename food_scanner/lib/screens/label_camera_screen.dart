@@ -23,17 +23,28 @@ class LabelPhotos {
 ///
 /// [barcode] is set when a barcode scan found nothing, so the photos are submitted
 /// under that barcode.
-Future<void> openLabelScan(BuildContext context, {String? barcode}) async {
+///
+/// [firstPhoto] is an ingredients photo already taken (with the shutter on the
+/// barcode scanner): it goes straight to the Your Ingredients page; Retake
+/// opens this camera.
+Future<void> openLabelScan(BuildContext context, {String? barcode, String? firstPhoto}) async {
   final nav = Navigator.of(context);
   if (!Ocr.available) {
     nav.push(MaterialPageRoute(builder: (_) => LabelScanScreen(barcode: barcode)));
     return;
   }
+  var taken = firstPhoto;
   while (true) {
-    final shot = await nav.push<LabelPhotos>(MaterialPageRoute(
-        builder: (_) => LabelCameraScreen(ingredientsOnly: true, notFoundBarcode: barcode)));
-    if (shot == null) return; // backed out
-    final photo = shot.ingredients;
+    String? photo;
+    if (taken != null) {
+      photo = taken;
+      taken = null;
+    } else {
+      final shot = await nav.push<LabelPhotos>(MaterialPageRoute(
+          builder: (_) => LabelCameraScreen(ingredientsOnly: true, notFoundBarcode: barcode)));
+      if (shot == null) return; // backed out
+      photo = shot.ingredients;
+    }
     if (photo == null) {
       // Camera unavailable: the No barcode page can use the system camera or gallery.
       nav.push(MaterialPageRoute(builder: (_) => LabelScanScreen(barcode: barcode)));
