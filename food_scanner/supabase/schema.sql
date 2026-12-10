@@ -508,6 +508,81 @@ revoke all on function public.import_shared_list(text) from public;
 grant execute on function public.create_shared_list(text, bigint, text[]) to anon, authenticated;
 grant execute on function public.import_shared_list(text) to anon, authenticated;
 
+-- Several lists under one code: `lists` holds [{name, color, terms}, ...];
+-- single-list codes leave it null and use name/color/terms as before.
+alter table public.shared_lists add column if not exists lists jsonb;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'shared_lists_lists_check') then
+    alter table public.shared_lists add constraint shared_lists_lists_check
+      check (lists is null or (jsonb_typeof(lists) = 'array' and jsonb_array_length(lists) between 1 and 50));
+  end if;
+end $$;
+
+-- p_lists: [{"name": "...", "color": 123, "terms": ["..."]}, ...] (1 to 50 lists).
+create or replace function public.create_shared_lists(p_lists jsonb)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; -- no 0/O, 1/I
+  c text;
+  clean jsonb;
+  n int;
+begin
+  if p_lists is null or jsonb_typeof(p_lists) <> 'array' then raise exception 'No lists'; end if;
+  select jsonb_agg(jsonb_build_object(
+           'name', left(trim(e->>'name'), 60),
+           'color', case when jsonb_typeof(e->'color') = 'number' then (e->>'color')::bigint end,
+           'terms', coalesce((select jsonb_agg(t) from (
+                       select t from jsonb_array_elements_text(
+                         case when jsonb_typeof(e->'terms') = 'array' then e->'terms' else '[]'::jsonb end) t
+                       limit 1000) x), '[]'::jsonb))
+         order by i)
+    into clean
+    from jsonb_array_elements(p_lists) with ordinality as a(e, i)
+   where char_length(trim(coalesce(e->>'name', ''))) > 0;
+  n := coalesce(jsonb_array_length(clean), 0);
+  if n = 0 then raise exception 'No lists'; end if;
+  if n > 50 then raise exception 'Too many lists (50 at most)'; end if;
+  loop
+    c := '';
+    for i in 1..6 loop
+      c := c || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1);
+    end loop;
+    exit when not exists (select 1 from public.shared_lists where code = c);
+  end loop;
+  insert into public.shared_lists (code, name, color, terms, lists, created_by)
+  values (c, n || ' lists', null, '{}', clean, auth.uid());
+  return c;
+end;
+$$;
+
+-- Every list under a code (one row for a single-list code), in order.
+create or replace function public.import_shared_lists(p_code text)
+returns table (name text, color bigint, terms text[]) language plpgsql security definer set search_path = public as $$
+#variable_conflict use_column
+declare
+  r public.shared_lists;
+begin
+  update public.shared_lists s set import_count = s.import_count + 1
+   where s.code = upper(trim(p_code))
+  returning s.* into r;
+  if not found then return; end if;
+  if r.lists is null then
+    return query select r.name, r.color, r.terms;
+  else
+    return query
+      select e->>'name', (e->>'color')::bigint,
+             array(select jsonb_array_elements_text(e->'terms'))
+        from jsonb_array_elements(r.lists) with ordinality as a(e, i)
+       order by i;
+  end if;
+end;
+$$;
+
+revoke all on function public.create_shared_lists(jsonb) from public;
+revoke all on function public.import_shared_lists(text) from public;
+grant execute on function public.create_shared_lists(jsonb) to anon, authenticated;
+grant execute on function public.import_shared_lists(text) to anon, authenticated;
+
 -- ---- Product submissions: photos + text read (safe to re-run) ----
 -- Every photo check a user makes (guests too): the No barcode flow, and a barcode
 -- scan that found nothing (then `barcode` is set). Photos are in the private
