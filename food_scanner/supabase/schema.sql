@@ -897,6 +897,16 @@ end $$;
 drop trigger if exists profiles_link_list_ingredients on public.profiles;
 create trigger profiles_link_list_ingredients after insert or update of ingredient_filters on public.profiles
   for each row execute function public.link_list_ingredients();
+-- One-off data change on the food-scanner project, 10 Dec 2026 (not repeated here,
+-- since re-running it would also turn later private words into common ones):
+-- every ingredient that existed then was made a common (primary) ingredient,
+-- duplicate user words were merged into one row per name, and all lists relinked:
+--   delete from list_ingredients;
+--   (duplicate user_defined rows per lower(name) merged into one, references repointed)
+--   update ingredients set user_defined = false, created_by = null where user_defined;
+--   select link_lists_for(p.id, p.ingredient_filters) from profiles p where p.ingredient_filters is not null;
+-- Words users add from now on become their own private ingredients (above).
+
 -- Move everyone onto private ingredients once (old shared user-made words were
 -- visible to all); after this, later changes go through the trigger.
 do $$ begin
