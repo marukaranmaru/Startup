@@ -2,26 +2,86 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../services/catalog.dart';
 import '../services/ocr.dart';
+import '../services/off_api.dart';
+import '../services/shared_lists.dart';
 
-/// Full-screen camera that returns the first barcode it reads. Also reads the QR
-/// code of a shared ingredient list ("FSLIST:<code>"). With [listQr] it only
-/// reads QR codes (used by Import list > Scan QR code).
+/// Highlight colour on the camera screens (not-found frame).
+const cameraHighlight = Color(0xFFFFD54F);
+
+/// The banner at the top of every camera screen (same style as the Ingredients
+/// camera): a small lead-in, the key word big and bold, and one short line.
+class CameraBanner extends StatelessWidget {
+  final String? lead;
+  final String title;
+  final String hint;
+  const CameraBanner({super.key, this.lead, required this.title, required this.hint});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (lead != null)
+          Text(lead!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w600)),
+        Text(title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900, height: 1.15, letterSpacing: 0.3)),
+        const SizedBox(height: 4),
+        Text(hint,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white70, fontSize: 14)),
+      ]),
+    );
+  }
+}
+
+/// Full-screen camera for a barcode or the ingredients, on one screen.
+///
+/// * A barcode in the frame is looked up (our table, then Open Food Facts). If
+///   we have it, the barcode is returned and Home opens the result. If not, the
+///   screen stays open, says it wasn't found, and asks for the ingredients photo,
+///   which is then saved under that barcode.
+/// * The shutter takes the ingredients photo right here; the result is a
+///   [ScannerScreen.photoResult] and Home opens the Your Ingredients page.
+///
+/// Also reads the QR code of a shared ingredient list ("FSLIST:<code>"). With
+/// [listQr] it only reads QR codes (used by Import list > Scan QR code).
 class ScannerScreen extends StatefulWidget {
   final bool listQr;
   const ScannerScreen({super.key, this.listQr = false});
 
-  /// Returned instead of a barcode when the ingredients photo can't be taken
-  /// here: the caller opens the Scan Ingredients camera instead.
+  /// Returned when the ingredients photo can't be taken here (web build, no
+  /// camera): the caller opens the Scan Ingredients camera instead.
   static const usePhotos = '__photos__';
 
-  /// Prefix of the result when the user took the ingredients photo with the
-  /// shutter on this screen: '__photo__:<file path>'.
+  /// Returned with a barcode that wasn't found when the photo couldn't be
+  /// taken here: '__photos__:<barcode>'.
+  static String? usePhotosBarcode(String result) =>
+      result.startsWith('$usePhotos:') ? result.substring(usePhotos.length + 1) : null;
+
+  /// Result when the ingredients photo was taken with the shutter:
+  /// '__photo__:<barcode or empty>|<file path>'.
   static const _photoPrefix = '__photo__:';
 
-  /// The ingredients photo's file path when [result] is one, else null.
-  static String? photoPath(String result) =>
-      result.startsWith(_photoPrefix) ? result.substring(_photoPrefix.length) : null;
+  /// The ingredients photo (and the not-found barcode, if any) when [result]
+  /// is one, else null.
+  static ({String path, String? barcode})? photoResult(String result) {
+    if (!result.startsWith(_photoPrefix)) return null;
+    final rest = result.substring(_photoPrefix.length);
+    final bar = rest.indexOf('|');
+    if (bar < 0) return (path: rest, barcode: null);
+    final code = rest.substring(0, bar);
+    return (path: rest.substring(bar + 1), barcode: code.isEmpty ? null : code);
+  }
 
   @override
   State<ScannerScreen> createState() => _ScannerScreenState();
@@ -43,19 +103,74 @@ class _ScannerScreenState extends State<ScannerScreen> {
   );
   bool _done = false;
   bool _taking = false;
+  /// Barcode being looked up right now.
+  String? _checking;
+  /// Scanned barcode that isn't in our table or Open Food Facts: the ingredients
+  /// photo will be saved under it.
+  String? _missing;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _pop(String v) {
+    _done = true;
+    Navigator.of(context).pop(v);
+  }
+
+  void _onDetect(BarcodeCapture capture) {
+    if (_done || _taking || _checking != null) return;
+    for (final b in capture.barcodes) {
+      final v = b.rawValue;
+      if (v == null || v.isEmpty) continue;
+      if (widget.listQr || v.toUpperCase().startsWith(SharedLists.qrPrefix)) {
+        _pop(v);
+      } else if (v != _missing) {
+        _lookUp(v);
+      }
+      return;
+    }
+  }
+
+  /// Is the barcode in our table or Open Food Facts? Found (or the check
+  /// failed): back to Home, which opens the result. Not found: stay here.
+  Future<void> _lookUp(String code) async {
+    setState(() => _checking = code);
+    var found = true;
+    try {
+      if (await CatalogApi.saved(code) == null) {
+        found = await OffApi.fetch(code) != null;
+      }
+    } catch (_) {
+      found = true; // couldn't check: the result page handles it
+    }
+    if (!mounted || _done) return;
+    if (found) {
+      _pop(code);
+    } else {
+      setState(() {
+        _checking = null;
+        _missing = code;
+      });
+    }
+  }
 
   /// Shutter: takes the ingredients photo right here. The barcode reader lets
   /// go of the camera, the photo camera takes one shot, and the screen returns
   /// it so Home opens the Your Ingredients page.
   Future<void> _takeIngredientsPhoto() async {
     if (_done || _taking) return;
+    final code = _missing;
     if (!Ocr.available) {
-      _done = true;
-      Navigator.of(context).pop(ScannerScreen.usePhotos);
+      _pop(code == null ? ScannerScreen.usePhotos : '${ScannerScreen.usePhotos}:$code');
       return;
     }
-    setState(() => _taking = true);
-    _done = true; // ignore barcodes from here on
+    setState(() {
+      _taking = true;
+      _checking = null;
+    });
     CameraController? cam;
     try {
       await _controller.stop();
@@ -73,42 +188,33 @@ class _ScannerScreenState extends State<ScannerScreen> {
       // Let auto focus and exposure settle on the label.
       await Future.delayed(const Duration(milliseconds: 400));
       final file = await cam.takePicture();
-      if (mounted) Navigator.of(context).pop('${ScannerScreen._photoPrefix}${file.path}');
+      if (mounted) _pop('${ScannerScreen._photoPrefix}${code ?? ''}|${file.path}');
     } catch (_) {
       // Couldn't take it here: fall back to the Scan Ingredients camera.
-      if (mounted) Navigator.of(context).pop(ScannerScreen.usePhotos);
+      if (mounted) _pop(code == null ? ScannerScreen.usePhotos : '${ScannerScreen.usePhotos}:$code');
     } finally {
       await cam?.dispose();
     }
   }
 
   @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _onDetect(BarcodeCapture capture) {
-    if (_done) return;
-    for (final b in capture.barcodes) {
-      final v = b.rawValue;
-      if (v != null && v.isNotEmpty) {
-        _done = true;
-        Navigator.of(context).pop(v);
-        return;
-      }
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final missing = _missing;
+    final (String? lead, String title, String hint) = widget.listQr
+        ? ('Scan the', 'List QR Code', 'Point at the shared list\'s QR code.')
+        : _checking != null
+            ? ('Barcode $_checking', 'Checking…', 'One moment.')
+            : missing != null
+                ? ('Barcode $missing', 'Not Found', 'Point at the Ingredients and tap the button.')
+                : ('Scan the', 'Barcode', 'No barcode? Point at the Ingredients and tap the button.');
+
     return Scaffold(
       backgroundColor: Colors.black,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
-        title: Text(widget.listQr ? 'Scan List QR Code' : 'Scan Barcode or Ingredients'),
+        title: Text(widget.listQr ? 'Scan List' : 'Scan'),
         actions: [
           IconButton(
             tooltip: 'Torch',
@@ -132,48 +238,23 @@ class _ScannerScreenState extends State<ScannerScreen> {
               width: widget.listQr ? 240 : 280,
               height: widget.listQr ? 240 : 170,
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.white, width: 3),
+                border: Border.all(color: missing != null ? cameraHighlight : Colors.white, width: 3),
                 borderRadius: BorderRadius.circular(20),
               ),
+              child: _checking != null
+                  ? const Center(child: CircularProgressIndicator(color: Colors.white))
+                  : null,
             ),
           ),
-          if (widget.listQr)
-            const Positioned(
-              left: 24,
-              right: 24,
-              bottom: 60,
-              child: Text(
-                'Point at the QR code of a shared list',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 16),
-              ),
-            )
-          else ...[
-            // What to do, above the frame.
-            LayoutBuilder(builder: (context, box) {
-              const frameH = 170.0;
-              return Stack(children: [
-                Positioned(
-                  left: 24,
-                  right: 24,
-                  bottom: box.maxHeight / 2 + frameH / 2 + 14,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.55),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Text(
-                      'Line the barcode up inside the frame.\n'
-                      'No barcode? Point at the ingredients and tap the button below.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white, fontSize: 15, height: 1.3),
-                    ),
-                  ),
-                ),
-              ]);
-            }),
-            // Shutter: take the ingredients photo on this same screen.
+          // What to do, at the top.
+          Positioned(
+            left: 16,
+            right: 16,
+            top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
+            child: CameraBanner(lead: lead, title: title, hint: hint),
+          ),
+          // Shutter: take the ingredients photo on this same screen.
+          if (!widget.listQr)
             Positioned(
               left: 0,
               right: 0,
@@ -208,13 +289,12 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    _taking ? 'Taking photo…' : 'Photo of Ingredients',
-                    style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
+                    _taking ? 'Taking photo…' : 'Ingredients',
+                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
                   ),
                 ]),
               ),
             ),
-          ],
         ],
       ),
     );

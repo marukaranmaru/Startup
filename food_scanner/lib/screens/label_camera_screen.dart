@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../services/ocr.dart';
 import 'ingredient_match_screen.dart';
 import 'label_scan_screen.dart';
+import 'scanner_screen.dart' show CameraBanner;
 
 /// The photos taken on [LabelCameraScreen].
 class LabelPhotos {
@@ -224,19 +225,13 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
     final c = _controller;
     final step = _step;
     // Small lead-in, then what to photograph in big letters so it catches the eye.
-    final (String? lead, String title) = switch (step) {
-      2 => ('Take a picture of the', 'Nutrition Facts'),
-      3 => ('Take a picture of the', 'Product'),
-      _ => widget.notFoundBarcode != null ? (null, 'No product found') : ('Take a picture of the', 'Ingredients'),
-    };
-    final hint = switch (step) {
-      2 => 'Optional. Fit the Nutrition Facts panel in the frame, or tap Skip.',
-      3 => 'Optional. The front of the package, so you can recognise it later. Or tap Skip.',
-      _ => widget.notFoundBarcode != null
-          ? 'Barcode ${widget.notFoundBarcode} isn\'t in our database yet. '
-              'Please take a picture of the ingredients to add this product. '
-              'Fit the whole list in the frame, flat and in good light.'
-          : 'Fit the whole ingredients list in the frame, flat and in good light.',
+    final nf = widget.notFoundBarcode;
+    final (String? lead, String title, String hint) = switch (step) {
+      2 => ('Take a picture of the', 'Nutrition Facts', 'Optional. Or tap Skip.'),
+      3 => ('Take a picture of the', 'Product', 'Optional: the front of the pack. Or tap Skip.'),
+      _ => nf != null
+          ? ('Barcode $nf', 'Not Found', 'Take a picture of the Ingredients to add it.')
+          : ('Take a picture of the', 'Ingredients', 'Fit the whole list in the frame.'),
     };
     // Retake goes back a step, but not before the step this camera started at.
     final canRetake = step > widget.startStep;
@@ -269,27 +264,7 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
             left: 16,
             right: 16,
             top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (lead != null)
-                  Text(lead,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w600)),
-                Text(title,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900, height: 1.15, letterSpacing: 0.3)),
-                const SizedBox(height: 4),
-                Text(hint,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white70, fontSize: 14)),
-              ]),
-            ),
+            child: CameraBanner(lead: lead, title: title, hint: hint),
           ),
           // Aiming frame
           Center(

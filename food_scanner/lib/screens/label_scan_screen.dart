@@ -357,10 +357,8 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
         children: [
           Text(
               widget.barcode == null
-                  ? 'Take a photo of the ingredients list. Add the Nutrition Facts too for a full score.'
-                  : 'Barcode ${widget.barcode} isn\'t in our database yet. A photo of the ingredients '
-                      'is all we need; nutrition facts and a product photo help too. We\'ll add it for '
-                      'everyone once it\'s checked.',
+                  ? 'Photo of the Ingredients. Nutrition Facts optional.'
+                  : 'Barcode ${widget.barcode} not found. Photo of the Ingredients to add it.',
               style: t.bodyLarge!.copyWith(color: context.muted)),
           if (!Ocr.available) ...[
             const SizedBox(height: 10),

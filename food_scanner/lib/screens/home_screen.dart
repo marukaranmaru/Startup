@@ -66,14 +66,16 @@ class _HomeScreenState extends State<HomeScreen> {
       if (c != null) await importSharedList(context, c);
       return;
     }
-    final photo = ScannerScreen.photoPath(code);
+    final photo = ScannerScreen.photoResult(code);
+    final notFound = ScannerScreen.usePhotosBarcode(code);
     if (photo != null) {
-      // Ingredients photo taken on the scanner: straight to Your Ingredients.
-      if (mounted) openLabelScan(context, firstPhoto: photo);
-    } else if (code == ScannerScreen.usePhotos) {
+      // Ingredients photo taken on the scanner: straight to Your Ingredients,
+      // under the scanned barcode when it wasn't found.
+      if (mounted) openLabelScan(context, barcode: photo.barcode, firstPhoto: photo.path);
+    } else if (code == ScannerScreen.usePhotos || notFound != null) {
       // Give the barcode scanner a moment to let go of the camera.
       await Future.delayed(const Duration(milliseconds: 350));
-      if (mounted) _openPhotos();
+      if (mounted) openLabelScan(context, barcode: notFound);
     } else {
       _open(code);
     }
