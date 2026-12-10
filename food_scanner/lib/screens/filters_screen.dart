@@ -1477,22 +1477,71 @@ Future<void> showImportListDialog(BuildContext context) async {
   await importSharedList(context, code);
 }
 
-/// Finds the shared list for [code], shows what's in it, and adds a copy.
+/// Finds the list(s) shared under [code], shows what's in them, and adds copies.
 Future<void> importSharedList(BuildContext context, String code) async {
-  IngredientFilter? list;
+  List<IngredientFilter> lists = const [];
   Object? error;
   try {
-    list = await SharedLists.fetch(code);
+    lists = await SharedLists.fetchAll(code);
   } catch (e) {
     error = e;
   }
   if (!context.mounted) return;
-  if (list == null) {
+  if (lists.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(error == null ? 'No list found for code $code.' : 'Could not load the list: $error')));
     return;
   }
-  await _confirmAddList(context, list, 'Shared list · code $code');
+  if (lists.length == 1) {
+    await _confirmAddList(context, lists.first, 'Shared list · code $code');
+    return;
+  }
+  await _confirmAddLists(context, lists, code);
+}
+
+/// Several lists under one code: tick the ones to add (all ticked to start).
+Future<void> _confirmAddLists(BuildContext context, List<IngredientFilter> lists, String code) async {
+  final picked = {for (var i = 0; i < lists.length; i++) i};
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: Text('Add ${lists.length} Lists?'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Code $code', style: TextStyle(color: context.muted)),
+            for (var i = 0; i < lists.length; i++)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: picked.contains(i),
+                onChanged: (v) => setState(() => v == true ? picked.add(i) : picked.remove(i)),
+                secondary: CircleAvatar(radius: 8, backgroundColor: Color(lists[i].color)),
+                title: Text(lists[i].name),
+                subtitle: Text('${lists[i].terms.length} ingredients'),
+              ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: picked.isEmpty ? null : () => Navigator.of(context).pop(true),
+            child: Text('Add ${picked.length}'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  final names = <String>[];
+  for (final i in (picked.toList()..sort())) {
+    final added = await SharedLists.addToMine(lists[i]);
+    names.add(added.name);
+    // New list ids come from the clock: keep them apart.
+    await Future.delayed(const Duration(milliseconds: 5));
+  }
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text('${names.length} lists added: ${names.join(', ')}.')));
 }
 
 Future<void> _confirmAddList(BuildContext context, IngredientFilter list, String from) async {
