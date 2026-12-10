@@ -610,12 +610,16 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
 
   /// What's typed, split at commas, semicolons and new lines ("sugar, salt; honey"),
   /// each piece without stray punctuation around it (voice typing adds "honey.").
-  static List<String> _typedParts(String text) => [
-        for (final x in text.split(RegExp(r'[,;\n]+')))
-          if (IngredientFilters.clean(x.replaceAll(RegExp(r'^[\s.!?:"\'()]+|[\s.!?:"\'()]+$'), '')) case final c
-              when c.isNotEmpty)
-            c,
-      ];
+  static final _edgePunct = RegExp(r"""^[\s.!?:"'()]+|[\s.!?:"'()]+$""");
+
+  static List<String> _typedParts(String text) {
+    final out = <String>[];
+    for (final x in text.split(RegExp(r'[,;\n]+'))) {
+      final c = IngredientFilters.clean(x.replaceAll(_edgePunct, ''));
+      if (c.isNotEmpty) out.add(c);
+    }
+    return out;
+  }
 
   /// Several ingredients typed at once ("a, b, c"): each is added unless the list
   /// already has it (or the same word twice in what was typed); the message names
