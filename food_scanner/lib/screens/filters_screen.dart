@@ -259,31 +259,48 @@ class _FiltersScreenState extends State<FiltersScreen> {
         final list = AppState.I.filters;
         return Scaffold(
           appBar: AppBar(
-            // Title shrinks to fit beside the buttons instead of being cut off. Ready-made
-            // lists are opened from the green card at the top of the page (no button here).
+            // The title has the top bar to itself, so it is shown large. It still shrinks
+            // on very narrow phones instead of being cut off. Report a Bug, Import and Reset
+            // sit together at the bottom left; New list stays at the bottom right.
             title: const FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text('Manage Ingredient Rules'),
+              child: Text('Manage Ingredient Rules',
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
             ),
-            actions: [
-              const ReportBugButton(screen: 'Manage Ingredient Rules'),
-              IconButton(
-                tooltip: 'Import a shared list',
-                icon: const Icon(Icons.download_rounded),
-                onPressed: () => showImportListDialog(context),
-              ),
-              IconButton(
-                tooltip: 'Reset lists',
-                icon: const Icon(Icons.restore_rounded),
-                onPressed: () => _resetAll(context),
-              ),
-            ],
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _add(context),
-            icon: const Icon(Icons.add_rounded),
-            label: const Text('New list'),
+          floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+          floatingActionButton: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(children: [
+              Material(
+                elevation: 4,
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                shape: const StadiumBorder(),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const ReportBugButton(screen: 'Manage Ingredient Rules'),
+                    IconButton(
+                      tooltip: 'Import a shared list',
+                      icon: const Icon(Icons.download_rounded),
+                      onPressed: () => showImportListDialog(context),
+                    ),
+                    IconButton(
+                      tooltip: 'Reset lists',
+                      icon: const Icon(Icons.restore_rounded),
+                      onPressed: () => _resetAll(context),
+                    ),
+                  ]),
+                ),
+              ),
+              const Spacer(),
+              FloatingActionButton.extended(
+                onPressed: () => _add(context),
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('New list'),
+              ),
+            ]),
           ),
           body: Column(children: [
             _searchBox(),
