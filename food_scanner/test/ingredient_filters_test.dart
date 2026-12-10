@@ -160,4 +160,14 @@ void main() {
     expect(unlisted, containsAll(['honey', 'beeswax']));
     expect(unlisted, isNot(contains('milk'))); // still in Dairy
   });
+
+  test('a built-in list can be deleted and stays deleted after saving', () {
+    final r = IngredientFilters.deleteList(d, 'egg');
+    final loaded = IngredientFilters.decode(IngredientFilters.encode(IngredientFilters.normalise(r)))!;
+    expect(loaded.any((f) => f.id == 'egg'), isFalse);
+    expect(loaded.firstWhere((f) => f.catchAll).terms, containsAll(['egg', 'albumen']));
+    expect(listOf('Whole eggs', loaded), 'Unlisted');
+    // Unlisted itself can't be deleted.
+    expect(IngredientFilters.deleteList(d, IngredientFilters.unlistedId), same(d));
+  });
 }

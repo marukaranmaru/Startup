@@ -348,13 +348,22 @@ class _FiltersScreenState extends State<FiltersScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  trailing: ReorderableDragStartListener(
-                    index: i,
-                    child: const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Icon(Icons.drag_handle_rounded),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    if (!f.catchAll)
+                      IconButton(
+                        tooltip: 'Delete list',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(Icons.delete_outline_rounded, color: context.faint),
+                        onPressed: () => deleteIngredientList(context, f),
+                      ),
+                    ReorderableDragStartListener(
+                      index: i,
+                      child: const Padding(
+                        padding: EdgeInsets.all(8),
+                        child: Icon(Icons.drag_handle_rounded),
+                      ),
                     ),
-                  ),
+                  ]),
                   onTap: () => Navigator.of(context)
                       .push(MaterialPageRoute(builder: (_) => FilterEditScreen(id: f.id))),
                 ),
@@ -435,6 +444,8 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     final terms = _selected.toList()..sort();
     final done = await moveOrCopyIngredients(context, terms: terms, from: f, move: move);
     if (done) _endSelect();
+    // The list was emptied and deleted: leave its page.
+    if (_f == null && mounted) Navigator.of(context).pop();
   }
 
   /// What's typed in the box: filters the words below as you type.
@@ -525,6 +536,8 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text('"$t" removed from ${f.name} and moved to $unlisted')));
     }
+    // Removed its last word: offer to delete the now-empty list.
+    if (mounted && await offerDeleteEmptyList(context, f.id) && mounted) Navigator.of(context).pop();
   }
 
   Future<void> _share(IngredientFilter f) async {
@@ -591,11 +604,8 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
   }
 
   Future<void> _delete() async {
-    final f = _f!;
-    final ok = await _confirm(context, 'Delete "${f.name}"?', 'Ingredients that are only in this list will move to Unlisted.');
-    if (!ok) return;
-    await AppState.I.saveFilters(IngredientFilters.deleteList(AppState.I.filters, f.id));
-    if (mounted) Navigator.of(context).pop();
+    final nav = Navigator.of(context);
+    if (await deleteIngredientList(context, _f!) && mounted) nav.pop();
   }
 
   @override
@@ -626,8 +636,9 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                       await AppState.I.saveFilters(IngredientFilters.resetList(AppState.I.filters, f.id));
                     }
                   },
-                )
-              else
+                ),
+              // Any list can be deleted except Unlisted (it holds what no list names).
+              if (!f.catchAll)
                 IconButton(tooltip: 'Delete list', icon: const Icon(Icons.delete_outline_rounded), onPressed: _delete),
             ],
           ),
@@ -1093,6 +1104,35 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
         : '$what copied to $toNames (and kept in ${from.name}): ${ts.join(', ')}.';
   }
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(duration: const Duration(seconds: 6), content: Text(msg)));
+  // Moved its last words out: offer to delete the now-empty list.
+  if (move) await offerDeleteEmptyList(context, from.id);
+  return true;
+}
+
+/// When the list [id] has no words left (all moved out or removed), asks
+/// whether to delete it: **Delete list** or **Keep empty list**. Unlisted is
+/// never offered. True when it was deleted.
+Future<bool> offerDeleteEmptyList(BuildContext context, String id) async {
+  final f = AppState.I.filters.where((x) => x.id == id).firstOrNull;
+  if (f == null || f.catchAll || f.terms.isNotEmpty || !context.mounted) return false;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text('"${f.name}" is empty'),
+      content: Text('It has no ingredients left, so the list will be deleted.'
+          '${f.builtIn ? ' You can add it back later with Reset lists.' : ''}'),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(c).pop(false), child: const Text('Keep empty list')),
+        FilledButton(onPressed: () => Navigator.of(c).pop(true), child: const Text('Delete list')),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return false;
+  final messenger = ScaffoldMessenger.of(context);
+  await AppState.I.saveFilters(IngredientFilters.deleteList(AppState.I.filters, id));
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text('"${f.name}" deleted')));
   return true;
 }
 
@@ -1340,6 +1380,34 @@ Future<String?> _askText(BuildContext context,
       ],
     ),
   );
+}
+
+/// Asks, then deletes the list [f] (any list but Unlisted). Its words that no
+/// other list has move to Unlisted. An app list (Non-Veg, Egg...) can be added
+/// back with Reset lists. True when it was deleted.
+Future<bool> deleteIngredientList(BuildContext context, IngredientFilter f) async {
+  if (f.catchAll) return false;
+  final before = AppState.I.filters;
+  final onlyHere = f.terms.where((t) => IngredientFilters.listsWith(before, t).every((x) => x.id == f.id)).length;
+  final ok = await _confirm(
+      context,
+      'Delete "${f.name}"?',
+      [
+        onlyHere == 0
+            ? 'Its ingredients are all in your other lists too, so they stay there.'
+            : '$onlyHere ${onlyHere == 1 ? 'ingredient is' : 'ingredients are'} only in this list and will move to Unlisted.',
+        if (f.builtIn) 'You can add it back later with Reset lists.',
+      ].join(' '));
+  if (!ok || !context.mounted) return false;
+  final messenger = ScaffoldMessenger.of(context);
+  await AppState.I.saveFilters(IngredientFilters.deleteList(AppState.I.filters, f.id));
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+        content: Text(onlyHere == 0
+            ? '"${f.name}" deleted'
+            : '"${f.name}" deleted. $onlyHere ${onlyHere == 1 ? 'ingredient' : 'ingredients'} moved to Unlisted')));
+  return true;
 }
 
 Future<bool> _confirm(BuildContext context, String title, String text) async =>
