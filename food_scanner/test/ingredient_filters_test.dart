@@ -170,4 +170,16 @@ void main() {
     // Unlisted itself can't be deleted.
     expect(IngredientFilters.deleteList(d, IngredientFilters.unlistedId), same(d));
   });
+
+  test('own list word shows inside a longer phrase from another list', () {
+    final lists = [
+      ...d,
+      const IngredientFilter(id: 'c9', name: 'Sugars', color: 0xFF8E44AD, terms: ['sugar']),
+    ];
+    final names = IngredientFilters.classifyAll('Cane sugar', lists).map((m) => m.filter.name).toList();
+    expect(names, containsAll(['Vegan', 'Sugars']));
+    expect(IngredientFilters.classifyAll('Sugar', lists).map((m) => m.filter.name), containsAll(['Vegan', 'Sugars']));
+    // App lists keep the rule: Dairy's "butter" is not peanut butter.
+    expect(IngredientFilters.classifyAll('Peanut butter', d).map((m) => m.filter.name), ['Vegan']);
+  });
 }

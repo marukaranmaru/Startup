@@ -422,7 +422,12 @@ class IngredientFilters {
       for (var b = 0; b < hits.length && !covered; b++) {
         if (a == b) continue;
         final o = hits[b];
-        covered = o.start <= h.start && o.end >= h.end && (o.end - o.start) > (h.end - h.start);
+        // A word of the user's own list (not an app list, not Unlisted) is never hidden by a
+        // longer phrase from another list: "sugar" in their list still shows for "Cane sugar"
+        // when Vegan has "cane sugar" (Dec 2026). App lists keep the rule ("butter" in Dairy
+        // doesn't match "peanut butter").
+        final own = !h.f.builtIn && !h.f.catchAll && o.f.id != h.f.id;
+        covered = !own && o.start <= h.start && o.end >= h.end && (o.end - o.start) > (h.end - h.start);
       }
       if (!covered) kept.add(h);
     }
