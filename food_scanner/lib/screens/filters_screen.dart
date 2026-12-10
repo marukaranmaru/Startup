@@ -539,6 +539,37 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     return null;
   }
 
+  /// The Add ingredient button: adds what's typed in the box, or if the box is
+  /// empty asks for the ingredient first (type it or tap the mic).
+  Future<void> _addPressed() async {
+    if (_word.text.trim().isNotEmpty) return _addWord();
+    final c = TextEditingController();
+    final v = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Add to ${_f?.name ?? 'this list'}'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          textCapitalization: TextCapitalization.none,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (v) => Navigator.of(d).pop(v),
+          decoration: InputDecoration(
+            hintText: 'Ingredient, e.g. honey',
+            suffixIcon: MicButton(controller: c),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(d).pop(c.text), child: const Text('Add')),
+        ],
+      ),
+    );
+    if (v == null || v.trim().isEmpty || !mounted) return;
+    _word.text = v;
+    await _addWord();
+  }
+
   Future<void> _addWord() async {
     // Saved as the cleaned-up singular ("Eggs" -> "egg"), the same form as the
     // ingredient it links to in the database.
@@ -737,7 +768,20 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                   ]),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 12),
+              // Explicit Add button (the + in the box does the same). With nothing typed
+              // it asks for the ingredient (type or say it).
+              if (_mode == null) ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Add ingredient'),
+                    onPressed: _addPressed,
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               if (terms.isNotEmpty && _mode == null)
                 Row(children: [
                   Expanded(
