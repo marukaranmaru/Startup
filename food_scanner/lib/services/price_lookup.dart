@@ -298,13 +298,20 @@ class PriceLookup {
   }
 
   /// Search links at big US shops, by product name and brand (barcode when no name).
+  /// The first [mainStoreCount] (Google Shopping, Walmart, Amazon) are shown right on the
+  /// Price card; the rest are under Compare Other Stores.
+  static const mainStoreCount = 3;
+
   static List<PriceLink> links({required String name, required String brand, required String barcode}) {
     final q = [brand, name].where((s) => s.trim().isNotEmpty).join(' ').trim();
     final query = q.isEmpty ? barcode : q;
     return [
       PriceLink('Google Shopping', Uri.https('www.google.com', '/search', {'tbm': 'shop', 'q': query})),
       PriceLink('Walmart', Uri.https('www.walmart.com', '/search', {'q': query})),
+      PriceLink('Amazon', Uri.https('www.amazon.com', '/s', {'k': query})),
       PriceLink('Kroger', Uri.https('www.kroger.com', '/search', {'query': query})),
+      PriceLink('Instacart', Uri.https('www.instacart.com', '/store/s', {'k': query})),
+      PriceLink('Target', Uri.https('www.target.com', '/s', {'searchTerm': query})),
     ];
   }
 }

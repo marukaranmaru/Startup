@@ -64,6 +64,22 @@ class _ResultScreenState extends State<ResultScreen> {
 
   String _code(Product p) => p.code.isEmpty ? widget.barcode : p.code;
 
+  /// Bumped on every setState so the open Compare Other Stores sheet (a separate route)
+  /// rebuilds too, e.g. when the Google Shopping (SerpApi) results arrive.
+  final ValueNotifier<int> _sheetTick = ValueNotifier(0);
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _sheetTick.value++;
+  }
+
+  @override
+  void dispose() {
+    _sheetTick.dispose();
+    super.dispose();
+  }
+
   /// Store prices across shops. [search] spends one free SerpApi search when nothing is saved;
   /// without it only saved results (free) are shown.
   Future<void> _lookupStores(Product p, {bool search = false, bool refresh = false}) async {
@@ -376,26 +392,48 @@ class _ResultScreenState extends State<ResultScreen> {
     ];
   }
 
-  /// Kroger's shelf price near the user (when found) and a Compare prices
-  /// button that opens Google Shopping, Walmart or Kroger.
+  /// Kroger's shelf price near the user (when found), links that open Google Shopping,
+  /// Walmart and Amazon, and a Compare Other Stores button (Kroger, Instacart, Target, ZIP code).
   Widget _priceBody(Product p) {
     final k = _kroger;
-    return Row(children: [
-          const Icon(Icons.sell_outlined, color: Color(0xFF1E9E4A)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Price', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-              if (_krogerLoading)
-                Text('Checking Kroger…', style: TextStyle(color: context.muted, fontSize: 13))
-              else if (k == null)
-                Text('Google Shopping, Walmart, Kroger', style: TextStyle(color: context.muted, fontSize: 13)),
-              if (k != null) ..._krogerLines(k),
-            ]),
-          ),
-          const SizedBox(width: 8),
-          FilledButton(onPressed: () => _comparePrices(p), child: const Text('Compare prices')),
-        ]);
+    final links = PriceLookup.links(name: p.name, brand: p.brand, barcode: _code(p));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.sell_outlined, color: Color(0xFF1E9E4A)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Price', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+            if (_krogerLoading)
+              Text('Checking Kroger…', style: TextStyle(color: context.muted, fontSize: 13)),
+            if (k != null) ..._krogerLines(k),
+          ]),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      for (final l in links.take(PriceLookup.mainStoreCount))
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          visualDensity: VisualDensity.compact,
+          leading: const Icon(Icons.storefront_outlined),
+          title: Text(l.shop),
+          trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+          onTap: () => _openStore(l.url),
+        ),
+      const SizedBox(height: 4),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton(onPressed: () => _comparePrices(p), child: const Text('Compare Other Stores')),
+      ),
+    ]);
+  }
+
+  Future<void> _openStore(Uri url) async {
+    final ok = await launchUrl(url, mode: LaunchMode.externalApplication).catchError((_) => false);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the store page.')));
+    }
   }
 
   /// Prices at many stores from Google Shopping (SerpApi free plan), best match first, then cheapest.
@@ -569,47 +607,59 @@ class _ResultScreenState extends State<ResultScreen> {
     if (mounted) _lookupKroger(p);
   }
 
+  /// Compare Other Stores: every store link (Google Shopping, Walmart, Amazon, Kroger,
+  /// Instacart, Target), the Kroger ZIP code, then the Google Shopping prices from SerpApi
+  /// below them. Scrolls; saved SerpApi results show for free, Search spends one search.
   Future<void> _comparePrices(Product p) async {
     final zip = await PriceLookup.zip();
     if (!mounted) return;
-    final links = PriceLookup.links(name: p.name, brand: p.brand, barcode: p.code.isEmpty ? widget.barcode : p.code);
+    final links = PriceLookup.links(name: p.name, brand: p.brand, barcode: _code(p));
+    if (_stores == null && !_storesLoading) _lookupStores(p); // saved results only (free)
     final picked = await showModalBottomSheet<Object>(
       context: context,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(shrinkWrap: true, children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
-            child: Text('Compare Prices', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Text('Opens the app or website.', style: TextStyle(color: context.muted)),
-          ),
-          ListTile(
-            leading: const Icon(Icons.location_on_outlined),
-            title: Text(zip.isEmpty ? 'Set Your ZIP Code for Kroger Prices' : 'Kroger Prices Near $zip'),
-            subtitle: zip.isEmpty ? const Text('Without it, a reference store is used.') : null,
-            trailing: const Text('Change'),
-            onTap: () => Navigator.of(context).pop('zip'),
-          ),
-          for (final l in links)
-            ListTile(
-              leading: const Icon(Icons.storefront_outlined),
-              title: Text(l.shop),
-              trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-              onTap: () => Navigator.of(context).pop(l.url),
+      isScrollControlled: true,
+      builder: (context) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.75,
+        minChildSize: 0.4,
+        maxChildSize: 0.95,
+        builder: (context, scroll) => SafeArea(
+          child: ListView(controller: scroll, children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 4),
+              child: Text('Compare Other Stores', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             ),
-        ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Text('Opens the app or website.', style: TextStyle(color: context.muted)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.location_on_outlined),
+              title: Text(zip.isEmpty ? 'Set Your ZIP Code for Kroger Prices' : 'Kroger Prices Near $zip'),
+              subtitle: zip.isEmpty ? const Text('Without it, a reference store is used.') : null,
+              trailing: const Text('Change'),
+              onTap: () => Navigator.of(context).pop('zip'),
+            ),
+            for (final l in links)
+              ListTile(
+                leading: const Icon(Icons.storefront_outlined),
+                title: Text(l.shop),
+                trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                onTap: () => Navigator.of(context).pop(l.url),
+              ),
+            const Divider(height: 24),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: ListenableBuilder(listenable: _sheetTick, builder: (context, _) => _storesBody(p)),
+            ),
+          ]),
+        ),
       ),
     );
     if (picked == 'zip') return _changeZip(p);
     if (picked is! Uri) return;
-    final url = picked;
-    final ok = await launchUrl(url, mode: LaunchMode.externalApplication).catchError((_) => false);
-    if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the store page.')));
-    }
+    await _openStore(picked);
   }
 
   Widget _message(IconData icon, String title, String text,
