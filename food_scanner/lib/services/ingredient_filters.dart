@@ -535,6 +535,18 @@ class IngredientFilters {
     ];
   }
 
+  /// Adds [term] to the list [toId] exactly as typed (cleaned up but not made
+  /// singular), even when a form of it is already there ("eggs" next to "egg").
+  /// Used when the user chooses "Add anyway".
+  static List<IngredientFilter> addExactTerm(List<IngredientFilter> filters, String term, String toId) {
+    final t = clean(term);
+    if (t.isEmpty) return filters;
+    return [
+      for (final f in filters)
+        f.id == toId && !f.terms.contains(t) ? f.copyWith(terms: [...f.terms, t]) : f,
+    ];
+  }
+
   /// A new, empty list called [name], with a colour not used yet.
   static IngredientFilter newList(List<IngredientFilter> filters, String name) {
     final used = filters.map((f) => f.color).toSet();

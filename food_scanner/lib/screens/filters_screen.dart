@@ -601,11 +601,35 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     }
     final already = IngredientFilters.existing(f.terms, t);
     if (already != null) {
+      if (typed == already) {
+        _word.clear();
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('"$already" is already in ${f.name}')));
+        return;
+      }
+      // A form of it is already there ("egg" when "eggs" is typed): say so, and let
+      // the user add the typed word anyway.
+      final addAnyway = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: Text('"$already" is already in ${f.name}'),
+          content: Text('"$already" already covers "$typed", so products with "$typed" are '
+              'matched by it. Do you still want to add "$typed"?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(d).pop(false), child: const Text("Don't add")),
+            FilledButton(onPressed: () => Navigator.of(d).pop(true), child: Text('Add "$typed"')),
+          ],
+        ),
+      );
+      if (!mounted) return;
       _word.clear();
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(typed == already
-              ? '"$already" is already in ${f.name}'
-              : '"$already" is already in ${f.name} and covers "$typed" too')));
+      if (addAnyway == true) {
+        await AppState.I.saveFilters(IngredientFilters.addExactTerm(AppState.I.filters, typed, widget.id));
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('"$typed" added to ${f.name}')));
+        }
+      }
       return;
     }
     // Typed a plural or other form ("Eggs"): it is added as the cleaned-up word
