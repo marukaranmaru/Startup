@@ -586,21 +586,6 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     }
   }
 
-  Future<void> _removeWord(String t) async {
-    final f = _f!;
-    final toUnlisted = IngredientFilters.listsWith(AppState.I.filters, t).every((x) => x.id == f.id);
-    // A word only in this list goes to Unlisted, so it's never in no list at all.
-    await AppState.I.saveFilters(IngredientFilters.removeTerm(AppState.I.filters, f.id, t));
-    if (toUnlisted && mounted) {
-      final unlisted = AppState.I.filters.where((x) => x.catchAll).firstOrNull?.name ?? 'Unlisted';
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text('"$t" removed from ${f.name} and moved to $unlisted')));
-    }
-    // Removed its last word: offer to delete the now-empty list.
-    if (mounted && await offerDeleteEmptyList(context, f.id) && mounted) Navigator.of(context).pop();
-  }
-
   Future<void> _share(IngredientFilter f) => shareIngredientList(context, f);
 
   Future<void> _setColor(int c) => AppState.I.saveFilters([
@@ -851,13 +836,11 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                             backgroundColor: context.highlight,
                             side: BorderSide(color: Color(f.color), width: 2),
                             onPressed: () => showIngredientInfoSheet(context, term: t, from: f),
-                            onDeleted: f.catchAll ? null : () => _removeWord(t),
                           )
                         : InputChip(
                             label: Text(t),
                             backgroundColor: Color(f.color).withValues(alpha: 0.1),
                             onPressed: () => showIngredientInfoSheet(context, term: t, from: f),
-                            onDeleted: f.catchAll ? null : () => _removeWord(t),
                           ),
                 ]),
             ],
