@@ -158,7 +158,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
   /// back to their template. Nothing else is touched.
   Future<void> _resetAll(BuildContext context) async {
     final lists = AppState.I.filters;
-    // Unlisted has no words, so there is nothing to reset.
+    // Unlisted only holds words removed from other lists, so it has no reset.
     final defaults = IngredientFilters.defaults();
     // (key, label, subtitle, colour)
     final options = <(String, String, String, int)>[
@@ -516,10 +516,15 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
 
   Future<void> _removeWord(String t) async {
     final f = _f!;
-    await AppState.I.saveFilters([
-      for (final x in AppState.I.filters)
-        x.id == f.id ? x.copyWith(terms: x.terms.where((w) => w != t).toList()) : x,
-    ]);
+    final toUnlisted = IngredientFilters.listsWith(AppState.I.filters, t).every((x) => x.id == f.id);
+    // A word only in this list goes to Unlisted, so it's never in no list at all.
+    await AppState.I.saveFilters(IngredientFilters.removeTerm(AppState.I.filters, f.id, t));
+    if (toUnlisted && mounted) {
+      final unlisted = AppState.I.filters.where((x) => x.catchAll).firstOrNull?.name ?? 'Unlisted';
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('"$t" removed from ${f.name} and moved to $unlisted')));
+    }
   }
 
   Future<void> _share(IngredientFilter f) async {
@@ -587,9 +592,9 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
 
   Future<void> _delete() async {
     final f = _f!;
-    final ok = await _confirm(context, 'Delete "${f.name}"?', 'Its ingredients will go to the other lists or Unlisted.');
+    final ok = await _confirm(context, 'Delete "${f.name}"?', 'Ingredients that are only in this list will move to Unlisted.');
     if (!ok) return;
-    await AppState.I.saveFilters(AppState.I.filters.where((x) => x.id != f.id).toList());
+    await AppState.I.saveFilters(IngredientFilters.deleteList(AppState.I.filters, f.id));
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -632,8 +637,9 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
               Text(
                 f.catchAll
                     ? 'Unlisted shows every ingredient that none of your lists names, so nothing is '
-                        'counted as vegan (or anything else) unless a list says so. To sort one, add its '
-                        'word to a list, or tap it on a product and move it.'
+                        'counted as vegan (or anything else) unless a list says so. Words removed from '
+                        'their only list land here, so every ingredient stays in at least one list. '
+                        'To sort one, use Move, or tap it on a product and move it.'
                     : 'Ingredients that contain any of these words go in ${f.name}. '
                         'A word can be in more than one list. Tap a word to learn about it; use Move or Copy to send words to other lists.',
                 style: TextStyle(color: context.muted),
@@ -783,13 +789,13 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                             backgroundColor: context.highlight,
                             side: BorderSide(color: Color(f.color), width: 2),
                             onPressed: () => showIngredientInfoSheet(context, term: t, from: f),
-                            onDeleted: () => _removeWord(t),
+                            onDeleted: f.catchAll ? null : () => _removeWord(t),
                           )
                         : InputChip(
                             label: Text(t),
                             backgroundColor: Color(f.color).withValues(alpha: 0.1),
                             onPressed: () => showIngredientInfoSheet(context, term: t, from: f),
-                            onDeleted: () => _removeWord(t),
+                            onDeleted: f.catchAll ? null : () => _removeWord(t),
                           ),
                 ]),
             ],

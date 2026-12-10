@@ -211,7 +211,54 @@ class IngredientFilters {
         else
           f,
     ];
-    return out.any((f) => f.catchAll) ? out : [...out, defaults().last];
+    return _tidyUnlisted(out.any((f) => f.catchAll) ? out : [...out, defaults().last]);
+  }
+
+  /// Unlisted keeps the words that were removed from their last list, so every
+  /// word stays in at least one list. A word another list names again (added,
+  /// copied, moved, reset, imported) leaves Unlisted.
+  static List<IngredientFilter> _tidyUnlisted(List<IngredientFilter> list) {
+    final named = [for (final f in list) if (!f.catchAll) ...f.terms];
+    return [
+      for (final f in list)
+        if (f.catchAll && f.terms.isNotEmpty)
+          f.copyWith(terms: [
+            for (final t in f.terms)
+              if (existing(named, t) == null) t,
+          ])
+        else
+          f,
+    ];
+  }
+
+  /// Takes [term] out of the list [listId]. If no other list has it, it goes to
+  /// Unlisted, so an ingredient is never left in no list at all. Words can't be
+  /// removed from Unlisted itself (move them to another list instead).
+  static List<IngredientFilter> removeTerm(List<IngredientFilter> filters, String listId, String term) {
+    final from = filters.where((f) => f.id == listId).firstOrNull;
+    if (from == null || from.catchAll) return filters;
+    final elsewhere = filters.any((f) => f.id != listId && !f.catchAll && existing(f.terms, term) != null);
+    final t = canonical(term);
+    return [
+      for (final f in filters)
+        if (f.id == listId)
+          f.copyWith(terms: f.terms.where((x) => x != term).toList())
+        else if (f.catchAll && !elsewhere && t.isNotEmpty && existing(f.terms, t) == null)
+          f.copyWith(terms: [...f.terms, t])
+        else
+          f,
+    ];
+  }
+
+  /// Deletes the list [listId]. Its words that no other list has go to Unlisted.
+  static List<IngredientFilter> deleteList(List<IngredientFilter> filters, String listId) {
+    final gone = filters.where((f) => f.id == listId).firstOrNull;
+    if (gone == null || gone.catchAll) return filters;
+    var out = filters;
+    for (final t in gone.terms) {
+      out = removeTerm(out, listId, t);
+    }
+    return out.where((f) => f.id != listId).toList();
   }
 
   /// Drops Vegan hits on an ingredient that an animal list also names. Runs after

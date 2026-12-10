@@ -123,4 +123,41 @@ void main() {
     expect(IngredientFilters.onLists(items, silentEgg).map((g) => g.$1.name), isNot(contains('Egg')));
     expect(IngredientFilters.notOnLists(items, silentEgg), containsAll(['Whole eggs', 'Natural flavor']));
   });
+
+  test('a word removed from its only list goes to Unlisted', () {
+    List<String> termsOf(List<IngredientFilter> f, String id) => f.firstWhere((x) => x.id == id).terms;
+
+    // "honey" is only in Vegetarian: removing it moves it to Unlisted.
+    final r = IngredientFilters.removeTerm(d, 'vegetarian', 'honey');
+    expect(termsOf(r, 'vegetarian'), isNot(contains('honey')));
+    expect(termsOf(r, IngredientFilters.unlistedId), ['honey']);
+    expect(listOf('Honey', r), 'Unlisted');
+
+    // In two lists: removed from one, stays in the other, not added to Unlisted.
+    final two = IngredientFilters.copyTerm(d, 'honey', 'egg');
+    final r2 = IngredientFilters.removeTerm(two, 'vegetarian', 'honey');
+    expect(termsOf(r2, 'egg'), contains('honey'));
+    expect(termsOf(r2, IngredientFilters.unlistedId), isEmpty);
+
+    // Words can't be removed from Unlisted itself.
+    expect(IngredientFilters.removeTerm(r, IngredientFilters.unlistedId, 'honey'), same(r));
+
+    // Adding it to a list again takes it out of Unlisted (on save).
+    final back = IngredientFilters.normalise(IngredientFilters.copyTerm(r, 'honey', 'egg'));
+    expect(termsOf(back, IngredientFilters.unlistedId), isEmpty);
+    expect(listOf('Honey', back), 'Egg');
+
+    // Survives saving and loading.
+    final loaded = IngredientFilters.decode(IngredientFilters.encode(IngredientFilters.normalise(r)))!;
+    expect(termsOf(loaded, IngredientFilters.unlistedId), ['honey']);
+  });
+
+  test('deleting a list moves its only-here words to Unlisted', () {
+    final withMilk = IngredientFilters.copyTerm(d, 'milk', 'vegetarian');
+    final r = IngredientFilters.deleteList(withMilk, 'vegetarian');
+    expect(r.any((f) => f.id == 'vegetarian'), isFalse);
+    final unlisted = r.firstWhere((f) => f.catchAll).terms;
+    expect(unlisted, containsAll(['honey', 'beeswax']));
+    expect(unlisted, isNot(contains('milk'))); // still in Dairy
+  });
 }
