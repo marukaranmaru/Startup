@@ -1211,8 +1211,15 @@ class GroupedIngredients extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: Color(f.color).withValues(alpha: f.silent ? 0.35 : 0.7)),
                 ),
-                child: Text(m.text,
-                    style: TextStyle(fontSize: 13, fontWeight: f.silent ? FontWeight.w400 : FontWeight.w700)),
+                // When several of the list's words matched (e.g. "eggs" and "egg"), all of
+                // them are shown after the ingredient.
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(text: m.text),
+                  if (m.terms.length > 1)
+                    TextSpan(
+                        text: '  ${m.terms.join(', ')}',
+                        style: TextStyle(fontWeight: FontWeight.w400, color: context.muted, fontSize: 12)),
+                ]), style: TextStyle(fontSize: 13, fontWeight: f.silent ? FontWeight.w400 : FontWeight.w700)),
               ),
             ),
         ]),

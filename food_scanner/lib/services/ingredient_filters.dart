@@ -99,7 +99,10 @@ class IngredientMatch {
   /// The word in [filter] that matched, e.g. "egg". Null for Unlisted
   /// (no list named it).
   final String? term;
-  const IngredientMatch(this.text, this.filter, this.term);
+  /// Every word in [filter] that matched, [term] first, e.g. ["eggs", "egg"] when
+  /// the list has both. Empty for Unlisted.
+  final List<String> terms;
+  const IngredientMatch(this.text, this.filter, this.term, [this.terms = const []]);
 }
 
 class IngredientFilters {
@@ -423,10 +426,17 @@ class IngredientFilters {
       ...named,
       ...kept.where((h) => h.f.catchAll && named.any((n) => n.start == h.start && n.end == h.end)),
     ]..sort((a, b) => a.order != b.order ? a.order.compareTo(b.order) : a.start.compareTo(b.start));
+    // One match per list, carrying every word of that list that matched (a list
+    // with both "egg" and "eggs" shows both for "Eggs" on the label).
     final out = <IngredientMatch>[];
     final seen = <String>{};
     for (final h in shown) {
-      if (seen.add(h.f.id)) out.add(IngredientMatch(ingredient, h.f, h.term));
+      if (!seen.add(h.f.id)) continue;
+      final words = <String>[];
+      for (final o in shown) {
+        if (o.f.id == h.f.id && !o.f.catchAll && !words.contains(o.term)) words.add(o.term);
+      }
+      out.add(IngredientMatch(ingredient, h.f, h.term, words));
     }
     return out;
   }

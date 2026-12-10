@@ -781,9 +781,19 @@ alter table public.ingredients add column if not exists match_key text;
 alter table public.ingredients add column if not exists user_defined boolean not null default false;
 alter table public.ingredients add column if not exists created_by uuid references auth.users(id) on delete set null;
 create index if not exists ingredients_match_key on public.ingredients (match_key);
--- Only one user-made ingredient per word (scanned ones from Open Food Facts can share
--- a word, e.g. "en:egg" and "text:egg"; the list links to the best of them).
-create unique index if not exists ingredients_user_match_key on public.ingredients (match_key) where user_defined;
+-- User-added words are private: each user has their own ingredient per word as
+-- typed (lower case, so "Eggs" and "eggs" are one), seen only by that user. Other
+-- users see the common ingredients plus their own. A private word whose cleaned-up
+-- form is a common ingredient ("eggs" -> "egg") is linked to it (linked_ingredient_id).
+-- (Replaces the old one-shared-user-ingredient-per-word index.)
+drop index if exists public.ingredients_user_match_key;
+alter table public.ingredients add column if not exists linked_ingredient_id bigint
+  references public.ingredients(id) on delete set null;
+create unique index if not exists ingredients_user_word on public.ingredients (created_by, name) where user_defined;
+drop policy if exists "anyone can read ingredients" on public.ingredients;
+drop policy if exists "read common and own ingredients" on public.ingredients;
+create policy "read common and own ingredients" on public.ingredients for select
+  using (not user_defined or created_by = auth.uid() or public.is_admin());
 
 create or replace function public.ingredients_set_match_key()
 returns trigger language plpgsql set search_path = public as $$
@@ -812,23 +822,46 @@ drop policy if exists "users read own list ingredients" on public.list_ingredien
 create policy "users read own list ingredients" on public.list_ingredients
   for select using (auth.uid() = user_id);
 
--- The ingredient for a word: the existing one with the same match_key (Open Food
--- Facts ones first, then the most used), else a new user-defined one.
+-- The ingredient for a word in a user's list:
+--  * a common ingredient named exactly that word (case-insensitive) -> that one;
+--  * otherwise the user's own private ingredient for the word as typed ("eggs"),
+--    made if needed and linked to the best common ingredient with the same
+--    cleaned-up form ("egg"; Open Food Facts ones first, then the most used), or,
+--    with no common one, to the user's own base word ("abcs" -> "abc").
 create or replace function public.ingredient_for_word(p_word text, p_user uuid)
 returns bigint language plpgsql security definer set search_path = public as $$
 declare
-  k  text := public.ingredient_match_key(public.ingredient_name(p_word));
+  n  text := trim(regexp_replace(lower(public.ingredient_name(p_word)), '\s+', ' ', 'g'));
+  k  text := public.ingredient_match_key(n);
   v_id bigint;
+  v_link bigint;
 begin
-  if k = '' or length(k) > 120 then return null; end if;
-  select i.id into v_id from public.ingredients i where i.match_key = k
-   order by (i.in_off_taxonomy is true) desc, i.user_defined, i.product_count desc, i.id limit 1;
+  if n = '' or length(n) > 120 then return null; end if;
+  select i.id into v_id from public.ingredients i
+   where not i.user_defined and lower(i.name) = n
+   order by (i.in_off_taxonomy is true) desc, i.product_count desc, i.id limit 1;
   if v_id is not null then return v_id; end if;
-  insert into public.ingredients (key, name, user_defined, created_by, allergens, diet)
-  values ('user:' || k, k, true, p_user, public.ingredient_allergens(k), 'unknown')
-  on conflict (key) do nothing
-  returning ingredients.id into v_id;
-  if v_id is null then select i.id into v_id from public.ingredients i where i.key = 'user:' || k; end if;
+  if p_user is null then return null; end if;
+  select i.id into v_link from public.ingredients i
+   where not i.user_defined and i.match_key = k
+   order by (i.in_off_taxonomy is true) desc, i.product_count desc, i.id limit 1;
+  if v_link is null and n <> k then
+    select i.id into v_link from public.ingredients i
+     where i.user_defined and i.created_by = p_user and i.match_key = k and i.name <> n
+     order by i.id limit 1;
+  end if;
+  select i.id into v_id from public.ingredients i
+   where i.user_defined and i.created_by = p_user and i.name = n;
+  if v_id is null then
+    insert into public.ingredients (key, name, user_defined, created_by, allergens, diet, linked_ingredient_id)
+    values ('user:' || p_user || ':' || n, n, true, p_user, public.ingredient_allergens(n), 'unknown', v_link)
+    on conflict (key) do nothing
+    returning ingredients.id into v_id;
+    if v_id is null then select i.id into v_id from public.ingredients i where i.key = 'user:' || p_user || ':' || n; end if;
+  elsif v_link is not null then
+    update public.ingredients set linked_ingredient_id = v_link
+     where id = v_id and linked_ingredient_id is distinct from v_link;
+  end if;
   return v_id;
 end $$;
 revoke all on function public.ingredient_for_word(text, uuid) from public, anon, authenticated;
@@ -864,6 +897,14 @@ end $$;
 drop trigger if exists profiles_link_list_ingredients on public.profiles;
 create trigger profiles_link_list_ingredients after insert or update of ingredient_filters on public.profiles
   for each row execute function public.link_list_ingredients();
+-- Move everyone onto private ingredients once (old shared user-made words were
+-- visible to all); after this, later changes go through the trigger.
+do $$ begin
+  if not exists (select 1 from public.ingredients where user_defined and key like 'user:%:%') then
+    perform public.link_lists_for(p.id, p.ingredient_filters)
+       from public.profiles p where p.ingredient_filters is not null;
+  end if;
+end $$;
 -- Link the lists people already have (once; later changes go through the trigger).
 select public.link_lists_for(p.id, p.ingredient_filters)
   from public.profiles p
