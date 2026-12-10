@@ -108,6 +108,9 @@ class _ScannerScreenState extends State<ScannerScreen> {
   /// Scanned barcode that isn't in our table or Open Food Facts: the ingredients
   /// photo will be saved under it.
   String? _missing;
+  /// Photo mode: the user tapped "No Barcode? Take a Picture". Barcodes are
+  /// ignored and the camera button is shown, on this same screen.
+  bool _photoMode = false;
 
   @override
   void dispose() {
@@ -121,7 +124,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
   }
 
   void _onDetect(BarcodeCapture capture) {
-    if (_done || _taking || _checking != null) return;
+    if (_done || _taking || _photoMode || _checking != null) return;
     for (final b in capture.barcodes) {
       final v = b.rawValue;
       if (v == null || v.isEmpty) continue;
@@ -146,7 +149,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
     } catch (_) {
       found = true; // couldn't check: the result page handles it
     }
-    if (!mounted || _done) return;
+    if (!mounted || _done || _photoMode) return;
     if (found) {
       _pop(code);
     } else {
@@ -204,9 +207,11 @@ class _ScannerScreenState extends State<ScannerScreen> {
         ? ('Scan the', 'List QR Code', 'Point at the shared list\'s QR code.')
         : _checking != null
             ? ('Barcode $_checking', 'Checking…', 'One moment.')
-            : missing != null
-                ? ('Barcode $missing', 'Not Found', 'Point at the Ingredients and tap the button.')
-                : ('Scan the', 'Barcode', 'No barcode? Point at the Ingredients and tap the button.');
+            : _photoMode
+                ? ('Take a picture of the', 'Ingredients', 'Fit the whole list in the frame.')
+                : missing != null
+                    ? ('Barcode $missing', 'Not Found', 'Add it with a picture of the Ingredients.')
+                    : ('Scan the', 'Barcode', 'Line it up inside the frame.');
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -235,8 +240,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
           // Aiming frame
           Center(
             child: Container(
-              width: widget.listQr ? 240 : 280,
-              height: widget.listQr ? 240 : 170,
+              width: widget.listQr ? 240 : (_photoMode ? 320 : 280),
+              height: widget.listQr ? 240 : (_photoMode ? 300 : 170),
               decoration: BoxDecoration(
                 border: Border.all(color: missing != null ? cameraHighlight : Colors.white, width: 3),
                 borderRadius: BorderRadius.circular(20),
@@ -253,50 +258,71 @@ class _ScannerScreenState extends State<ScannerScreen> {
             top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
             child: CameraBanner(lead: lead, title: title, hint: hint),
           ),
-          // Shutter: take the ingredients photo on this same screen.
+          // Barcode mode: a "No Barcode? Take a Picture" button. Photo mode: the
+          // camera button, with a way back to barcode scanning.
           if (!widget.listQr)
             Positioned(
-              left: 0,
-              right: 0,
+              left: 24,
+              right: 24,
               bottom: 28,
               child: SafeArea(
                 top: false,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Semantics(
-                    button: true,
-                    label: 'Take a photo of the ingredients',
-                    child: GestureDetector(
-                      onTap: _taking ? null : _takeIngredientsPhoto,
-                      child: Container(
-                        width: 78,
-                        height: 78,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 5),
-                        ),
-                        padding: const EdgeInsets.all(5),
-                        child: Container(
-                          decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
-                          child: _taking
-                              ? const Padding(
-                                  padding: EdgeInsets.all(18),
-                                  child: CircularProgressIndicator(strokeWidth: 3),
-                                )
-                              : const Icon(Icons.photo_camera_rounded, color: Colors.black87, size: 30),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    _taking ? 'Taking photo…' : 'Ingredients',
-                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
-                  ),
-                ]),
+                child: _photoMode ? _shutter() : _noBarcodeButton(missing != null),
               ),
             ),
         ],
       ),
     );
   }
+
+  /// "No Barcode? Take a Picture" (or, after a barcode wasn't found, "Take a
+  /// Picture of Ingredients"): switches this screen to photo mode.
+  Widget _noBarcodeButton(bool notFound) => FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: notFound ? cameraHighlight : Colors.white,
+          foregroundColor: Colors.black,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+        onPressed: _checking != null ? null : () => setState(() => _photoMode = true),
+        icon: const Icon(Icons.photo_camera_rounded, size: 24),
+        label: Text(notFound ? 'Take a Picture of Ingredients' : 'No Barcode? Take a Picture'),
+      );
+
+  /// Photo mode: the camera button, and Scan barcode to go back.
+  Widget _shutter() => Column(mainAxisSize: MainAxisSize.min, children: [
+        Semantics(
+          button: true,
+          label: 'Take a picture of the ingredients',
+          child: GestureDetector(
+            onTap: _taking ? null : _takeIngredientsPhoto,
+            child: Container(
+              width: 78,
+              height: 78,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 5),
+              ),
+              padding: const EdgeInsets.all(5),
+              child: Container(
+                decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+                child: _taking
+                    ? const Padding(
+                        padding: EdgeInsets.all(18),
+                        child: CircularProgressIndicator(strokeWidth: 3),
+                      )
+                    : null,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        TextButton.icon(
+          style: TextButton.styleFrom(foregroundColor: Colors.white),
+          onPressed: _taking ? null : () => setState(() => _photoMode = false),
+          icon: const Icon(Icons.qr_code_scanner_rounded),
+          label: const Text('Scan barcode instead'),
+        ),
+      ]);
 }

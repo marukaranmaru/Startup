@@ -1401,17 +1401,17 @@ Future<void> showShareCodeDialog(BuildContext context, IngredientFilter f, Strin
 /// with the list's code and how to import it filled in. Falls back to the share
 /// sheet if that app can't be opened.
 Future<void> _sendListBy(BuildContext context, String scheme, IngredientFilter f, String code) async {
-  final body = Uri.encodeComponent(SharedLists.shareText(f.name, code));
+  final body = Uri.encodeComponent(SharedLists.shareText([f], code));
   final subject = Uri.encodeComponent('${f.name} ingredient list');
   final uri = Uri.parse(scheme == 'sms' ? 'sms:?body=$body' : 'mailto:?subject=$subject&body=$body');
   final ok = await launchUrl(uri).catchError((_) => false);
-  if (!ok) await Share.share(SharedLists.shareText(f.name, code), subject: '${f.name} ingredient list');
+  if (!ok) await Share.share(SharedLists.shareText([f], code), subject: '${f.name} ingredient list');
 }
 
 /// Shares the list's QR code as a picture, with the code and instructions as text,
 /// through the phone's share sheet (WhatsApp, Messages, email, Drive...).
 Future<void> _shareListWithQr(IngredientFilter f, String code) async {
-  final text = SharedLists.shareText(f.name, code);
+  final text = SharedLists.shareText([f], code);
   try {
     final img = await QrPainter(
       data: SharedLists.qrData(code),
