@@ -447,6 +447,7 @@ class FilterEditScreen extends StatefulWidget {
 
 class _FilterEditScreenState extends State<FilterEditScreen> {
   final _word = TextEditingController();
+  final _wordFocus = FocusNode();
   final _highlightKey = GlobalKey();
 
   /// 'move', 'copy' or 'delete' while the user is picking ingredients; null otherwise.
@@ -529,6 +530,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
   @override
   void dispose() {
     _word.dispose();
+    _wordFocus.dispose();
     super.dispose();
   }
 
@@ -556,35 +558,16 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
         ),
       );
 
-  /// The Add ingredient button: adds what's typed in the box, or if the box is
-  /// empty asks for the ingredient first (type it or tap the mic).
+  /// The Add button: adds what's typed in the search box; with nothing typed it
+  /// puts the cursor in the search box (keyboard up) so the word can be typed or
+  /// said there, then + or Done adds it. No pop-up.
   Future<void> _addPressed() async {
     if (_word.text.trim().isNotEmpty) return _addWord();
-    final c = TextEditingController();
-    final v = await showDialog<String>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: Text('Add to ${_f?.name ?? 'this list'}'),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          textCapitalization: TextCapitalization.none,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (v) => Navigator.of(d).pop(v),
-          decoration: InputDecoration(
-            hintText: 'Ingredient, e.g. honey',
-            suffixIcon: MicButton(controller: c),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(d).pop(), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(d).pop(c.text), child: const Text('Add')),
-        ],
-      ),
-    );
-    if (v == null || v.trim().isEmpty || !mounted) return;
-    _word.text = v;
-    await _addWord();
+    _wordFocus.requestFocus();
+    final ctx = _wordFocus.context;
+    if (ctx != null) {
+      await Scrollable.ensureVisible(ctx, duration: const Duration(milliseconds: 250), alignment: 0.1);
+    }
   }
 
   Future<void> _addWord() async {
@@ -796,6 +779,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
               const SizedBox(height: 16),
               TextField(
                 controller: _word,
+                focusNode: _wordFocus,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _addWord(),
                 decoration: InputDecoration(
