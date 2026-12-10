@@ -57,6 +57,11 @@
             <action android:name="android.intent.action.SENDTO"/>
             <data android:scheme="mailto"/>
         </intent>
+        <!-- Share a list > Text message opens the Messages app (sms, Android 11+). -->
+        <intent>
+            <action android:name="android.intent.action.SENDTO"/>
+            <data android:scheme="sms"/>
+        </intent>
         <!-- Opening shop web pages for Compare prices (url_launcher, Android 11+). -->
         <intent>
             <action android:name="android.intent.action.VIEW"/>

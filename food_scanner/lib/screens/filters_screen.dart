@@ -1,6 +1,9 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/additives.dart';
 import '../services/app_state.dart';
@@ -1267,15 +1270,64 @@ Future<void> showShareCodeDialog(BuildContext context, IngredientFilter f, Strin
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
-          FilledButton.icon(
-            icon: const Icon(Icons.share_rounded),
-            label: const Text('Share'),
-            onPressed: () => Share.share(SharedLists.shareText(f.name, code), subject: '${f.name} ingredient list'),
-          ),
+          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('How do you want to send it?', style: TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              icon: const Icon(Icons.sms_outlined),
+              label: const Text('Text message'),
+              onPressed: () => _sendListBy(context, 'sms', f, code),
+            ),
+            const SizedBox(height: 6),
+            FilledButton.tonalIcon(
+              icon: const Icon(Icons.email_outlined),
+              label: const Text('Email'),
+              onPressed: () => _sendListBy(context, 'mailto', f, code),
+            ),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.qr_code_2_rounded),
+              label: const Text('WhatsApp & more (with QR code)'),
+              onPressed: () => _shareListWithQr(f, code),
+            ),
+            TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close')),
+          ]),
         ],
       ),
     );
+
+/// Opens the phone's Messages ([scheme] `sms`) or email app ([scheme] `mailto`)
+/// with the list's code and how to import it filled in. Falls back to the share
+/// sheet if that app can't be opened.
+Future<void> _sendListBy(BuildContext context, String scheme, IngredientFilter f, String code) async {
+  final body = Uri.encodeComponent(SharedLists.shareText(f.name, code));
+  final subject = Uri.encodeComponent('${f.name} ingredient list');
+  final uri = Uri.parse(scheme == 'sms' ? 'sms:?body=$body' : 'mailto:?subject=$subject&body=$body');
+  final ok = await launchUrl(uri).catchError((_) => false);
+  if (!ok) await Share.share(SharedLists.shareText(f.name, code), subject: '${f.name} ingredient list');
+}
+
+/// Shares the list's QR code as a picture, with the code and instructions as text,
+/// through the phone's share sheet (WhatsApp, Messages, email, Drive...).
+Future<void> _shareListWithQr(IngredientFilter f, String code) async {
+  final text = SharedLists.shareText(f.name, code);
+  try {
+    final img = await QrPainter(
+      data: SharedLists.qrData(code),
+      version: QrVersions.auto,
+      gapless: true,
+      emptyColor: Colors.white,
+    ).toImageData(600, format: ui.ImageByteFormat.png);
+    if (img == null) throw 'no image';
+    await Share.shareXFiles(
+      [XFile.fromData(img.buffer.asUint8List(), mimeType: 'image/png', name: 'list_$code.png')],
+      text: text,
+      subject: '${f.name} ingredient list',
+    );
+  } catch (_) {
+    await Share.share(text, subject: '${f.name} ingredient list');
+  }
+}
 
 /// "Import a shared list": type the 6-character code, or scan its QR code.
 Future<void> showImportListDialog(BuildContext context) async {
