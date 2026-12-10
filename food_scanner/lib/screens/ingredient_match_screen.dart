@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../services/app_state.dart';
@@ -5,7 +8,6 @@ import '../services/ingredient_filters.dart';
 import '../services/label_reader.dart';
 import '../services/ocr.dart';
 import '../theme.dart';
-import '../widgets/score_badge.dart';
 import 'filters_screen.dart';
 import 'label_camera_screen.dart';
 import 'label_scan_screen.dart';
@@ -96,15 +98,14 @@ class _IngredientMatchScreenState extends State<IngredientMatchScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Your Ingredients')),
       body: _reading
-          ? Center(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: 18),
-                Text('Reading the ingredients…', style: t.titleMedium!.copyWith(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 6),
-                Text('Checking them against your lists', style: t.bodyMedium!.copyWith(color: context.muted)),
-              ]),
-            )
+          ? ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+              _PhotoPreview(path: widget.photo, reading: true),
+              const SizedBox(height: 18),
+              Center(
+                child: Text('Checking the ingredients against your lists…',
+                    style: t.bodyMedium!.copyWith(color: context.muted)),
+              ),
+            ])
           : ListenableBuilder(
               // Rebuilds when the user changes their lists (My lists).
               listenable: AppState.I,
@@ -147,19 +148,19 @@ class _IngredientMatchScreenState extends State<IngredientMatchScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
-        Row(children: [
-          ProductThumb(url: widget.photo, size: 64),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(
-              nothingRead
-                  ? 'No ingredients could be read from the photo.'
-                  : '$matched of ${_items.length} ingredients are on your lists',
-              style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800),
-            ),
-          ),
-        ]),
-        const SizedBox(height: 16),
+        // The photo that was read, so the user can see if it's clear enough or retake it.
+        _PhotoPreview(path: widget.photo, reading: false),
+        const SizedBox(height: 6),
+        Text('Is the whole ingredients list in the photo and sharp? If not, tap Retake.',
+            style: t.bodySmall!.copyWith(color: context.faint)),
+        const SizedBox(height: 14),
+        Text(
+          nothingRead
+              ? 'No ingredients could be read from the photo.'
+              : '$matched of ${_items.length} ingredients are on your lists',
+          style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 12),
         if (nothingRead)
           Text('Tap Retake and fit the whole ingredients list in the frame, flat and in good light.',
               style: t.bodyMedium!.copyWith(color: context.muted))
@@ -213,6 +214,80 @@ class _IngredientMatchScreenState extends State<IngredientMatchScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The ingredients photo, large, on a dark background so the whole label shows.
+/// While it's being read, a spinner sits on top. Tap to see it full screen
+/// (pinch to zoom).
+class _PhotoPreview extends StatelessWidget {
+  final String path;
+  final bool reading;
+  const _PhotoPreview({required this.path, required this.reading});
+
+  Widget _image(BoxFit fit) => kIsWeb
+      ? const Center(child: Icon(Icons.image_outlined, color: Colors.white54, size: 48))
+      : Image.file(File(path.replaceFirst('file://', '')),
+          fit: fit,
+          errorBuilder: (_, __, ___) =>
+              const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48)));
+
+  void _open(BuildContext context) => Navigator.of(context).push(MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            foregroundColor: Colors.white,
+            title: const Text('Ingredients Photo'),
+          ),
+          body: InteractiveViewer(maxScale: 5, child: Center(child: _image(BoxFit.contain))),
+        ),
+      ));
+
+  @override
+  Widget build(BuildContext context) {
+    final h = (MediaQuery.of(context).size.height * 0.36).clamp(200.0, 360.0);
+    return GestureDetector(
+      onTap: () => _open(context),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          height: h,
+          color: Colors.black,
+          child: Stack(fit: StackFit.expand, children: [
+            _image(BoxFit.contain),
+            if (reading)
+              Container(
+                color: Colors.black.withValues(alpha: 0.45),
+                child: const Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+                  CircularProgressIndicator(color: Colors.white),
+                  SizedBox(height: 14),
+                  Text('Reading the ingredients…',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16)),
+                ]),
+              )
+            else
+              Positioned(
+                right: 8,
+                bottom: 8,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.zoom_in_rounded, color: Colors.white, size: 16),
+                    SizedBox(width: 4),
+                    Text('Tap to zoom', style: TextStyle(color: Colors.white, fontSize: 12)),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+      ),
     );
   }
 }
