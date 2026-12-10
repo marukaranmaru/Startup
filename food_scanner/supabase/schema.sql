@@ -882,6 +882,12 @@ begin
   cross join lateral (select public.ingredient_for_word(w.term, p_user) as id) i
   where i.id is not null
   on conflict do nothing;
+  -- A word the user added (private ingredient) that is now in none of their lists
+  -- is deleted for good; primary ingredients are never deleted.
+  delete from public.ingredients i
+   where i.user_defined and i.created_by = p_user
+     and not exists (select 1 from public.list_ingredients li where li.ingredient_id = i.id)
+     and not exists (select 1 from public.product_ingredients pi where pi.ingredient_id = i.id);
 end $$;
 revoke all on function public.link_lists_for(uuid, jsonb) from public, anon, authenticated;
 

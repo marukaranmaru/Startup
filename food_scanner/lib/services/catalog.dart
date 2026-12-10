@@ -116,6 +116,25 @@ class CatalogApi {
 
   static SupabaseClient get _db => Supabase.instance.client;
 
+  /// Which of [words] are primary (common) ingredients, i.e. not words a user
+  /// added. Null when it can't be checked (offline, demo build, no Supabase), in
+  /// which case callers treat every word as primary.
+  static Future<Set<String>?> primaryWords(List<String> words) async {
+    if (words.isEmpty) return <String>{};
+    if (AppConfig.demo || !AppConfig.hasSupabase) return null;
+    try {
+      final rows = await _db
+          .from('ingredients')
+          .select('name')
+          .eq('user_defined', false)
+          .inFilter('name', words)
+          .timeout(const Duration(seconds: 5));
+      return {for (final r in rows as List) (r['name'] as String).toLowerCase()};
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Whether the ingredients table already has an ingredient for this list word
   /// (its cleaned-up singular, e.g. "egg"). Null when it can't be checked
   /// (offline, demo build, no Supabase).

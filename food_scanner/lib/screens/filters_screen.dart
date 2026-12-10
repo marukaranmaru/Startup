@@ -476,12 +476,19 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
   }
 
   /// Delete mode: after a confirmation, takes the selected words out of this
-  /// list. Words no other list has go to Unlisted (an ingredient is never in no
-  /// list). If the list is left empty, offers to delete it.
+  /// list. A word no other list has goes to Unlisted if it is a primary (common)
+  /// ingredient; a word the user added themselves is deleted completely (its
+  /// private ingredient is removed by the database when it's in no list).
+  /// If the list is left empty, offers to delete it.
   Future<void> _deleteSelected(IngredientFilter f) async {
     final terms = _selected.toList()..sort();
     final filters = AppState.I.filters;
-    final onlyHere = terms.where((t) => IngredientFilters.listsWith(filters, t).every((x) => x.id == f.id)).length;
+    final only = terms.where((t) => IngredientFilters.listsWith(filters, t).every((x) => x.id == f.id)).toList();
+    final primary = await CatalogApi.primaryWords(only);
+    if (!mounted) return;
+    bool isPrimary(String t) => primary == null || primary.contains(t.toLowerCase());
+    final toUnlisted = only.where(isPrimary).length;
+    final gone = only.length - toUnlisted;
     final n = terms.length;
     final what = n == 1 ? '"${terms.first}"' : '$n ingredients';
     final ok = await _confirm(
@@ -489,15 +496,22 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
         'Delete $what from ${f.name}?',
         [
           if (n > 1) terms.join(', '),
-          if (onlyHere > 0)
-            onlyHere == n
-                ? '${n == 1 ? 'It isn\'t' : 'They aren\'t'} in any other list, so ${n == 1 ? 'it' : 'they'} will move to Unlisted.'
-                : '$onlyHere of them ${onlyHere == 1 ? 'isn\'t' : 'aren\'t'} in any other list and will move to Unlisted.',
+          if (toUnlisted > 0)
+            n == 1
+                ? 'It\'s a primary ingredient and isn\'t in any other list, so it will move to Unlisted.'
+                : '$toUnlisted ${toUnlisted == 1 ? 'is a primary ingredient' : 'are primary ingredients'} in no other list, '
+                    'so ${toUnlisted == 1 ? 'it' : 'they'} will move to Unlisted.',
+          if (gone > 0)
+            n == 1
+                ? 'It\'s an ingredient you added and isn\'t in any other list, so it will be permanently deleted '
+                    'and won\'t be in any list.'
+                : '$gone ${gone == 1 ? 'is an ingredient' : 'are ingredients'} you added and in no other list, so '
+                    '${gone == 1 ? 'it' : 'they'} will be permanently deleted and won\'t be in any list.',
         ].join('\n\n'));
     if (!ok || !mounted) return;
     var out = AppState.I.filters;
     for (final t in terms) {
-      out = IngredientFilters.removeTerm(out, f.id, t);
+      out = IngredientFilters.removeTerm(out, f.id, t, toUnlisted: !only.contains(t) || isPrimary(t));
     }
     await AppState.I.saveFilters(out);
     _endSelect();
@@ -506,7 +520,8 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
           content: Text('$what deleted from ${f.name}'
-              '${onlyHere > 0 ? '. $onlyHere moved to Unlisted' : ''}')));
+              '${toUnlisted > 0 ? '. $toUnlisted moved to Unlisted' : ''}'
+              '${gone > 0 ? '. $gone permanently deleted' : ''}')));
     if (await offerDeleteEmptyList(context, f.id) && mounted) Navigator.of(context).pop();
   }
 
@@ -1633,19 +1648,28 @@ Future<String?> _askText(BuildContext context,
 Future<bool> deleteIngredientList(BuildContext context, IngredientFilter f) async {
   if (f.catchAll) return false;
   final before = AppState.I.filters;
-  final onlyHere = f.terms.where((t) => IngredientFilters.listsWith(before, t).every((x) => x.id == f.id)).length;
+  final only = f.terms.where((t) => IngredientFilters.listsWith(before, t).every((x) => x.id == f.id)).toList();
+  // Primary ingredients only in this list move to Unlisted; words the user added
+  // themselves are permanently deleted.
+  final primary = await CatalogApi.primaryWords(only);
+  if (!context.mounted) return false;
+  final toUnlisted = only.where((t) => primary == null || primary.contains(t.toLowerCase())).length;
+  final gone = only.length - toUnlisted;
   final ok = await _confirm(
       context,
       'Delete "${f.name}"?',
       [
-        onlyHere == 0
-            ? 'Its ingredients are all in your other lists too, so they stay there.'
-            : '$onlyHere ${onlyHere == 1 ? 'ingredient is' : 'ingredients are'} only in this list and will move to Unlisted.',
+        if (only.isEmpty) 'Its ingredients are all in your other lists too, so they stay there.',
+        if (toUnlisted > 0)
+          '$toUnlisted primary ${toUnlisted == 1 ? 'ingredient is' : 'ingredients are'} only in this list and will move to Unlisted.',
+        if (gone > 0)
+          '$gone ${gone == 1 ? 'ingredient' : 'ingredients'} you added ${gone == 1 ? 'is' : 'are'} only in this list and '
+              'will be permanently deleted (in no list).',
         if (f.builtIn) 'You can add it back later with Reset lists.',
       ].join(' '));
   if (!ok || !context.mounted) return false;
   final messenger = ScaffoldMessenger.of(context);
-  await AppState.I.saveFilters(IngredientFilters.deleteList(AppState.I.filters, f.id));
+  await AppState.I.saveFilters(IngredientFilters.deleteList(AppState.I.filters, f.id, primary: primary));
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(

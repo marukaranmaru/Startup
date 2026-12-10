@@ -237,10 +237,14 @@ class IngredientFilters {
   /// Takes [term] out of the list [listId]. If no other list has it, it goes to
   /// Unlisted, so an ingredient is never left in no list at all. Words can't be
   /// removed from Unlisted itself (move them to another list instead).
-  static List<IngredientFilter> removeTerm(List<IngredientFilter> filters, String listId, String term) {
+  /// With [toUnlisted] false (a word the user added, not a primary ingredient)
+  /// it is dropped completely instead.
+  static List<IngredientFilter> removeTerm(List<IngredientFilter> filters, String listId, String term,
+      {bool toUnlisted = true}) {
     final from = filters.where((f) => f.id == listId).firstOrNull;
     if (from == null || from.catchAll) return filters;
-    final elsewhere = filters.any((f) => f.id != listId && !f.catchAll && existing(f.terms, term) != null);
+    final elsewhere = !toUnlisted ||
+        filters.any((f) => f.id != listId && !f.catchAll && existing(f.terms, term) != null);
     final t = canonical(term);
     return [
       for (final f in filters)
@@ -254,12 +258,15 @@ class IngredientFilters {
   }
 
   /// Deletes the list [listId]. Its words that no other list has go to Unlisted.
-  static List<IngredientFilter> deleteList(List<IngredientFilter> filters, String listId) {
+  /// [primary]: the words that are primary ingredients; others (user-added) are
+  /// dropped instead of going to Unlisted. Null treats every word as primary.
+  static List<IngredientFilter> deleteList(List<IngredientFilter> filters, String listId,
+      {Set<String>? primary}) {
     final gone = filters.where((f) => f.id == listId).firstOrNull;
     if (gone == null || gone.catchAll) return filters;
     var out = filters;
     for (final t in gone.terms) {
-      out = removeTerm(out, listId, t);
+      out = removeTerm(out, listId, t, toUnlisted: primary == null || primary.contains(t.toLowerCase()));
     }
     return out.where((f) => f.id != listId).toList();
   }
