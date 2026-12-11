@@ -687,7 +687,7 @@ class _RulesCard extends StatelessWidget {
                   ]),
                   const SizedBox(height: 10),
                   // Dec 2026: replaces the Manage My Rules button (the arrow by the title shows it opens).
-                  Text('Build and customize your own ingredient lists: add, edit or delete ingredients and lists.',
+                  Text('Build and customize your own ingredient lists, and get alerted when a product has what you avoid.',
                       style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.85), fontSize: 12, fontWeight: FontWeight.w500, height: 1.3)),
                 ]),
