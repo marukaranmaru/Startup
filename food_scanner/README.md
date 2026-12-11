@@ -397,3 +397,8 @@ On the barcode / ingredient camera (`ScannerScreen`) and the Ingredients camera 
 - **See them:** ☰ menu > **Favourites** (`lib/screens/favorites_screen.dart`): newest first, with photo, name, brand and score; tap to open the product; the red heart removes one, with **Undo**.
 - **Saved:** signed in, in the account (`favorites` table: one row per user and barcode, with name, brand, image, score and `added_at`; users see and change only their own). Guests: on the phone (`guest_favorites`); they move into the account on sign-in (`AppState._loadFavorites`). Cleared from the phone on sign-out.
 - **Setup:** run `supabase/schema.sql` (adds `favorites`). Until then, signed-in users' favourites only last until the app is closed.
+
+### Product page: suggestions and Nutrition Facts order (Dec 2026)
+
+- **Suggestions** on the first card (things to watch, then the good points): the first 2 show, then **Show more (N)** adds **3 at a time** instead of everything at once; at the end it says **Show less** (back to 2) (`_tipLines` in `lib/screens/result_screen.dart`).
+- **Nutrition Facts** are always in the same order, like a US label: **Calories, Fat, Saturated fat, Salt, Sugar, Fibre, Protein** (`labelOrder` in `lib/services/scoring.dart`). Before, the worst ones came first, so the order changed from product to product. The colours (red / orange / green) are unchanged.

@@ -62,7 +62,7 @@ void main() {
     expect(item.diet, 'Vegan');
   });
 
-  test('nutrition facts are listed red to green', () {
+  test('nutrition facts are always in label order', () {
     final p = Product.fromOff({
       'code': '3',
       'nutriments': {
@@ -71,12 +71,11 @@ void main() {
         'saturated-fat_100g': 0.5, // low -> green
         'salt_100g': 2, // high -> red
         'fiber_100g': 8, // high fibre -> green
+        'proteins_100g': 3,
+        'energy-kcal_100g': 450,
       },
     });
     final names = scoreProduct(p).nutrients.map((n) => n.name).toList();
-    expect(names.indexOf('Sugar'), lessThan(names.indexOf('Fat')));
-    expect(names.indexOf('Salt'), lessThan(names.indexOf('Fat')));
-    expect(names.indexOf('Fat'), lessThan(names.indexOf('Saturated fat')));
-    expect(names.indexOf('Fat'), lessThan(names.indexOf('Fibre')));
+    expect(names, ['Calories', 'Fat', 'Saturated fat', 'Salt', 'Sugar', 'Fibre', 'Protein']);
   });
 }
