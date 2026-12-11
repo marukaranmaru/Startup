@@ -240,15 +240,9 @@ class _HomeScreenState extends State<HomeScreen> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 140), // room for the two floating buttons
             children: [
-              // Greeting with a jolly avatar (Dec 2026): tap it for Profile.
+              // Greeting (Dec 2026: the big initial avatar next to it was removed; the
+              // user's initial is already in the top bar's avatar, which opens the menu).
               Row(children: [
-                _JollyAvatar(
-                  initial: s.signedIn && first.isNotEmpty ? first[0] : null,
-                  onTap: s.signedIn
-                      ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen()))
-                      : null,
-                ),
-                const SizedBox(width: 14),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
@@ -527,67 +521,6 @@ class _Wordmark extends StatelessWidget {
           ),
         ),
       ]);
-}
-
-/// Home's greeting avatar: a warm orange circle with the user's initial (a smiley
-/// for guests) and a little fruit badge that changes every day, for a jolly feel.
-class _JollyAvatar extends StatelessWidget {
-  final String? initial;
-  final VoidCallback? onTap;
-  const _JollyAvatar({this.initial, this.onTap});
-
-  static const _fruits = ['🥑', '🍎', '🥕', '🍓', '🥦', '🍌', '🍉', '🍇', '🍊', '🍒'];
-
-  @override
-  Widget build(BuildContext context) {
-    final now = DateTime.now();
-    final day = now.difference(DateTime(now.year)).inDays;
-    final fruit = _fruits[day % _fruits.length];
-    final letter = initial?.toUpperCase();
-    return GestureDetector(
-      onTap: onTap,
-      child: SizedBox(
-        width: 62,
-        height: 62,
-        child: Stack(clipBehavior: Clip.none, children: [
-          Container(
-            width: 58,
-            height: 58,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                colors: [Color(0xFFCFAE73), brandAccent],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              border: Border.all(color: context.card, width: 3),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8, offset: const Offset(0, 4))],
-            ),
-            child: letter == null
-                ? const Text('😊', style: TextStyle(fontSize: 28))
-                : Text(letter,
-                    style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
-          ),
-          Positioned(
-            right: -2,
-            bottom: -2,
-            child: Container(
-              width: 26,
-              height: 26,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: context.card,
-                shape: BoxShape.circle,
-                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 1))],
-              ),
-              child: Text(fruit, style: const TextStyle(fontSize: 15)),
-            ),
-          ),
-        ]),
-      ),
-    );
-  }
 }
 
 /// 👋 that waves a few times when Home opens, then rests.
