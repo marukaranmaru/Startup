@@ -4,8 +4,8 @@ import 'package:flutter/services.dart';
 /// Food Scanner look and feel (Dec 2026, toned down for a calmer, more professional
 /// look). One place for colours, shapes and type, so every page looks the same:
 ///
-/// * **Header** (every page's top bar): soft muted green-grey [brandDeep] with white
-///   text, so "Food Scanner" and page titles sit on their own quiet colour band.
+/// * **Header** (every page's top bar): white with dark text and a hairline underneath
+///   (near-white look, Dec 2026); dark mode keeps a dark header.
 /// * **Primary** [brandGreen] (muted sage green): buttons, links, selected things.
 /// * **Accent** [brandAccent] (soft ochre): used sparingly for highlights.
 /// * **Slate** [brandSlate]: the My Ingredient Rules card on Home.
@@ -15,14 +15,14 @@ import 'package:flutter/services.dart';
 /// Dark mode uses the same roles with darker surfaces.
 /// The score / risk colours (green, amber, red) are signals, not branding, and are
 /// left bright on purpose.
-const brandGreen = Color(0xFF3D8467);
+const brandGreen = Color(0xFF2F7D5D);
 const brandDeep = Color(0xFF35574C);
 const brandAccent = Color(0xFFB08440);
 const brandSlate = Color(0xFF4A6274);
 
 /// Muted green-grey to soft sage: Home's scan card and other hero surfaces.
 const brandGradient = LinearGradient(
-  colors: [Color(0xFF3A6155), Color(0xFF4E8270)],
+  colors: [Color(0xFF2F7D5D), Color(0xFF3E9270)],
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
 );
@@ -30,7 +30,7 @@ const brandGradient = LinearGradient(
 /// Light and dark themes. The user picks Light, Dark or System on the Profile screen
 /// (saved on the phone, see AppState.themeMode).
 class AppTheme {
-  static const lightBg = Color(0xFFF5F6F5);
+  static const lightBg = Color(0xFFF8F9F8);
   static const darkBg = Color(0xFF111413);
   static const darkCard = Color(0xFF1A221E);
   static const darkHeader = Color(0xFF18201D);
@@ -42,7 +42,8 @@ class AppTheme {
     final dark = b == Brightness.dark;
     final bg = dark ? darkBg : lightBg;
     final card = dark ? darkCard : Colors.white;
-    final header = dark ? darkHeader : brandDeep;
+    final header = dark ? darkHeader : Colors.white;
+    final onHeader = dark ? Colors.white : const Color(0xFF1F2A26);
     final primary = dark ? const Color(0xFF6BAF8E) : brandGreen;
     final line = dark ? Colors.white12 : const Color(0xFFE4E7E5);
     final scheme = ColorScheme.fromSeed(
@@ -66,21 +67,22 @@ class AppTheme {
       // (Camera screens keep their own see-through bar.)
       appBarTheme: AppBarTheme(
         backgroundColor: header,
-        foregroundColor: Colors.white,
+        foregroundColor: onHeader,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        scrolledUnderElevation: 2,
+        scrolledUnderElevation: 0,
         centerTitle: false,
-        systemOverlayStyle: SystemUiOverlayStyle.light,
-        titleTextStyle:
-            const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 0.1),
-        iconTheme: const IconThemeData(color: Colors.white),
-        actionsIconTheme: const IconThemeData(color: Colors.white),
+        // near-white header: a hairline underneath instead of a colour band
+        shape: Border(bottom: BorderSide(color: line)),
+        systemOverlayStyle: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+        titleTextStyle: TextStyle(color: onHeader, fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 0.1),
+        iconTheme: IconThemeData(color: onHeader),
+        actionsIconTheme: IconThemeData(color: onHeader),
       ),
-      tabBarTheme: const TabBarThemeData(
-        labelColor: Colors.white,
-        unselectedLabelColor: Colors.white70,
-        indicatorColor: Colors.white,
+      tabBarTheme: TabBarThemeData(
+        labelColor: dark ? Colors.white : primary,
+        unselectedLabelColor: dark ? Colors.white70 : Colors.black54,
+        indicatorColor: dark ? Colors.white : primary,
         dividerColor: Colors.transparent,
       ),
       cardTheme: CardThemeData(
