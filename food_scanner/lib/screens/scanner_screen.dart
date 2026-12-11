@@ -1,5 +1,6 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../services/catalog.dart';
@@ -202,6 +203,65 @@ class _ScannerScreenState extends State<ScannerScreen> {
     }
   }
 
+  /// Gallery button (bottom left, both modes): use a photo already on the phone.
+  /// Barcode mode reads the barcode (or a shared list's QR code) from the
+  /// picture; Ingredient mode returns it like a shutter photo, so it goes to
+  /// the Your Ingredients page.
+  Future<void> _fromGallery() async {
+    if (_done || _taking || _checking != null) return;
+    final photoMode = _photoMode && !widget.listQr;
+    final XFile? file;
+    try {
+      file = await ImagePicker().pickImage(
+          source: ImageSource.gallery,
+          maxWidth: photoMode ? 2400 : null,
+          imageQuality: photoMode ? 92 : null);
+    } catch (_) {
+      _say('Could not open the gallery.');
+      return;
+    }
+    if (file == null || !mounted || _done) return; // picker closed
+    if (photoMode) {
+      if (!Ocr.available) {
+        _pop(_missing == null ? ScannerScreen.usePhotos : '${ScannerScreen.usePhotos}:$_missing');
+      } else {
+        _pop('${ScannerScreen._photoPrefix}${_missing ?? ''}|${file.path}');
+      }
+      return;
+    }
+    BarcodeCapture? capture;
+    try {
+      capture = await _controller.analyzeImage(file.path);
+    } catch (_) {
+      capture = null;
+    }
+    if (!mounted || _done) return;
+    final codes = [
+      for (final b in capture?.barcodes ?? const <Barcode>[])
+        if ((b.rawValue ?? '').isNotEmpty) b.rawValue!
+    ];
+    if (codes.isEmpty) {
+      _say(widget.listQr
+          ? 'No list QR code found in that picture. Try one where the code is sharp and fills more of the photo.'
+          : 'No barcode found in that picture. Try one where the barcode is sharp and fills more of the photo, '
+              'or tap Ingredient to use a photo of the ingredients.');
+      return;
+    }
+    final v = codes.first;
+    if (widget.listQr || v.toUpperCase().startsWith(SharedLists.qrPrefix)) {
+      _pop(v);
+    } else {
+      _lookUp(v);
+    }
+  }
+
+  void _say(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final missing = _missing;
@@ -260,7 +320,15 @@ class _ScannerScreenState extends State<ScannerScreen> {
             top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
             child: CameraBanner(lead: lead, title: title, hint: hint),
           ),
-          // Bottom: the shutter (Ingredient mode only), then the Barcode | Ingredient toggle.
+          // List QR scan: only the gallery button, bottom left.
+          if (widget.listQr)
+            Positioned(
+              left: 24,
+              bottom: 20,
+              child: SafeArea(top: false, child: _galleryButton()),
+            ),
+          // Bottom: gallery button and the shutter (Ingredient mode) in one row, then the
+          // Barcode | Ingredient toggle.
           if (!widget.listQr)
             Positioned(
               left: 24,
@@ -269,7 +337,14 @@ class _ScannerScreenState extends State<ScannerScreen> {
               child: SafeArea(
                 top: false,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  if (_photoMode) ...[_shutter(), const SizedBox(height: 20)],
+                  SizedBox(
+                    height: 78,
+                    child: Stack(alignment: Alignment.center, children: [
+                      Align(alignment: Alignment.centerLeft, child: _galleryButton()),
+                      if (_photoMode) _shutter(),
+                    ]),
+                  ),
+                  const SizedBox(height: 20),
                   _modeToggle(missing != null),
                 ]),
               ),
@@ -299,6 +374,33 @@ class _ScannerScreenState extends State<ScannerScreen> {
         onTap: busy ? null : () => setState(() => _photoMode = true),
       ),
     ]);
+  }
+
+  /// Round gallery button with its label, bottom left on the camera.
+  Widget _galleryButton() {
+    final busy = _taking || _checking != null;
+    final label = widget.listQr || !_photoMode ? 'Barcode from a photo' : 'Ingredients from a photo';
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        onTap: busy ? null : _fromGallery,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.black.withValues(alpha: 0.45),
+              border: Border.all(color: Colors.white70, width: 1.5),
+            ),
+            child: const Icon(Icons.photo_library_outlined, color: Colors.white, size: 24),
+          ),
+          const SizedBox(height: 4),
+          const Text('Gallery', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+        ]),
+      ),
+    );
   }
 
   /// Ingredient mode: the camera button.
