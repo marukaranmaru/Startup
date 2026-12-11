@@ -369,7 +369,7 @@ The text above the lists is now short: *Products show their ingredients sorted i
 
 ### Prices card: three sections, with ShopSavvy (Dec 2026)
 
-> **ShopSavvy is switched off for now** (it's a paid API). `AppConfig.shopSavvyEnabled = false` in `lib/config.dart`: the app makes **no ShopSavvy calls** and the card shows only sections 1 and 2. To bring it back, set it to `true` and build again. (For a server-side stop as well, remove the `SHOPSAVVY_API_KEY` secret or set `SHOPSAVVY_MONTHLY_LIMIT` to 0.)
+> **ShopSavvy on/off switch:** `AppConfig.shopSavvyEnabled` in `lib/config.dart` (now `true`, switched back on Dec 2026 after a short pause). With `false` the app makes **no ShopSavvy calls** and the card shows only sections 1 and 2. Lookups still cost only when someone taps **Search** or refresh; opening a product reads saved results for free. For a server-side stop, remove the `SHOPSAVVY_API_KEY` secret or set `SHOPSAVVY_MONTHLY_LIMIT` to 0.
 
 The **Prices** card on a product has three sections, split by lines:
 
