@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../config.dart';
@@ -243,10 +245,32 @@ class _HomeScreenState extends State<HomeScreen> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 150), // room for the two floating buttons
             children: [
-              Text(s.signedIn ? 'Hi ${first.isEmpty ? 'there' : first} 👋' : 'Hi there 👋',
-                  style: t.headlineSmall!.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text('What are you eating today?', style: t.bodyLarge!.copyWith(color: context.muted)),
+              // Greeting with a jolly avatar (Dec 2026): tap it for Profile.
+              Row(children: [
+                _JollyAvatar(
+                  initial: s.signedIn && first.isNotEmpty ? first[0] : null,
+                  onTap: s.signedIn
+                      ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen()))
+                      : null,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Flexible(
+                        child: Text(s.signedIn ? 'Hi ${first.isEmpty ? 'there' : first}' : 'Hi there',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.headlineSmall!.copyWith(fontWeight: FontWeight.w800)),
+                      ),
+                      const SizedBox(width: 6),
+                      const _WavingHand(),
+                    ]),
+                    const SizedBox(height: 2),
+                    Text('What are you eating today?', style: t.bodyLarge!.copyWith(color: context.muted)),
+                  ]),
+                ),
+              ]),
               const SizedBox(height: 20),
               // Big scan card, built like the My Ingredient Rules card below (same corners,
               // padding, 50 px icon tile on the left, title, pills, round chevron) on the
@@ -567,4 +591,95 @@ class _Wordmark extends StatelessWidget {
           ),
         ),
       ]);
+}
+
+/// Home's greeting avatar: a warm orange circle with the user's initial (a smiley
+/// for guests) and a little fruit badge that changes every day, for a jolly feel.
+class _JollyAvatar extends StatelessWidget {
+  final String? initial;
+  final VoidCallback? onTap;
+  const _JollyAvatar({this.initial, this.onTap});
+
+  static const _fruits = ['🥑', '🍎', '🥕', '🍓', '🥦', '🍌', '🍉', '🍇', '🍊', '🍒'];
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final day = now.difference(DateTime(now.year)).inDays;
+    final fruit = _fruits[day % _fruits.length];
+    final letter = initial?.toUpperCase();
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        width: 62,
+        height: 62,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Container(
+            width: 58,
+            height: 58,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFFD25A), brandAccent],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              border: Border.all(color: context.card, width: 3),
+              boxShadow: [BoxShadow(color: brandAccent.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))],
+            ),
+            child: letter == null
+                ? const Text('😊', style: TextStyle(fontSize: 28))
+                : Text(letter,
+                    style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w900)),
+          ),
+          Positioned(
+            right: -2,
+            bottom: -2,
+            child: Container(
+              width: 26,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: context.card,
+                shape: BoxShape.circle,
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 1))],
+              ),
+              child: Text(fruit, style: const TextStyle(fontSize: 15)),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// 👋 that waves a few times when Home opens, then rests.
+class _WavingHand extends StatefulWidget {
+  const _WavingHand();
+
+  @override
+  State<_WavingHand> createState() => _WavingHandState();
+}
+
+class _WavingHandState extends State<_WavingHand> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..forward();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (_, child) => Transform.rotate(
+          // Three waves, easing out to still.
+          angle: math.sin(_c.value * math.pi * 6) * 0.45 * (1 - _c.value),
+          alignment: const Alignment(0.3, 0.8),
+          child: child,
+        ),
+        child: const Text('👋', style: TextStyle(fontSize: 26)),
+      );
 }
