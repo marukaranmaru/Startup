@@ -404,7 +404,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
           // Two floating buttons that stay on screen while scrolling:
-          // Scan Ingredients (the no-barcode photo flow) just above Scan; both compact and right-aligned.
+          // Ingredient (the no-barcode photo flow) just above Scan; both compact and right-aligned.
           floatingActionButton: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -413,7 +413,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 heroTag: 'noBarcode',
                 onPressed: _openPhotos,
                 icon: const Icon(Icons.photo_camera_outlined),
-                label: const Text('Scan Ingredients'),
+                label: const Text('Ingredient'),
               ),
               const SizedBox(height: 12),
               FloatingActionButton.extended(
