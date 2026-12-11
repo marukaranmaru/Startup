@@ -515,7 +515,7 @@ class _Wordmark extends StatelessWidget {
             child: Text.rich(
                 TextSpan(children: [
                   TextSpan(text: 'Food ', style: TextStyle(color: Colors.white)),
-                  TextSpan(text: 'Scanner', style: TextStyle(color: Color(0xFFA8CBB8))),
+                  TextSpan(text: 'Scanner', style: TextStyle(color: Color(0xFFCFE3D8))),
                 ]),
                 style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -0.4, height: 1.1)),
           ),
@@ -562,7 +562,7 @@ class _RulesCard extends StatelessWidget {
   const _RulesCard({required this.onTap});
 
   static const _warm = LinearGradient(
-    colors: [Color(0xFF3E5566), brandSlate],
+    colors: [Color(0xFF5A7385), brandSlate],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

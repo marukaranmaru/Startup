@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 /// Food Scanner look and feel (Dec 2026, toned down for a calmer, more professional
 /// look). One place for colours, shapes and type, so every page looks the same:
 ///
-/// * **Header** (every page's top bar): dark ink green-grey [brandDeep] with white
+/// * **Header** (every page's top bar): soft muted green-grey [brandDeep] with white
 ///   text, so "Food Scanner" and page titles sit on their own quiet colour band.
 /// * **Primary** [brandGreen] (muted sage green): buttons, links, selected things.
 /// * **Accent** [brandAccent] (soft ochre): used sparingly for highlights.
@@ -15,14 +15,14 @@ import 'package:flutter/services.dart';
 /// Dark mode uses the same roles with darker surfaces.
 /// The score / risk colours (green, amber, red) are signals, not branding, and are
 /// left bright on purpose.
-const brandGreen = Color(0xFF2F7A5B);
-const brandDeep = Color(0xFF1D2B27);
+const brandGreen = Color(0xFF3D8467);
+const brandDeep = Color(0xFF35574C);
 const brandAccent = Color(0xFFB08440);
-const brandSlate = Color(0xFF34495A);
+const brandSlate = Color(0xFF4A6274);
 
-/// Dark ink to muted green: Home's scan card and other hero surfaces.
+/// Muted green-grey to soft sage: Home's scan card and other hero surfaces.
 const brandGradient = LinearGradient(
-  colors: [Color(0xFF1F3A33), Color(0xFF2F6B55)],
+  colors: [Color(0xFF3A6155), Color(0xFF4E8270)],
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
 );
