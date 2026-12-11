@@ -606,12 +606,7 @@ class _RulesCard extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Stack(children: [
-              // Big faded checklist in the corner, for depth.
-              Positioned(
-                right: -18,
-                top: -14,
-                child: Icon(Icons.fact_check_rounded, size: 96, color: Colors.white.withValues(alpha: 0.08)),
-              ),
+              // (The big faded checklist in the corner was removed Dec 2026: it sat behind the arrow.)
               Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
