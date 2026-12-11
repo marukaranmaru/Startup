@@ -2,15 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../config.dart';
-import '../services/app_state.dart';
-import '../services/ingredient_filters.dart';
 import '../services/product_submission.dart';
 import '../services/label_reader.dart';
 import '../services/ocr.dart';
 import '../widgets/score_badge.dart';
 import 'result_screen.dart';
 import '../theme.dart';
-import '../widgets/raw_text_card.dart';
 import '../services/bug_report.dart';
 
 /// For packages without a barcode: photograph the ingredients list (and,
@@ -50,6 +47,9 @@ class LabelScanScreen extends StatefulWidget {
 
 class _LabelScanScreenState extends State<LabelScanScreen> {
   final _name = TextEditingController();
+  /// The last saved submission (see ProductSubmission.setName).
+  String? _ref;
+  Future<void> _saved = Future.value();
   final _ingredients = TextEditingController();
   final _serving = TextEditingController();
   NutritionRead? _nutrition;
@@ -81,9 +81,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
         if (n != null) _readNutritionFrom(() async => (n, await Ocr.read(n))),
       ]);
       if (!widget.autoSubmit) return;
-      // While the photos are read in the background, ask for the product's name (optional).
-      final name = await _askName();
-      if (name != null) _name.text = name;
+      // No name prompt: the result page asks for the product's name (optional, inline).
       await reading;
       if (!mounted) return;
       if (_ingredients.text.trim().isEmpty && (_nutrition?.isEmpty ?? true)) {
@@ -184,75 +182,6 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
         'Total Fat 7g\nSaturated Fat 1g\nSodium 180mg\nDietary Fiber 2g\nTotal Sugars 11g\nProtein 3g'));
   }
 
-  /// "Enter Product Name" step shown after the photos (auto-submit). Skip leaves the name empty.
-  /// Below the name, the ingredients read from the photo are shown sorted into the user's
-  /// ingredient rule lists (filled in as soon as the photo has been read).
-  Future<String?> _askName() {
-    final c = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Enter Product Name (optional)'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: SingleChildScrollView(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              TextField(
-                controller: c,
-                autofocus: true,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(hintText: 'e.g. Granola bar'),
-                onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
-              ),
-              if (widget.ingredientsChecked)
-                RawIngredientTextCard(text: _rawText, maxHeight: 160)
-              else ...[
-              const SizedBox(height: 18),
-              Text('Ingredients',
-                  style: Theme.of(ctx).textTheme.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              ListenableBuilder(
-                listenable: Listenable.merge([_readTick, AppState.I]),
-                builder: (ctx, _) {
-                  if (_readingIngredients || (widget.ingredientsPhoto != null && _readTick.value == 0)) {
-                    return Row(children: [
-                      const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                      const SizedBox(width: 10),
-                      Text('Reading the ingredients…', style: TextStyle(color: ctx.muted)),
-                    ]);
-                  }
-                  final text = _ingredients.text.trim();
-                  if (text.isEmpty && _contains.trim().isEmpty) {
-                    return Text('No ingredients could be read from the photo.', style: TextStyle(color: ctx.muted));
-                  }
-                  final items = LabelReader.buildProduct(name: '', ingredients: text, contains: _contains).listItems;
-                  // Alert lists this product breaks: banner on top, and the phone buzzes once.
-                  final alerts = IngredientFilters.alertsFor(items, AppState.I.filters);
-                  if (alerts.isNotEmpty && !_buzzed) {
-                    _buzzed = true;
-                    alertVibrate();
-                  }
-                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    for (final (f, hits) in alerts) AlertBanner(list: f, items: hits),
-                    GroupedIngredients(items),
-                    // The text exactly as the phone read it, open (collapsible).
-                    RawIngredientTextCard(text: _rawText, maxHeight: 160),
-                  ]);
-                },
-              ),
-              ],
-            ]),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(null), child: const Text('Skip')),
-          FilledButton(onPressed: () => Navigator.of(ctx).pop(c.text.trim()), child: const Text('Check how healthy it is')),
-        ],
-      ),
-    );
-  }
-
   String get _rawText =>
       (_ingredientsRaw ?? '').trim().isNotEmpty ? _ingredientsRaw!.trim() : _ingredients.text.trim();
 
@@ -277,7 +206,9 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     final key = [_ingredientsPhoto, _nutritionPhoto, _productPhoto, ingredients, _name.text, grams].join('|');
     if (key != _savedKey) {
       _savedKey = key;
-      ProductSubmission.save(
+      _ref = ProductSubmission.newRef();
+      _saved = ProductSubmission.save(
+        ref: _ref,
         barcode: widget.barcode,
         ingredientsPhoto: _ingredientsPhoto,
         nutritionPhoto: _nutritionPhoto,
@@ -294,7 +225,15 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
     }
     final route = MaterialPageRoute(
         builder: (_) => ResultScreen(
-            barcode: widget.barcode ?? '', product: product, alertBuzzed: _buzzed, rawIngredientsText: _rawText));
+              barcode: widget.barcode ?? '',
+              product: product,
+              alertBuzzed: _buzzed,
+              rawIngredientsText: _rawText,
+              // Auto-submit asks for the name on the result page and saves it to this submission.
+              askName: widget.autoSubmit,
+              submissionRef: _ref,
+              submissionSaved: _saved,
+            ));
     if (replace) {
       Navigator.of(context).pushReplacement(route);
     } else {

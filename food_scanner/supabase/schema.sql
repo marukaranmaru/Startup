@@ -1203,3 +1203,24 @@ alter table public.favorites enable row level security;
 drop policy if exists "own favorites" on public.favorites;
 create policy "own favorites" on public.favorites
   for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- ---------------------------------------------------------------------------
+-- Product name typed on the result page after the photo flow (Dec 2026). The
+-- submission is saved as soon as the photos are read (before the name is typed),
+-- with a random client_ref made by the app; the name is then filled in through
+-- set_submission_name(), which only touches a pending submission with that ref
+-- from the last day. Guests can't read their own rows, so the ref (not the id) is used.
+alter table public.product_submissions add column if not exists client_ref text;
+create index if not exists product_submissions_ref on public.product_submissions (client_ref)
+  where client_ref is not null;
+
+create or replace function public.set_submission_name(p_ref text, p_name text)
+returns void language sql security definer set search_path = public as $$
+  update public.product_submissions
+     set product_name = nullif(left(trim(coalesce(p_name, '')), 200), '')
+   where client_ref = p_ref and length(p_ref) >= 24
+     and status = 'pending'
+     and created_at > now() - interval '1 day';
+$$;
+revoke all on function public.set_submission_name(text, text) from public;
+grant execute on function public.set_submission_name(text, text) to anon, authenticated;

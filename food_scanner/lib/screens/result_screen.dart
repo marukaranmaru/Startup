@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../models/product.dart';
+import '../services/product_submission.dart';
 import '../services/additives.dart';
 import '../services/app_state.dart';
 import '../services/catalog.dart';
@@ -35,7 +36,22 @@ class ResultScreen extends StatefulWidget {
   final bool alertBuzzed;
   /// Photo flow: the ingredients photo's text exactly as the phone read it (Raw Ingredient Text link).
   final String? rawIngredientsText;
-  const ResultScreen({super.key, required this.barcode, this.browse = false, this.product, this.alertBuzzed = false, this.rawIngredientsText});
+  /// Photo flow: show an inline "Product name (optional)" field in the header card
+  /// instead of the title; the name is saved to the submission [submissionRef].
+  final bool askName;
+  final String? submissionRef;
+  final Future<void>? submissionSaved;
+  const ResultScreen({
+    super.key,
+    required this.barcode,
+    this.browse = false,
+    this.product,
+    this.alertBuzzed = false,
+    this.rawIngredientsText,
+    this.askName = false,
+    this.submissionRef,
+    this.submissionSaved,
+  });
 
   bool get fromPhoto => product != null;
 
@@ -45,6 +61,10 @@ class ResultScreen extends StatefulWidget {
 
 class _ResultScreenState extends State<ResultScreen> {
   Product? _product;
+  /// Photo flow: the product name typed in the header card.
+  final _nameCtl = TextEditingController();
+  final _nameFocus = FocusNode();
+  String _savedName = '';
   HealthScore? _score;
   List<(Product, int)> _alts = [];
   bool _altsLoading = true;
@@ -84,8 +104,69 @@ class _ResultScreenState extends State<ResultScreen> {
   @override
   void dispose() {
     _sheetTick.dispose();
+    _saveName(disposing: true); // a name typed but not confirmed is still saved
+    _nameFocus.dispose();
+    _nameCtl.dispose();
     super.dispose();
   }
+
+  /// Photo flow: the typed name becomes the product's name on this page and is
+  /// saved to the submission (once, when it changes). Empty keeps "Photographed product".
+  void _saveName({bool disposing = false}) {
+    final name = _nameCtl.text.trim();
+    if (name == _savedName) return;
+    _savedName = name;
+    final ref = widget.submissionRef;
+    if (ref != null) ProductSubmission.setName(ref, widget.submissionSaved ?? Future.value(), name);
+    final p = _product;
+    if (p != null && !disposing && mounted) {
+      setState(() => _product = Product(
+            code: p.code,
+            name: name.isEmpty ? 'Photographed product' : name,
+            brand: p.brand,
+            imageUrl: p.imageUrl,
+            quantity: p.quantity,
+            servingSize: p.servingSize,
+            servingQuantity: p.servingQuantity,
+            ingredientsText: p.ingredientsText,
+            nutriments: p.nutriments,
+            additives: p.additives,
+            labels: p.labels,
+            categories: p.categories,
+            allergens: p.allergens,
+            analysis: p.analysis,
+            raw: {...p.raw, 'product_name': name},
+          ));
+    }
+  }
+
+  /// The product name, typed straight into the header card (photo flow): no pop-up.
+  Widget _nameField(TextTheme t) => TextField(
+        controller: _nameCtl,
+        focusNode: _nameFocus,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.done,
+        maxLength: 200,
+        style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800),
+        decoration: InputDecoration(
+          isDense: true,
+          filled: false,
+          counterText: '',
+          hintText: 'Enter product name',
+          hintStyle: t.titleMedium!.copyWith(fontWeight: FontWeight.w700, color: context.faint),
+          helperText: _nameFocus.hasFocus ? null : 'Optional · tap to name it',
+          helperStyle: TextStyle(color: context.faint, fontSize: 11.5),
+          suffixIcon: Icon(Icons.edit_rounded, size: 18, color: context.fainter),
+          suffixIconConstraints: const BoxConstraints(minWidth: 26, minHeight: 20),
+          contentPadding: const EdgeInsets.symmetric(vertical: 4),
+          border: UnderlineInputBorder(borderSide: BorderSide(color: context.line)),
+          enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.line)),
+          focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2)),
+        ),
+        onSubmitted: (_) => _saveName(),
+        onTapOutside: (_) => _nameFocus.unfocus(),
+      );
 
   /// Store prices across shops. [search] spends one free SerpApi search when nothing is saved;
   /// without it only saved results (free) are shown.
@@ -218,6 +299,10 @@ class _ResultScreenState extends State<ResultScreen> {
   @override
   void initState() {
     super.initState();
+    _nameFocus.addListener(() {
+      if (!_nameFocus.hasFocus) _saveName();
+      if (mounted) setState(() {});
+    });
     _load();
   }
 
@@ -877,7 +962,8 @@ class _ResultScreenState extends State<ResultScreen> {
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(p.name, style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
+                if (widget.askName) _nameField(t) else
+                  Text(p.name, style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
                 if (p.brand.isNotEmpty)
                   Text([p.brand, if (p.quantity != null) p.quantity].join(' · '),
                       style: t.bodyMedium!.copyWith(color: context.muted)),

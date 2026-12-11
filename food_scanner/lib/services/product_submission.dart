@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart' show XFile;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -13,7 +15,10 @@ import '../config.dart';
 class ProductSubmission {
   static SupabaseClient get _db => Supabase.instance.client;
 
-  static void save({
+  /// Saves the submission (photos uploaded, then one row). [ref] is a random code
+  /// that lets [setName] fill in the product name later. Completes when saved.
+  static Future<void> save({
+    String? ref,
     String? ingredientsPhoto,
     String? nutritionPhoto,
     String? productPhoto,
@@ -27,8 +32,8 @@ class ProductSubmission {
     bool? nutritionPer100g,
     double? servingGrams,
   }) {
-    if (!AppConfig.hasSupabase || AppConfig.demo || kIsWeb) return;
-    () async {
+    if (!AppConfig.hasSupabase || AppConfig.demo || kIsWeb) return Future.value();
+    return () async {
       try {
         final userId = _db.auth.currentUser?.id;
         final folder = '${userId ?? 'guest'}/${DateTime.now().toUtc().millisecondsSinceEpoch}';
@@ -68,10 +73,29 @@ class ProductSubmission {
           'nutrition': nutrition,
           'nutrition_per_100g': nutritionPer100g,
           'serving_grams': servingGrams,
+          if (ref != null) 'client_ref': ref,
         });
       } catch (e) {
         debugPrint('Product submission save failed: $e');
       }
     }();
+  }
+
+  /// A random code for [save] / [setName].
+  static String newRef() {
+    final r = Random.secure();
+    return List.generate(32, (_) => r.nextInt(16).toRadixString(16)).join();
+  }
+
+  /// Sets the product name on the submission saved with [ref], once [saved] is done
+  /// (the name can be typed while the photos are still uploading).
+  static Future<void> setName(String ref, Future<void> saved, String name) async {
+    if (!AppConfig.hasSupabase || AppConfig.demo || kIsWeb) return;
+    try {
+      await saved;
+      await _db.rpc('set_submission_name', params: {'p_ref': ref, 'p_name': name});
+    } catch (e) {
+      debugPrint('Saving the product name failed: $e');
+    }
   }
 }
