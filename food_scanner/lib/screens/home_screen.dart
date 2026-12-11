@@ -143,7 +143,13 @@ class _HomeScreenState extends State<HomeScreen> {
 
     Widget item(IconData icon, String label, VoidCallback onTap) =>
         ListTile(leading: Icon(icon), title: Text(label), onTap: onTap);
-    final name = s.fullName.trim();
+    // Each word with a capital first letter, as typed otherwise ("karan maru" -> "Karan Maru").
+    final name = s.fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .map((w) => w[0].toUpperCase() + w.substring(1))
+        .join(' ');
     return Drawer(
       child: SafeArea(
         child: ListView(padding: EdgeInsets.zero, children: [
