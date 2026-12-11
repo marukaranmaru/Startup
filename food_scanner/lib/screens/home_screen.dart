@@ -688,16 +688,16 @@ class _RulesCard extends StatelessWidget {
                     width: double.infinity,
                     child: Text.rich(
                         const TextSpan(children: [
-                          TextSpan(text: 'Build Custom Ingredient List and Set '),
+                          TextSpan(text: '📋 Build Custom Ingredient List and Set '),
                           TextSpan(text: 'Alerting', style: TextStyle(color: Color(0xFFD32F2F), fontWeight: FontWeight.w700)),
-                          TextSpan(text: '\nGet Alerted When Product Has Ingredients You Avoid'),
-                          TextSpan(text: '\nCompare Store Prices to Get Best Deal'),
+                          TextSpan(text: '\n🔔 Get Alerted When Product Has Ingredients You Avoid'),
+                          TextSpan(text: '\n🏷️ Compare Store Prices to Get Best Deal'),
                         ]),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             color: context.isDark ? Colors.white70 : const Color(0xFF3A4540),
-                            fontSize: 14,
-                            letterSpacing: 0,
+                            fontSize: 13.5,
+                            letterSpacing: -0.15,
                             fontWeight: FontWeight.w500,
                             height: 1.4)),
                   ),
