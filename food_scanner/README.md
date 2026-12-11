@@ -295,7 +295,7 @@ The Home floating button for the no-barcode photo flow is labelled **Ingredient*
 
 ## Menu, Help & Support, bug reports
 
-**Home menu (☰, top left, or swipe from the left edge):** Profile (or Sign In for guests), Manage Ingredient Rules, History, Food Explorer, then Help & Support, Report a Bug, About Us, Admin for admins, and **Sign Out** at the bottom (signed-in users only). The Home top bar keeps only Food Explorer and History; Admin and Profile moved into the menu.
+**Home menu (☰, top left, or swipe from the left edge):** Profile (or Sign In for guests), Manage Ingredient Rules, History, Food Explorer, then Help & Support, Report a Bug, About Us, Admin for admins, and **Sign Out** at the bottom (signed-in users only). The Home top bar keeps only Food Explorer and History, shown as **Explore** (compass icon) and **History** (receipt icon), each with its label under the icon (Dec 2026; the bare list and clock icons weren't clear); Admin and Profile moved into the menu.
 
 **Sign Out** (added Dec 2026; before this it was only a button at the very bottom of Profile, which was easy to miss): menu > **Sign Out** asks *Sign out?* (*Your lists and scan history stay saved in your account*), and **Sign out** signs out of Supabase, clears the account's data from the phone (`AppState.signOut`) and goes back to the Welcome screen. Cancel does nothing. Guests see **Sign In** in the menu instead. The **Sign out** button at the bottom of Profile still works the same way.
 

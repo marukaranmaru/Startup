@@ -217,16 +217,20 @@ class _HomeScreenState extends State<HomeScreen> {
           appBar: AppBar(
             title: Text(AppConfig.appName, style: const TextStyle(fontWeight: FontWeight.w800)),
             actions: [
-              IconButton(
+              // Icon + small label, so it's clear what each one opens (Dec 2026: the
+              // bare list and clock icons weren't clear).
+              _TopAction(
                 tooltip: 'Food Explorer',
-                icon: const Icon(Icons.format_list_bulleted_rounded),
-                onPressed: () => Navigator.of(context)
+                icon: Icons.explore_outlined,
+                label: 'Explore',
+                onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const FoodsScreen())),
               ),
-              IconButton(
-                tooltip: 'History',
-                icon: const Icon(Icons.history_rounded),
-                onPressed: () => Navigator.of(context)
+              _TopAction(
+                tooltip: 'Scan History',
+                icon: Icons.receipt_long_outlined,
+                label: 'History',
+                onTap: () => Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const HistoryScreen())),
               ),
               const SizedBox(width: 4),
@@ -465,4 +469,30 @@ class _HomeScreenState extends State<HomeScreen> {
       },
     );
   }
+}
+
+/// A top-bar button with a small label under its icon (Home: Explore, History).
+class _TopAction extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _TopAction({required this.tooltip, required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
+              Icon(icon, size: 24),
+              const SizedBox(height: 1),
+              Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ),
+      );
 }
