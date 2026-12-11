@@ -10,3 +10,10 @@ node_modules/
 package.json
 package-lock.json
 shots/
+
+# Made on each machine by Flutter / Android Studio (SDK paths, plugin registrant,
+# resolved package versions); the CI makes its own.
+android/local.properties
+android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+android/app/src/main/java/
+pubspec.lock
