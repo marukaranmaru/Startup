@@ -18,6 +18,7 @@ import '../widgets/score_badge.dart';
 import 'filters_screen.dart';
 import 'label_camera_screen.dart';
 import '../theme.dart';
+import '../widgets/raw_text_card.dart';
 import '../services/bug_report.dart';
 
 class ResultScreen extends StatefulWidget {
@@ -860,16 +861,6 @@ class _ResultScreenState extends State<ResultScreen> {
               listenable: AppState.I,
               builder: (context, _) => GroupedIngredients(p.listItems, review: _review),
             ),
-          if ((widget.rawIngredientsText ?? '').trim().isNotEmpty)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                onPressed: () => showRawIngredientText(context, widget.rawIngredientsText!),
-                icon: const Icon(Icons.notes_rounded, size: 18),
-                label: const Text('Raw Ingredient Text'),
-              ),
-            ),
         ]);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
@@ -923,13 +914,6 @@ class _ResultScreenState extends State<ResultScreen> {
         // Ingredients, Additives, Prices, then Healthier alternatives.
         if (nutritionTile != null) nutritionTile,
         ingredientsTile,
-        // TESTING ONLY (Dec 2026, remove later): the raw ingredient text exactly as
-        // the product data has it, to compare with how the app split it.
-        _Section(title: 'Ingredients in Text (Testing)', children: [
-          p.ingredientsText.trim().isEmpty
-              ? Text('No ingredient text for this product.', style: TextStyle(color: context.muted))
-              : SelectableText(p.ingredientsText, style: const TextStyle(fontSize: 13.5, height: 1.4)),
-        ]),
         _Section(title: 'Additives (${s.additives.length})', children: [
           if (s.additives.isEmpty)
             const _Bullet(icon: Icons.check_circle_outline_rounded, color: Color(0xFF1E9E4A), text: 'No additives listed.')
@@ -1004,6 +988,15 @@ class _ResultScreenState extends State<ResultScreen> {
                     : 'Read from your photo of the ingredients. No nutrition facts, so the nutrition part of the score is neutral.')
                 : 'Barcode ${p.code} · Data from Open Food Facts (openfoodfacts.org), ODbL licence.',
             textAlign: TextAlign.center, style: t.bodySmall!.copyWith(color: context.faint)),
+        // Raw Ingredient Text at the bottom of the page, open by default (collapsible):
+        // the photo's text as the phone read it, else the product data's ingredient text.
+        if ((widget.rawIngredientsText ?? '').trim().isNotEmpty || p.ingredientsText.trim().isNotEmpty)
+          RawIngredientTextCard(
+            text: (widget.rawIngredientsText ?? '').trim().isNotEmpty ? widget.rawIngredientsText! : p.ingredientsText,
+            subtitle: (widget.rawIngredientsText ?? '').trim().isNotEmpty
+                ? 'Exactly as the phone read it'
+                : 'As the product data has it',
+          ),
       ],
     );
   }
@@ -1032,18 +1025,6 @@ String _whyBetter(Product current, Product alt) {
 
 /// Alert lists: buzz-pause-buzz (about 1 second) with the phone's vibration motor.
 /// HapticFeedback alone is a tiny tick that many phones skip when touch vibration is off.
-/// The ingredients photo's text exactly as the phone read it (selectable, so it can be copied).
-void showRawIngredientText(BuildContext context, String raw) {
-  showDialog<void>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: const Text('Raw Ingredient Text'),
-      content: SingleChildScrollView(
-          child: SelectableText(raw.trim().isEmpty ? 'No text was read from the photo.' : raw.trim())),
-      actions: [TextButton(onPressed: () => Navigator.of(c).pop(), child: const Text('Close'))],
-    ),
-  );
-}
 
 Future<void> alertVibrate() async {
   try {

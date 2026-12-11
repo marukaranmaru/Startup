@@ -1,10 +1,11 @@
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../services/ocr.dart';
 import 'ingredient_match_screen.dart';
 import 'label_scan_screen.dart';
-import 'scanner_screen.dart' show CameraBanner, CameraDim;
+import 'scanner_screen.dart' show CameraBanner, CameraDim, cameraHighlight;
 
 /// The photos taken on [LabelCameraScreen].
 class LabelPhotos {
@@ -41,8 +42,8 @@ Future<void> openLabelScan(BuildContext context, {String? barcode, String? first
       photo = taken;
       taken = null;
     } else {
-      final shot = await nav.push<LabelPhotos>(MaterialPageRoute(
-          builder: (_) => LabelCameraScreen(ingredientsOnly: true, notFoundBarcode: barcode)));
+      final shot = await nav.push<LabelPhotos>(
+          MaterialPageRoute(builder: (_) => LabelCameraScreen(ingredientsOnly: true, notFoundBarcode: barcode)));
       if (shot == null) return; // backed out
       photo = shot.ingredients;
     }
@@ -52,8 +53,8 @@ Future<void> openLabelScan(BuildContext context, {String? barcode, String? first
       return;
     }
     final shotPath = photo;
-    final retake = await nav.push<bool>(
-        MaterialPageRoute(builder: (_) => IngredientMatchScreen(photo: shotPath, barcode: barcode)));
+    final retake = await nav
+        .push<bool>(MaterialPageRoute(builder: (_) => IngredientMatchScreen(photo: shotPath, barcode: barcode)));
     if (retake != true) return;
   }
 }
@@ -64,8 +65,10 @@ Future<void> openLabelScan(BuildContext context, {String? barcode, String? first
 class LabelCameraScreen extends StatefulWidget {
   /// Only the ingredients photo (used for a barcode product with no ingredient list).
   final bool ingredientsOnly;
+
   /// Set when a scanned barcode wasn't found: the first step says so.
   final String? notFoundBarcode;
+
   /// 2 starts at the Nutrition Facts (the ingredients photo was taken already):
   /// returns only the nutrition and product photos.
   final int startStep;
@@ -82,6 +85,7 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
   bool _torch = false;
   String? _ingredientsPath;
   String? _nutritionPath;
+
   /// 1 = ingredients, 2 = nutrition facts, 3 = product photo.
   late int _step = widget.startStep;
 
@@ -151,6 +155,7 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
     } catch (_) {}
   }
 
+  /// Shutter: takes the photo for this step. The flash, when on, stays on for it.
   Future<void> _shoot() async {
     final c = _controller;
     if (c == null || !c.value.isInitialized || _taking) return;
@@ -158,33 +163,51 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
     try {
       final file = await c.takePicture();
       if (!mounted) return;
-      if (widget.ingredientsOnly) {
-        _ingredientsPath = file.path;
-        _finish();
-      } else if (_step == 1) {
-        // Ingredients done: keep the camera on for the nutrition facts.
-        setState(() {
-          _ingredientsPath = file.path;
-          _step = 2;
-        });
-        _taken('Ingredients photo taken');
-      } else if (_step == 2) {
-        // Nutrition facts done: keep the camera on for the product photo.
-        setState(() {
-          _nutritionPath = file.path;
-          _step = 3;
-        });
-        _taken('Nutrition facts photo taken');
-      } else {
-        _finish(product: file.path);
-      }
+      _useFile(file.path);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Could not take the photo: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not take the photo: $e')));
       }
     } finally {
       if (mounted) setState(() => _taking = false);
+    }
+  }
+
+  /// Gallery +: use a photo already on the phone for this step (same as a shot).
+  Future<void> _fromGallery() async {
+    if (_taking) return;
+    try {
+      final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2400, imageQuality: 92);
+      if (f == null || !mounted) return;
+      _useFile(f.path);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the gallery.')));
+      }
+    }
+  }
+
+  /// A photo for the current step (from the shutter or the gallery).
+  void _useFile(String path) {
+    if (widget.ingredientsOnly) {
+      _ingredientsPath = path;
+      _finish();
+    } else if (_step == 1) {
+      // Ingredients done: keep the camera on for the nutrition facts.
+      setState(() {
+        _ingredientsPath = path;
+        _step = 2;
+      });
+      _taken('Ingredients photo taken');
+    } else if (_step == 2) {
+      // Nutrition facts done: keep the camera on for the product photo.
+      setState(() {
+        _nutritionPath = path;
+        _step = 3;
+      });
+      _taken('Nutrition facts photo taken');
+    } else {
+      _finish(product: path);
     }
   }
 
@@ -193,8 +216,7 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
     ..showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 1)));
 
   void _finish({String? product}) {
-    Navigator.of(context).pop(
-        LabelPhotos(ingredients: _ingredientsPath, nutrition: _nutritionPath, product: product));
+    Navigator.of(context).pop(LabelPhotos(ingredients: _ingredientsPath, nutrition: _nutritionPath, product: product));
   }
 
   /// Skip: on step 2 go on to the product photo; on step 3 finish.
@@ -244,13 +266,6 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
         title: Text(widget.ingredientsOnly ? 'Ingredients' : 'Step $step of 3'),
-        actions: [
-          IconButton(
-            tooltip: 'Torch',
-            icon: Icon(_torch ? Icons.flashlight_off_outlined : Icons.flashlight_on_outlined),
-            onPressed: c == null ? null : _toggleTorch,
-          ),
-        ],
       ),
       body: Stack(
         fit: StackFit.expand,
@@ -261,8 +276,7 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
             const Center(child: CircularProgressIndicator(color: Colors.white)),
           // Dims everything outside the aiming frame (same size as the frame below).
           LayoutBuilder(
-            builder: (context, box) => CameraDim(
-                frame: Size(box.maxWidth * 0.92, box.maxHeight * 0.52)),
+            builder: (context, box) => CameraDim(frame: Size(box.maxWidth * 0.92, box.maxHeight * 0.52)),
           ),
           // Instruction banner at the top.
           Positioned(
@@ -284,42 +298,61 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
               ),
             ),
           ),
-          // Controls
+          // Controls (Dec 2026, same layout as the Ingredient camera): Flash on the
+          // left of the shutter, Gallery + on the right, both small and subtle near the
+          // edges; Retake and Skip in a quiet row underneath.
           Positioned(
-            left: 16,
-            right: 16,
-            bottom: 28,
+            left: 10,
+            right: 10,
+            bottom: 20,
             child: SafeArea(
               top: false,
-              child: Row(
-                children: [
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: canRetake
-                          ? TextButton.icon(
-                              style: TextButton.styleFrom(foregroundColor: Colors.white),
-                              onPressed: _taking ? null : _back,
-                              icon: const Icon(Icons.replay_rounded),
-                              label: Text(step == 3 ? 'Retake\nnutrition' : 'Retake\ningredients'),
-                            )
-                          : const SizedBox.shrink(),
+                      child: _SmallRoundButton(
+                        icon: _torch ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+                        label: _torch ? 'Flash on' : 'Flash off',
+                        active: _torch,
+                        onTap: c == null || _taking ? null : _toggleTorch,
+                      ),
                     ),
                   ),
                   _ShutterButton(onTap: c == null || _taking ? null : _shoot, busy: _taking),
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerRight,
-                      child: canSkip
-                          ? FilledButton.tonal(
-                              onPressed: _taking ? null : _skip,
-                              child: const Text('Skip'),
-                            )
-                          : const SizedBox.shrink(),
+                      child: _SmallRoundButton(
+                        icon: Icons.photo_library_outlined,
+                        label: 'Gallery',
+                        plus: true,
+                        onTap: _taking ? null : _fromGallery,
+                      ),
                     ),
                   ),
+                ]),
+                if (canRetake || canSkip) ...[
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    if (canRetake)
+                      _QuietButton(
+                        icon: Icons.replay_rounded,
+                        label: step == 3 ? 'Retake nutrition' : 'Retake ingredients',
+                        onTap: _taking ? null : _back,
+                      ),
+                    const Spacer(),
+                    if (canSkip)
+                      _QuietButton(
+                        icon: Icons.skip_next_rounded,
+                        label: 'Skip',
+                        trailingIcon: true,
+                        onTap: _taking ? null : _skip,
+                      ),
+                  ]),
                 ],
-              ),
+              ]),
             ),
           ),
         ],
@@ -360,6 +393,91 @@ class _ShutterButton extends StatelessWidget {
                   )
                 : null,
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Small subtle round camera button (Flash, Gallery +) with a small grey label.
+class _SmallRoundButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool active;
+  final bool plus;
+  final VoidCallback? onTap;
+  const _SmallRoundButton(
+      {required this.icon, required this.label, this.active = false, this.plus = false, this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(
+              width: 40,
+              height: 40,
+              child: Stack(clipBehavior: Clip.none, children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: active ? cameraHighlight : Colors.black.withValues(alpha: 0.25),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1),
+                  ),
+                  child: Icon(icon, color: active ? Colors.black : Colors.white, size: 18),
+                ),
+                if (plus)
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: Container(
+                      width: 15,
+                      height: 15,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF16191B),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: 1),
+                      ),
+                      child: const Icon(Icons.add_rounded, color: Colors.white, size: 10),
+                    ),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 4),
+            Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+          ]),
+        ),
+      );
+}
+
+/// Retake / Skip: a quiet see-through pill, so it doesn't overpower the shutter.
+class _QuietButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool trailingIcon;
+  final VoidCallback? onTap;
+  const _QuietButton({required this.icon, required this.label, this.trailingIcon = false, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final ic = Icon(icon, color: Colors.white70, size: 18);
+    return Material(
+      color: Colors.black.withValues(alpha: 0.30),
+      shape: StadiumBorder(side: BorderSide(color: Colors.white.withValues(alpha: 0.25))),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (!trailingIcon) ...[ic, const SizedBox(width: 6)],
+            Text(label, style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w600)),
+            if (trailingIcon) ...[const SizedBox(width: 4), ic],
+          ]),
         ),
       ),
     );

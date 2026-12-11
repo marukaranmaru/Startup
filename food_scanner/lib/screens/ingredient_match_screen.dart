@@ -8,6 +8,7 @@ import '../services/ingredient_filters.dart';
 import '../services/label_reader.dart';
 import '../services/ocr.dart';
 import '../theme.dart';
+import '../widgets/raw_text_card.dart';
 import 'filters_screen.dart';
 import 'label_camera_screen.dart';
 import 'label_scan_screen.dart';
@@ -194,17 +195,6 @@ class _IngredientMatchScreenState extends State<IngredientMatchScreen> {
             ),
         ],
         const SizedBox(height: 8),
-        // The text exactly as the phone read it from the photo.
-        Card(
-          margin: EdgeInsets.zero,
-          child: ListTile(
-            leading: const Icon(Icons.notes_rounded),
-            title: const Text('Raw Ingredient Text'),
-            subtitle: const Text('Exactly as the phone read it'),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => showRawIngredientText(context, _raw),
-          ),
-        ),
         Align(
           alignment: Alignment.centerRight,
           child: TextButton.icon(
@@ -213,6 +203,8 @@ class _IngredientMatchScreenState extends State<IngredientMatchScreen> {
             label: const Text('My lists'),
           ),
         ),
+        // The text exactly as the phone read it, at the bottom, open (collapsible).
+        RawIngredientTextCard(text: _raw),
       ],
     );
   }

@@ -10,6 +10,7 @@ import '../services/ocr.dart';
 import '../widgets/score_badge.dart';
 import 'result_screen.dart';
 import '../theme.dart';
+import '../widgets/raw_text_card.dart';
 import '../services/bug_report.dart';
 
 /// For packages without a barcode: photograph the ingredients list (and,
@@ -205,15 +206,7 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
                 onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
               ),
               if (widget.ingredientsChecked)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: TextButton.icon(
-                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                    onPressed: () => _showRawText(ctx),
-                    icon: const Icon(Icons.notes_rounded, size: 18),
-                    label: const Text('Raw Ingredient Text'),
-                  ),
-                )
+                RawIngredientTextCard(text: _rawText, maxHeight: 160)
               else ...[
               const SizedBox(height: 18),
               Text('Ingredients',
@@ -243,16 +236,8 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
                   return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     for (final (f, hits) in alerts) AlertBanner(list: f, items: hits),
                     GroupedIngredients(items),
-                    // Link to the text exactly as the phone read it from the photo.
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                        onPressed: () => _showRawText(ctx),
-                        icon: const Icon(Icons.notes_rounded, size: 18),
-                        label: const Text('Raw Ingredient Text'),
-                      ),
-                    ),
+                    // The text exactly as the phone read it, open (collapsible).
+                    RawIngredientTextCard(text: _rawText, maxHeight: 160),
                   ]);
                 },
               ),
@@ -271,7 +256,6 @@ class _LabelScanScreenState extends State<LabelScanScreen> {
   String get _rawText =>
       (_ingredientsRaw ?? '').trim().isNotEmpty ? _ingredientsRaw!.trim() : _ingredients.text.trim();
 
-  void _showRawText(BuildContext ctx) => showRawIngredientText(ctx, _rawText);
 
   /// [replace]: swap this page for the result (auto-submit), so Back goes to where the scan started.
   void _analyse({bool replace = false}) {
