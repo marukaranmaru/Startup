@@ -63,7 +63,6 @@ class _ResultScreenState extends State<ResultScreen> {
   bool _savvyAll = false;
   bool _storesOpen = true; // chevron on the card hides / shows the list
   bool _storesAll = false; // first 3 results, or all of them
-  int _tipsShown = 2; // product card: suggestions shown; Show more adds 3 at a time
   bool _perServing = true; // nutrition facts: per serving (default) or per 100 g/ml
   final Set<String> _closedAlerts = {}; // alert banners closed with X (until the page is opened again)
   /// Review status of the product's ingredients (null until checked / offline).
@@ -431,19 +430,17 @@ class _ResultScreenState extends State<ResultScreen> {
     ));
   }
 
-  /// Suggestions (to watch) then positives, as compact lines: first 2 shown, then
-  /// "Show more" adds 3 at a time (not all at once); "Show less" goes back to 2.
+  /// Suggestions (to watch) then positives, as compact lines. All of them are shown
+  /// (Dec 2026: no Show more button).
   List<Widget> _tipLines(HealthScore s) {
     final tips = [
       for (final x in s.suggestions) (Icons.tips_and_updates_outlined, const Color(0xFFE07B00), x),
       for (final x in s.positives) (Icons.check_circle_outline_rounded, const Color(0xFF1E9E4A), x),
     ];
     if (tips.isEmpty) return const [];
-    final shown = tips.take(_tipsShown);
-    final left = tips.length - _tipsShown;
     return [
       const SizedBox(height: 8),
-      for (final (icon, color, text) in shown)
+      for (final (icon, color, text) in tips)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -451,16 +448,6 @@ class _ResultScreenState extends State<ResultScreen> {
             const SizedBox(width: 8),
             Expanded(child: Text(text, style: const TextStyle(fontSize: 13, height: 1.3))),
           ]),
-        ),
-      if (tips.length > 2)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton(
-            style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 32),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-            onPressed: () => setState(() => _tipsShown = left > 0 ? _tipsShown + 3 : 2),
-            child: Text(left > 0 ? 'Show more ($left)' : 'Show less'),
-          ),
         ),
     ];
   }

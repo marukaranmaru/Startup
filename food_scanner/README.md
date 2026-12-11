@@ -402,7 +402,7 @@ On the barcode / ingredient camera (`ScannerScreen`) and the Ingredients camera 
 
 ### Product page: suggestions and Nutrition Facts order (Dec 2026)
 
-- **Suggestions** on the first card (things to watch, then the good points): the first 2 show, then **Show more (N)** adds **3 at a time** instead of everything at once; at the end it says **Show less** (back to 2) (`_tipLines` in `lib/screens/result_screen.dart`).
+- **Suggestions** on the first card (things to watch, then the good points) are **all shown**, with no Show more button (`_tipLines` in `lib/screens/result_screen.dart`). Before Dec 2026 only the first 2 showed, with a button for the rest.
 - **Nutrition Facts** are always in the same order, like a US label: **Calories, Fat, Saturated fat, Salt, Sugar, Fibre, Protein** (`labelOrder` in `lib/services/scoring.dart`). Before, the worst ones came first, so the order changed from product to product. The colours (red / orange / green) are unchanged.
 
 ### Look and feel (Dec 2026)
