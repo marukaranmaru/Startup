@@ -285,7 +285,13 @@ class _FiltersScreenState extends State<FiltersScreen> {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const ReportBugButton(screen: 'Manage Ingredient Rules'),
+                    // Labelled like Import and Reset (was a bare bug icon).
+                    _LabeledAction(
+                      tooltip: 'Report a Bug',
+                      icon: Icons.bug_report_outlined,
+                      label: 'Report',
+                      onPressed: () => showReportBug(context, screen: 'Manage Ingredient Rules'),
+                    ),
                     // Icon + short label, so each button says what it does (Dec 2026:
                     // the bare + and clock icons weren't clear).
                     _LabeledAction(
