@@ -19,29 +19,33 @@ class CameraBanner extends StatelessWidget {
   final String hint;
   const CameraBanner({super.key, this.lead, required this.title, required this.hint});
 
+  /// Subtle (Dec 2026): a slim, see-through dark pill with a small bold title and
+  /// a short grey hint, instead of a big solid green box with 32 px text.
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      // The app's green (was translucent black), slightly see-through.
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E9E4A).withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 3))],
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        if (lead != null)
-          Text(lead!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
-        Text(title,
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.38),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text.rich(
+            TextSpan(children: [
+              if (lead != null) TextSpan(text: '$lead ', style: const TextStyle(fontWeight: FontWeight.w500)),
+              TextSpan(text: title, style: const TextStyle(fontWeight: FontWeight.w800)),
+            ]),
             textAlign: TextAlign.center,
-            style: const TextStyle(
-                color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900, height: 1.15, letterSpacing: 0.3)),
-        const SizedBox(height: 4),
-        Text(hint,
-            textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 14)),
-      ]),
+            style: const TextStyle(color: Colors.white, fontSize: 17, height: 1.2),
+          ),
+          const SizedBox(height: 2),
+          Text(hint,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12.5)),
+        ]),
+      ),
     );
   }
 }
@@ -128,8 +132,8 @@ class ScannerScreen extends StatefulWidget {
 
 class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProviderStateMixin {
   /// Drives the moving scan line (barcode / QR) and the swipe-hint arrow.
-  late final AnimationController _anim =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat(reverse: true);
+  late final AnimationController _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))
+    ..repeat(reverse: true);
 
   late final _controller = MobileScannerController(
     detectionSpeed: DetectionSpeed.noDuplicates,
@@ -278,7 +282,8 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
     if (toIngredients != _photoMode) setState(() => _photoMode = toIngredients);
   }
 
-  /// A red laser line moving up and down inside the barcode frame.
+  /// A scanning line moving up and down inside the frame: red laser for barcodes,
+  /// brand green for the ingredients box.
   Widget _scanLine(Size frame) => AnimatedBuilder(
         animation: _anim,
         builder: (context, _) {
@@ -291,13 +296,45 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
               child: Container(
                 height: 2.5,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFF3B30),
+                  color: _photoMode ? const Color(0xFF5BE38B) : const Color(0xFFFF3B30),
                   borderRadius: BorderRadius.circular(2),
-                  boxShadow: [BoxShadow(color: const Color(0xFFFF3B30).withValues(alpha: 0.7), blurRadius: 8, spreadRadius: 1)],
+                  boxShadow: [
+                    BoxShadow(
+                        color: (_photoMode ? const Color(0xFF5BE38B) : const Color(0xFFFF3B30)).withValues(alpha: 0.7),
+                        blurRadius: 8,
+                        spreadRadius: 1)
+                  ],
                 ),
               ),
             ),
           ]);
+        },
+      );
+
+  /// Three fading chevrons at the screen edge, pointing the way to swipe.
+  Widget _edgeChevrons() => AnimatedBuilder(
+        animation: _anim,
+        builder: (context, _) {
+          final t = _anim.value;
+          final icon = _photoMode ? Icons.chevron_left_rounded : Icons.chevron_right_rounded;
+          final row = [
+            for (var i = 0; i < 3; i++)
+              Opacity(
+                opacity: (0.25 + 0.75 * ((t * 3 - i).clamp(0.0, 1.0))).clamp(0.0, 1.0) *
+                    (_photoMode ? (0.4 + 0.2 * (2 - i)) : (0.4 + 0.2 * i)),
+                child: Icon(icon, color: Colors.white, size: 26),
+              ),
+          ];
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.25),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              for (final w in row) Transform.translate(offset: const Offset(0, 0), child: w),
+            ]),
+          );
         },
       );
 
@@ -339,10 +376,10 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
   Widget build(BuildContext context) {
     final missing = _missing;
     final screen = MediaQuery.of(context).size;
-    // Ingredient mode: a big box (90% wide, 42% tall) so a whole ingredients list fits.
+    // Ingredient mode: a big box (92% wide, 52% tall) so a whole ingredients list fits.
     final frame = widget.listQr
         ? const Size(240, 240)
-        : (_photoMode ? Size(screen.width * 0.9, screen.height * 0.42) : const Size(280, 170));
+        : (_photoMode ? Size(screen.width * 0.92, screen.height * 0.52) : const Size(280, 170));
     final (String? lead, String title, String hint) = widget.listQr
         ? ('Scan the', 'List QR Code', 'Point at the shared list\'s QR code.')
         : _checking != null
@@ -394,15 +431,26 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
                 ),
                 child: _checking != null
                     ? const Center(child: CircularProgressIndicator(color: Colors.white))
-                    : (_photoMode ? null : _scanLine(frame)),
+                    : _scanLine(frame),
               ),
             ),
+            // Swipe indication at the screen edge: animated chevrons on the side to swipe
+            // towards (right edge in Barcode mode, left edge in Ingredient mode).
+            if (!widget.listQr && _checking == null && !_taking)
+              Positioned(
+                top: 0,
+                bottom: 0,
+                left: _photoMode ? 4 : null,
+                right: _photoMode ? null : 4,
+                child: IgnorePointer(child: Center(child: _edgeChevrons())),
+              ),
             // Swipe hint under the frame: "Swipe for Ingredients ->" / "<- Swipe for Barcode".
             if (!widget.listQr && _checking == null && !_taking)
               Positioned(
                 left: 0,
                 right: 0,
-                top: screen.height / 2 + frame.height / 2 + 14,
+                // Under the barcode frame; inside the bottom of the tall ingredients frame.
+                top: screen.height / 2 + frame.height / 2 + (_photoMode ? -44 : 14),
                 child: Center(child: _swipeHint()),
               ),
             // What to do, at the top.
@@ -416,8 +464,8 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
             // then the Barcode | Ingredient toggle.
             if (!widget.listQr)
               Positioned(
-                left: 24,
-                right: 24,
+                left: 10,
+                right: 10,
                 bottom: 20,
                 child: SafeArea(
                   top: false,
@@ -479,7 +527,7 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
   Widget _flashButton() => ValueListenableBuilder<MobileScannerState>(
         valueListenable: _controller,
         builder: (context, state, _) {
-          if (state.torchState == TorchState.unavailable) return const SizedBox(width: 44);
+          if (state.torchState == TorchState.unavailable) return const SizedBox(width: 40);
           final on = state.torchState == TorchState.on;
           return Semantics(
             button: true,
@@ -488,19 +536,18 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
               onTap: _taking ? null : () => _controller.toggleTorch(),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: on ? cameraHighlight : Colors.black.withValues(alpha: 0.25),
                     border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1),
                   ),
                   child: Icon(on ? Icons.flash_on_rounded : Icons.flash_off_rounded,
-                      color: on ? Colors.black : Colors.white, size: 20),
+                      color: on ? Colors.black : Colors.white, size: 18),
                 ),
                 const SizedBox(height: 4),
-                Text(on ? 'Flash on' : 'Flash off',
-                    style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
+                Text(on ? 'Flash on' : 'Flash off', style: const TextStyle(color: Colors.white70, fontSize: 11)),
               ]),
             ),
           );
@@ -517,37 +564,37 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
         onTap: busy ? null : _fromGallery,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           SizedBox(
-            width: 44,
-            height: 44,
+            width: 40,
+            height: 40,
             child: Stack(clipBehavior: Clip.none, children: [
               Container(
-                width: 44,
-                height: 44,
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: Colors.black.withValues(alpha: 0.25),
                   border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1),
                 ),
-                child: const Icon(Icons.photo_library_outlined, color: Colors.white, size: 20),
+                child: const Icon(Icons.photo_library_outlined, color: Colors.white, size: 18),
               ),
               Positioned(
                 right: -2,
                 bottom: -2,
                 child: Container(
-                  width: 16,
-                  height: 16,
+                  width: 15,
+                  height: 15,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: const Color(0xFF1E9E4A),
                     border: Border.all(color: Colors.white, width: 1),
                   ),
-                  child: const Icon(Icons.add_rounded, color: Colors.white, size: 11),
+                  child: const Icon(Icons.add_rounded, color: Colors.white, size: 10),
                 ),
               ),
             ]),
           ),
           const SizedBox(height: 4),
-          const Text('Gallery', style: TextStyle(color: Colors.white70, fontSize: 11.5)),
+          const Text('Gallery', style: TextStyle(color: Colors.white70, fontSize: 11)),
         ]),
       ),
     );

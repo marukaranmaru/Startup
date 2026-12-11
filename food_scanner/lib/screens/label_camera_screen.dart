@@ -262,7 +262,7 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
           // Dims everything outside the aiming frame (same size as the frame below).
           LayoutBuilder(
             builder: (context, box) => CameraDim(
-                frame: Size(box.maxWidth * 0.86, box.maxHeight * 0.42)),
+                frame: Size(box.maxWidth * 0.92, box.maxHeight * 0.52)),
           ),
           // Instruction banner at the top.
           Positioned(
@@ -274,8 +274,8 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
           // Aiming frame
           Center(
             child: FractionallySizedBox(
-              widthFactor: 0.86,
-              heightFactor: 0.42,
+              widthFactor: 0.92,
+              heightFactor: 0.52,
               child: Container(
                 decoration: BoxDecoration(
                   border: Border.all(color: Colors.white, width: 3),

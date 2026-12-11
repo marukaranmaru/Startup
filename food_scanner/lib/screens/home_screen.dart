@@ -42,8 +42,8 @@ class _HomeScreenState extends State<HomeScreen> {
   void _checkProfile() {
     if (_askedProfile || !mounted || !AppState.I.needsProfile) return;
     _askedProfile = true;
-    Navigator.of(context).push(MaterialPageRoute(
-        fullscreenDialog: true, builder: (_) => const CompleteProfileScreen()));
+    Navigator.of(context)
+        .push(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const CompleteProfileScreen()));
   }
 
   @override
@@ -62,8 +62,8 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Opens the camera screen (Barcode | Ingredient toggle at the bottom), in
   /// Ingredient mode for Home's Ingredient button.
   Future<void> _scan({bool ingredients = false}) async {
-    final code = await Navigator.of(context).push<String>(
-        MaterialPageRoute(builder: (_) => ScannerScreen(startWithIngredients: ingredients)));
+    final code = await Navigator.of(context)
+        .push<String>(MaterialPageRoute(builder: (_) => ScannerScreen(startWithIngredients: ingredients)));
     if (code == null || !mounted) return;
     if (code.toUpperCase().startsWith(SharedLists.qrPrefix)) {
       final c = SharedLists.codeFrom(code);
@@ -130,8 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (ok != true || !mounted) return;
     await AppState.I.signOut();
     if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
+    Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
   }
 
   /// The left-side menu (opened with the ☰ button or a swipe from the left edge).
@@ -159,10 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(AppConfig.appName, style: t.titleLarge!.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              Text(
-                  s.signedIn
-                      ? (name.isEmpty ? (s.email ?? 'Signed in') : name)
-                      : 'Guest: scans stay on this phone',
+              Text(s.signedIn ? (name.isEmpty ? (s.email ?? 'Signed in') : name) : 'Guest: scans stay on this phone',
                   style: t.bodyMedium!.copyWith(color: context.muted)),
             ]),
           ),
@@ -172,13 +168,13 @@ class _HomeScreenState extends State<HomeScreen> {
           else
             item(Icons.login_rounded, 'Sign In', () {
               Navigator.of(context).pop();
-              Navigator.of(context).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
+              Navigator.of(context)
+                  .pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
             }),
           item(Icons.tune_rounded, 'Manage Ingredient Rules', () => go(const FiltersScreen())),
           item(Icons.history_rounded, 'History', () => go(const HistoryScreen())),
           item(Icons.favorite_border_rounded, 'Favourites', () => go(const FavoritesScreen())),
-          item(Icons.format_list_bulleted_rounded, 'Food Explorer', () => go(const FoodsScreen())),
+          item(Icons.ramen_dining_outlined, 'Food Explorer', () => go(const FoodsScreen())),
           const Divider(),
           item(Icons.help_outline_rounded, 'Help & Support', () => go(const SupportScreen())),
           item(Icons.bug_report_outlined, 'Report a Bug', () {
@@ -205,7 +201,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final green = Theme.of(context).colorScheme.primary;
     return ListenableBuilder(
       listenable: AppState.I,
       builder: (context, _) {
@@ -217,23 +212,30 @@ class _HomeScreenState extends State<HomeScreen> {
           // Left-side menu (☰): profile, rules, support, about... keeps the top bar short.
           drawer: _menu(context, s),
           appBar: AppBar(
-            title: Text(AppConfig.appName, style: const TextStyle(fontWeight: FontWeight.w800)),
+            // Brand wordmark on the header band: leaf badge, "Food" in white and
+            // "Scanner" in light green, so the app name stands apart from page titles.
+            titleSpacing: 0,
+            title: const _Wordmark(),
             actions: [
               // Icon + small label, so it's clear what each one opens (Dec 2026: the
               // bare list and clock icons weren't clear).
               _TopAction(
                 tooltip: 'Food Explorer',
-                icon: Icons.explore_outlined,
+                icon: Icons.ramen_dining_outlined,
                 label: 'Explore',
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const FoodsScreen())),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FoodsScreen())),
+              ),
+              _TopAction(
+                tooltip: 'Favourites',
+                icon: Icons.favorite_border_rounded,
+                label: 'Favourites',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FavoritesScreen())),
               ),
               _TopAction(
                 tooltip: 'Scan History',
                 icon: Icons.receipt_long_outlined,
                 label: 'History',
-                onTap: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const HistoryScreen())),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen())),
               ),
               const SizedBox(width: 4),
             ],
@@ -246,44 +248,84 @@ class _HomeScreenState extends State<HomeScreen> {
               const SizedBox(height: 4),
               Text('What are you eating today?', style: t.bodyLarge!.copyWith(color: context.muted)),
               const SizedBox(height: 20),
-              // Big scan card
-              Material(
-                color: green,
-                borderRadius: BorderRadius.circular(24),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(24),
-                  onTap: _scan,
-                  child: Padding(
-                    padding: const EdgeInsets.all(22),
-                    // Title only, centred vertically next to the icon (the subtitle was removed Dec 2026).
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                      Expanded(
-                        // Opens the camera in Barcode mode; Ingredient is the toggle at the bottom right.
-                        child: Text('Scan Barcode or Ingredients',
-                            style: t.titleLarge!.copyWith(color: Colors.white, fontWeight: FontWeight.w800, height: 1.2)),
-                      ),
-                      const SizedBox(width: 12),
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: const Icon(Icons.qr_code_scanner_rounded, color: Colors.white, size: 36),
-                      ),
-                    ]),
+              // Big scan card, built like the My Ingredient Rules card below (same corners,
+              // padding, 50 px icon tile on the left, title, pills, round chevron) on the
+              // brand gradient: white icon tile, two pills for the two ways to scan.
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: brandGradient,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(color: brandGreen.withValues(alpha: 0.30), blurRadius: 16, offset: const Offset(0, 6)),
+                  ],
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: _scan,
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [
+                          Container(
+                            width: 50,
+                            height: 50,
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15)),
+                            child: const Icon(Icons.qr_code_scanner_rounded, color: brandDeep, size: 28),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            // Opens the camera in Barcode mode; swipe or tap Ingredient there.
+                            child: Text('Scan Barcode or Ingredients',
+                                style: t.titleLarge!
+                                    .copyWith(color: Colors.white, fontWeight: FontWeight.w800, height: 1.15)),
+                          ),
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.18),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.chevron_right_rounded, color: Colors.white),
+                          ),
+                        ]),
+                        const SizedBox(height: 14),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          for (final (icon, label) in const [
+                            (Icons.qr_code_rounded, 'Barcode'),
+                            (Icons.document_scanner_outlined, 'Ingredients photo'),
+                          ])
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                Icon(icon, size: 15, color: Colors.white),
+                                const SizedBox(width: 6),
+                                Text(label,
+                                    style: const TextStyle(
+                                        fontSize: 13, fontWeight: FontWeight.w600, color: Colors.white)),
+                              ]),
+                            ),
+                        ]),
+                      ]),
+                    ),
                   ),
                 ),
               ),
               const SizedBox(height: 16),
               // The app's main feature: the user's own ingredient rules.
-              // White card with a soft shadow, a gradient icon tile, and the lists as colour-dot pills.
+              // White card with a hairline border and soft shadow, an orange (brand accent)
+              // icon tile, and the lists as colour-dot pills. Same build as the scan card.
               Container(
                 decoration: BoxDecoration(
                   color: context.card,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: context.faintest.withValues(alpha: 0.25)),
+                  border: Border.all(color: context.line),
                   boxShadow: [
                     BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6)),
                   ],
@@ -292,8 +334,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: Colors.transparent,
                   child: InkWell(
                     borderRadius: BorderRadius.circular(20),
-                    onTap: () => Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => const FiltersScreen())),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FiltersScreen())),
                     child: Padding(
                       padding: const EdgeInsets.all(18),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -303,7 +344,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             height: 50,
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [Color(0xFF6C5CE7), Color(0xFF8E7CF8)],
+                                colors: [Color(0xFFF59E0B), Color(0xFFF97316)],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),
@@ -327,10 +368,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             width: 34,
                             height: 34,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF6C5CE7).withValues(alpha: 0.12),
+                              color: brandAccent.withValues(alpha: 0.14),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.chevron_right_rounded, color: Color(0xFF6C5CE7)),
+                            child: Icon(Icons.chevron_right_rounded, color: context.amberText),
                           ),
                         ]),
                         const SizedBox(height: 12),
@@ -383,10 +424,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     Icon(Icons.info_outline_rounded, color: context.amberText),
                     const SizedBox(width: 10),
                     const Expanded(
-                        child: Text('You\'re in guest mode. Scans are saved on this phone. Create an account to keep them on any device.')),
+                        child: Text(
+                            'You\'re in guest mode. Scans are saved on this phone. Create an account to keep them on any device.')),
                     TextButton(
-                      onPressed: () => Navigator.of(context).pushAndRemoveUntil(
-                          MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false),
+                      onPressed: () => Navigator.of(context)
+                          .pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false),
                       child: const Text('Sign up'),
                     ),
                   ]),
@@ -398,12 +440,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 borderRadius: BorderRadius.circular(16),
                 child: ListTile(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  leading: const Icon(Icons.format_list_bulleted_rounded, color: Color(0xFF1E9E4A)),
+                  leading: const Icon(Icons.ramen_dining_outlined, color: Color(0xFF1E9E4A)),
                   title: const Text('Food Explorer', style: TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: const Text('Browse every scanned food with its score and category'),
                   trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const FoodsScreen())),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FoodsScreen())),
                 ),
               ),
               const SizedBox(height: 26),
@@ -412,8 +453,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 const Spacer(),
                 if (s.history.isNotEmpty)
                   TextButton(
-                    onPressed: () => Navigator.of(context)
-                        .push(MaterialPageRoute(builder: (_) => const HistoryScreen())),
+                    onPressed: () =>
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen())),
                     child: const Text('See all'),
                   ),
               ]),
@@ -497,4 +538,32 @@ class _TopAction extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// "Food Scanner" wordmark for Home's header: a small leaf badge, "Food" in white
+/// and "Scanner" in light green.
+class _Wordmark extends StatelessWidget {
+  const _Wordmark();
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(color: brandGreen, borderRadius: BorderRadius.circular(9)),
+          child: const Icon(Icons.eco_rounded, color: Colors.white, size: 19),
+        ),
+        const SizedBox(width: 8),
+        const Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: 'Food ', style: TextStyle(color: Colors.white)),
+                  TextSpan(text: 'Scanner', style: TextStyle(color: Color(0xFF7CD99B))),
+                ]),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 0.1)),
+          ),
+        ),
+      ]);
 }
