@@ -429,7 +429,9 @@ On the barcode / ingredient camera (`ScannerScreen`) and the Ingredients camera 
 
 One design for every page, set in `lib/theme.dart` (use it rather than fixed colours):
 
-**More compact Home (Dec 2026, latest):** everything on Home was sized down so it no longer looks zoomed in: top bar 56 px (was 64) with a 20 px wordmark and 34 px avatar; greeting 20 px; scan card and My Ingredient Rules card 14 px padding, 16 px corners, 38 px icon tiles, 16 px titles, smaller pills and stat tiles (16 px numbers), lighter shadows; Recent Scans rows dense with 40 px thumbnails and a hairline border; floating Scan / Ingredient buttons 44 px tall; bottom bar 56 px with 22 px icons and 11 px labels, now a **soft sage tint** `#E3ECE7` (dark mode: the header colour) so it stands apart from the page. Page titles in the top bar are 18 px.
+**My Ingredient Rules card (Dec 2026, latest):** a round arrow next to the title shows the card opens (like the scan card); the white **Manage My Rules** button was removed and replaced by a line of text: *Build and customize your own ingredient lists: add, edit or delete ingredients and lists.* Tapping anywhere on the card still opens Manage Ingredient Rules.
+
+**More compact Home (Dec 2026):** everything on Home was sized down so it no longer looks zoomed in: top bar 56 px (was 64) with a 20 px wordmark and 34 px avatar; greeting 20 px; scan card and My Ingredient Rules card 14 px padding, 16 px corners, 38 px icon tiles, 16 px titles, smaller pills and stat tiles (16 px numbers), lighter shadows; Recent Scans rows dense with 40 px thumbnails and a hairline border; floating Scan / Ingredient buttons 44 px tall; bottom bar 56 px with 22 px icons and 11 px labels, now a **soft sage tint** `#E3ECE7` (dark mode: the header colour) so it stands apart from the page. Page titles in the top bar are 18 px.
 
 **Lighter greens (Dec 2026):** the dark greens were lifted a step to look more subtle: header `#35574C` (was `#1D2B27`), primary `#3D8467` (was `#2F7A5B`), scan card gradient `#3A6155` → `#4E8270`, My Ingredient Rules slate `#5A7385` → `#4A6274`, wordmark *Scanner* `#CFE3D8`. Bottom bar stays white.
 

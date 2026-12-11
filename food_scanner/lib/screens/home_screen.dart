@@ -633,6 +633,13 @@ class _RulesCard extends StatelessWidget {
                                 color: Colors.white.withValues(alpha: 0.85), fontSize: 12, fontWeight: FontWeight.w500)),
                       ]),
                     ),
+                    // Round arrow, as on the scan card: the whole card opens Manage Ingredient Rules.
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), shape: BoxShape.circle),
+                      child: const Icon(Icons.chevron_right_rounded, color: Colors.white, size: 20),
+                    ),
                   ]),
                   const SizedBox(height: 10),
                   Row(children: [
@@ -678,22 +685,11 @@ class _RulesCard extends StatelessWidget {
                             style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
                       ),
                   ]),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(Icons.tune_rounded, size: 16, color: brandSlate),
-                      SizedBox(width: 6),
-                      Text('Manage My Rules',
-                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: brandSlate)),
-                      SizedBox(width: 4),
-                      Icon(Icons.arrow_forward_rounded, size: 16, color: brandSlate),
-                    ]),
-                  ),
+                  const SizedBox(height: 10),
+                  // Dec 2026: replaces the Manage My Rules button (the arrow by the title shows it opens).
+                  Text('Build and customize your own ingredient lists: add, edit or delete ingredients and lists.',
+                      style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85), fontSize: 12, fontWeight: FontWeight.w500, height: 1.3)),
                 ]),
               ),
             ]),
