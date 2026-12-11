@@ -311,57 +311,27 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
         },
       );
 
-  /// Three fading chevrons at the screen edge, pointing the way to swipe.
-  Widget _edgeChevrons() => AnimatedBuilder(
+  /// Three chevrons between the Barcode and Ingredient buttons, lighting up one
+  /// after another towards the other mode (Barcode mode: › › › to Ingredient;
+  /// Ingredient mode: ‹ ‹ ‹ to Barcode). Shows which way to swipe.
+  Widget _swipeArrows() => AnimatedBuilder(
         animation: _anim,
         builder: (context, _) {
-          final t = _anim.value;
-          final icon = _photoMode ? Icons.chevron_left_rounded : Icons.chevron_right_rounded;
-          final row = [
+          final t = _anim.value; // 0..1 and back
+          final right = !_photoMode;
+          return Row(mainAxisSize: MainAxisSize.min, children: [
             for (var i = 0; i < 3; i++)
-              Opacity(
-                opacity: (0.25 + 0.75 * ((t * 3 - i).clamp(0.0, 1.0))).clamp(0.0, 1.0) *
-                    (_photoMode ? (0.4 + 0.2 * (2 - i)) : (0.4 + 0.2 * i)),
-                child: Icon(icon, color: Colors.white, size: 26),
-              ),
-          ];
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.25),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (final w in row) Transform.translate(offset: const Offset(0, 0), child: w),
-            ]),
-          );
-        },
-      );
-
-  /// Pill with a nudging arrow showing which way to swipe for the other mode.
-  Widget _swipeHint() => AnimatedBuilder(
-        animation: _anim,
-        builder: (context, _) {
-          final dx = (Curves.easeInOut.transform(_anim.value) - 0.5) * 12;
-          final toIngredients = !_photoMode;
-          final arrow = Transform.translate(
-            offset: Offset(toIngredients ? dx : -dx, 0),
-            child: Icon(toIngredients ? Icons.arrow_forward_rounded : Icons.arrow_back_rounded,
-                color: Colors.white, size: 20),
-          );
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (!toIngredients) ...[arrow, const SizedBox(width: 6)],
-              Text(toIngredients ? 'Swipe for Ingredients' : 'Swipe for Barcode',
-                  style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w600)),
-              if (toIngredients) ...[const SizedBox(width: 6), arrow],
-            ]),
-          );
+              Builder(builder: (context) {
+                // The lit chevron travels in the swipe direction.
+                final pos = right ? i : 2 - i;
+                final lit = (1 - ((t * 3) - pos).abs()).clamp(0.0, 1.0);
+                return Opacity(
+                  opacity: 0.25 + 0.75 * lit,
+                  child: Icon(right ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+                      color: Colors.white, size: 24),
+                );
+              }),
+          ]);
         },
       );
 
@@ -434,25 +404,6 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
                     : _scanLine(frame),
               ),
             ),
-            // Swipe indication at the screen edge: animated chevrons on the side to swipe
-            // towards (right edge in Barcode mode, left edge in Ingredient mode).
-            if (!widget.listQr && _checking == null && !_taking)
-              Positioned(
-                top: 0,
-                bottom: 0,
-                left: _photoMode ? 4 : null,
-                right: _photoMode ? null : 4,
-                child: IgnorePointer(child: Center(child: _edgeChevrons())),
-              ),
-            // Swipe hint under the frame: "Swipe for Ingredients ->" / "<- Swipe for Barcode".
-            if (!widget.listQr && _checking == null && !_taking)
-              Positioned(
-                left: 0,
-                right: 0,
-                // Under the barcode frame; inside the bottom of the tall ingredients frame.
-                top: screen.height / 2 + frame.height / 2 + (_photoMode ? -44 : 14),
-                child: Center(child: _swipeHint()),
-              ),
             // What to do, at the top.
             Positioned(
               left: 16,
@@ -503,6 +454,14 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
             selected: !_photoMode,
             onTap: busy ? null : () => setState(() => _photoMode = false),
           ),
+        ),
+      ),
+      // Swipe arrows between the two buttons (no separate label).
+      Padding(
+        padding: const EdgeInsets.only(top: 20),
+        child: Semantics(
+          label: _photoMode ? 'Swipe left for Barcode' : 'Swipe right for Ingredient',
+          child: _swipeArrows(),
         ),
       ),
       Expanded(

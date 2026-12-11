@@ -71,8 +71,8 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   },
                 ),
               // Keyed: the Clear button appears in front of it once words are heard; without the
-                    // key the mic was rebuilt there and stopped listening after the first word.
-                    MicButton(key: const ValueKey('mic'), controller: _search, onChanged: _setQuery),
+              // key the mic was rebuilt there and stopped listening after the first word.
+              MicButton(key: const ValueKey('mic'), controller: _search, onChanged: _setQuery),
             ]),
           ),
         ),
@@ -110,8 +110,8 @@ class _FiltersScreenState extends State<FiltersScreen> {
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               InkWell(
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => FilterEditScreen(id: f.id, highlight: words.first))),
+                onTap: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => FilterEditScreen(id: f.id, highlight: words.first))),
                 child: Row(children: [
                   Expanded(
                     child: Text(f.name,
@@ -127,8 +127,8 @@ class _FiltersScreenState extends State<FiltersScreen> {
                     label: Text(w, style: const TextStyle(fontWeight: FontWeight.w700)),
                     backgroundColor: context.highlight,
                     side: BorderSide(color: Color(f.color), width: 1.5),
-                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                        builder: (_) => FilterEditScreen(id: f.id, highlight: w))),
+                    onPressed: () => Navigator.of(context)
+                        .push(MaterialPageRoute(builder: (_) => FilterEditScreen(id: f.id, highlight: w))),
                   ),
               ]),
             ]),
@@ -149,8 +149,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
   static IngredientFilter? _templateOriginal(IngredientFilter f) {
     for (final t in ListTemplates.all) {
       if (t.name.toLowerCase() == f.name.trim().toLowerCase()) {
-        return IngredientFilter(
-            id: f.id, name: t.name, color: t.color, terms: t.terms, alertLevel: AlertLevel.alert);
+        return IngredientFilter(id: f.id, name: t.name, color: t.color, terms: t.terms, alertLevel: AlertLevel.alert);
       }
     }
     return null;
@@ -172,13 +171,9 @@ class _FiltersScreenState extends State<FiltersScreen> {
             ? ('app:${d.id}', d.name, 'Came with the app: reset it', d.color)
             : ('app:${d.id}', d.name, 'Not in your lists: add it back', d.color),
       for (final f in lists)
-        if (!f.builtIn && _templateOriginal(f) != null)
-          ('tpl:${f.id}', f.name, 'From a template: reset it', f.color),
+        if (!f.builtIn && _templateOriginal(f) != null) ('tpl:${f.id}', f.name, 'From a template: reset it', f.color),
     ];
-    final others = lists
-        .where((f) => !f.builtIn && _templateOriginal(f) == null)
-        .map((f) => f.name)
-        .toList();
+    final others = lists.where((f) => !f.builtIn && _templateOriginal(f) == null).map((f) => f.name).toList();
     final picked = <String>{};
     final ok = await showDialog<bool>(
       context: context,
@@ -264,58 +259,64 @@ class _FiltersScreenState extends State<FiltersScreen> {
         final list = AppState.I.filters;
         return Scaffold(
           appBar: AppBar(
-            // The title has the top bar to itself, so it is shown large. It still shrinks
-            // on very narrow phones instead of being cut off. Report a Bug, Share, Import and Reset
-            // sit together at the bottom left; New list stays at the bottom right.
+            // Title shrinks on very narrow phones instead of being cut off. Report a Bug
+            // is the bug icon on the right, as on other pages; Import, Reset and New list
+            // are in the bar at the bottom.
             title: const FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text('Manage Ingredient Rules',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+              child: Text('Manage Ingredient Rules'),
             ),
+            actions: const [ReportBugButton(screen: 'Manage Ingredient Rules'), SizedBox(width: 4)],
           ),
-          floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-          floatingActionButton: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(children: [
-              Material(
-                elevation: 4,
-                color: Theme.of(context).colorScheme.surfaceContainerHigh,
-                shape: const StadiumBorder(),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    // Labelled like Import and Reset (was a bare bug icon).
-                    _LabeledAction(
-                      tooltip: 'Report a Bug',
-                      icon: Icons.bug_report_outlined,
-                      label: 'Report',
-                      onPressed: () => showReportBug(context, screen: 'Manage Ingredient Rules'),
-                    ),
-                    // Icon + short label, so each button says what it does (Dec 2026:
-                    // the bare + and clock icons weren't clear).
-                    _LabeledAction(
-                      tooltip: 'Import a shared list',
-                      icon: Icons.download_rounded,
-                      label: 'Import',
+          // Bottom action bar (Dec 2026, replaces a floating pill of small icons):
+          // full width, card colour with a hairline on top; Import and Reset as equal
+          // outlined buttons, New list as the main (filled) button.
+          bottomNavigationBar: Container(
+            decoration: BoxDecoration(
+              color: context.card,
+              border: Border(top: BorderSide(color: context.line)),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                child: Row(children: [
+                  Expanded(
+                    flex: 4,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12), minimumSize: const Size(0, 46)),
                       onPressed: () => showImportListDialog(context),
+                      icon: const Icon(Icons.download_rounded, size: 20),
+                      label: const Text('Import'),
                     ),
-                    _LabeledAction(
-                      tooltip: 'Reset lists to how they came',
-                      icon: Icons.restart_alt_rounded,
-                      label: 'Reset',
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 4,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12), minimumSize: const Size(0, 46)),
                       onPressed: () => _resetAll(context),
+                      icon: const Icon(Icons.restart_alt_rounded, size: 20),
+                      label: const Text('Reset'),
                     ),
-                  ]),
-                ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 5,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12), minimumSize: const Size(0, 46)),
+                      onPressed: () => _add(context),
+                      icon: const Icon(Icons.add_rounded, size: 20),
+                      label: const Text('New list'),
+                    ),
+                  ),
+                ]),
               ),
-              const Spacer(),
-              FloatingActionButton.extended(
-                onPressed: () => _add(context),
-                icon: const Icon(Icons.add_rounded),
-                label: const Text('New list'),
-              ),
-            ]),
+            ),
           ),
           body: Column(children: [
             _searchBox(),
@@ -323,123 +324,123 @@ class _FiltersScreenState extends State<FiltersScreen> {
               child: _query.trim().isNotEmpty
                   ? _results(list)
                   : ReorderableListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-            buildDefaultDragHandles: false,
-            onReorder: _reorder,
-            header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Material(
-                color: context.greenTint,
-                borderRadius: BorderRadius.circular(14),
-                child: ListTile(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  leading: const Icon(Icons.library_add_outlined, color: Color(0xFF1E9E4A)),
-                  title: const Text('Add Ready-Made Lists', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Allergies (milk, eggs, peanuts...), halal, Jain, gluten and more'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => const ListTemplatesScreen())),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: Text(
-                'Products show their ingredients sorted into these lists, in this order. '
-                'Tap a list to edit it; drag to reorder.',
-                style: TextStyle(color: context.muted),
-              ),
-            ),
-            ]),
-            itemCount: list.length,
-            itemBuilder: (context, i) {
-              final f = list[i];
-              return Container(
-                key: ValueKey(f.id),
-                margin: const EdgeInsets.symmetric(vertical: 4),
-                decoration: BoxDecoration(
-                  color: context.card,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border(left: BorderSide(color: Color(f.color), width: 5)),
-                ),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    radius: 14,
-                    backgroundColor: Color(f.color).withValues(alpha: 0.15),
-                    child: Text('${i + 1}',
-                        style: TextStyle(color: Color(f.color), fontWeight: FontWeight.w800, fontSize: 13)),
-                  ),
-                  title: Text(f.name, style: TextStyle(fontWeight: FontWeight.w700, color: Color(f.color))),
-                  subtitle: Text(
-                    f.catchAll
-                        ? 'Everything not in another list${f.terms.isEmpty ? '' : ', plus ${f.terms.length} words'}'
-                        : '${f.terms.length} ${f.terms.length == 1 ? 'word' : 'words'}'
-                            '${f.terms.isEmpty ? '' : ': ${f.terms.take(4).join(', ')}${f.terms.length > 4 ? '…' : ''}'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    // Share this list (code + QR). Was one Share button for all lists
-                    // at the bottom, which asked which list to share.
-                    if (!f.catchAll)
-                      IconButton(
-                        tooltip: 'Share ${f.name}',
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(Icons.ios_share_rounded, color: context.faint),
-                        onPressed: () => f.terms.isEmpty
-                            ? ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                                content: Text('Add some ingredients to this list before sharing it.')))
-                            : shareIngredientList(context, f),
-                      ),
-                    if (!f.catchAll)
-                      IconButton(
-                        tooltip: 'Delete list',
-                        visualDensity: VisualDensity.compact,
-                        icon: Icon(Icons.delete_outline_rounded, color: context.faint),
-                        onPressed: () => deleteIngredientList(context, f),
-                      ),
-                    ReorderableDragStartListener(
-                      index: i,
-                      child: const Padding(
-                        padding: EdgeInsets.all(8),
-                        child: Icon(Icons.drag_handle_rounded),
-                      ),
-                    ),
-                  ]),
-                  onTap: () => Navigator.of(context)
-                      .push(MaterialPageRoute(builder: (_) => FilterEditScreen(id: f.id))),
-                ),
-              );
-            },
-            footer: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const SizedBox(height: 20),
-              const Text('My Additive Levels', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-              const SizedBox(height: 4),
-              Text(
-                AppState.I.additiveLevels.isEmpty
-                    ? "Additives use the app's concern levels: No, Limited, Moderate or High concern. "
-                        'Tap an additive on any product to see what it is.'
-                    : "Your own levels win over the app's. Tap the x to go back to the app's level.",
-                style: TextStyle(color: context.muted),
-              ),
-              const SizedBox(height: 8),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final e in AppState.I.additiveLevels.entries)
-                  InputChip(
-                    label: Text('${e.key.toUpperCase()}: ${e.value.label}'),
-                    onDeleted: () => AppState.I.setAdditiveLevel(e.key, null),
-                  ),
-              ]),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                icon: const Icon(Icons.restore_rounded),
-                label: const Text('Reset all lists to the defaults'),
-                onPressed: () async {
-                  final ok = await _confirm(context, 'Reset all lists?',
-                      'Your own lists and every change you made will be removed.');
-                  if (ok) await AppState.I.saveFilters(IngredientFilters.defaults());
-                },
-              ),
-            ]),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                      buildDefaultDragHandles: false,
+                      onReorder: _reorder,
+                      header: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Material(
+                          color: context.greenTint,
+                          borderRadius: BorderRadius.circular(14),
+                          child: ListTile(
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            leading: const Icon(Icons.library_add_outlined, color: Color(0xFF1E9E4A)),
+                            title: const Text('Add Ready-Made Lists', style: TextStyle(fontWeight: FontWeight.w700)),
+                            subtitle: const Text('Allergies (milk, eggs, peanuts...), halal, Jain, gluten and more'),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: () => Navigator.of(context)
+                                .push(MaterialPageRoute(builder: (_) => const ListTemplatesScreen())),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Padding(
+                          padding: EdgeInsets.only(bottom: 12),
+                          child: Text(
+                            'Products show their ingredients sorted into these lists, in this order. '
+                            'Tap a list to edit it; drag to reorder.',
+                            style: TextStyle(color: context.muted),
+                          ),
+                        ),
+                      ]),
+                      itemCount: list.length,
+                      itemBuilder: (context, i) {
+                        final f = list[i];
+                        return Container(
+                          key: ValueKey(f.id),
+                          margin: const EdgeInsets.symmetric(vertical: 4),
+                          decoration: BoxDecoration(
+                            color: context.card,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border(left: BorderSide(color: Color(f.color), width: 5)),
+                          ),
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              radius: 14,
+                              backgroundColor: Color(f.color).withValues(alpha: 0.15),
+                              child: Text('${i + 1}',
+                                  style: TextStyle(color: Color(f.color), fontWeight: FontWeight.w800, fontSize: 13)),
+                            ),
+                            title: Text(f.name, style: TextStyle(fontWeight: FontWeight.w700, color: Color(f.color))),
+                            subtitle: Text(
+                              f.catchAll
+                                  ? 'Everything not in another list${f.terms.isEmpty ? '' : ', plus ${f.terms.length} words'}'
+                                  : '${f.terms.length} ${f.terms.length == 1 ? 'word' : 'words'}'
+                                      '${f.terms.isEmpty ? '' : ': ${f.terms.take(4).join(', ')}${f.terms.length > 4 ? '…' : ''}'}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                              // Share this list (code + QR). Was one Share button for all lists
+                              // at the bottom, which asked which list to share.
+                              if (!f.catchAll)
+                                IconButton(
+                                  tooltip: 'Share ${f.name}',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: Icon(Icons.ios_share_rounded, color: context.faint),
+                                  onPressed: () => f.terms.isEmpty
+                                      ? ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                                          content: Text('Add some ingredients to this list before sharing it.')))
+                                      : shareIngredientList(context, f),
+                                ),
+                              if (!f.catchAll)
+                                IconButton(
+                                  tooltip: 'Delete list',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: Icon(Icons.delete_outline_rounded, color: context.faint),
+                                  onPressed: () => deleteIngredientList(context, f),
+                                ),
+                              ReorderableDragStartListener(
+                                index: i,
+                                child: const Padding(
+                                  padding: EdgeInsets.all(8),
+                                  child: Icon(Icons.drag_handle_rounded),
+                                ),
+                              ),
+                            ]),
+                            onTap: () => Navigator.of(context)
+                                .push(MaterialPageRoute(builder: (_) => FilterEditScreen(id: f.id))),
+                          ),
+                        );
+                      },
+                      footer: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const SizedBox(height: 20),
+                        const Text('My Additive Levels', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                        const SizedBox(height: 4),
+                        Text(
+                          AppState.I.additiveLevels.isEmpty
+                              ? "Additives use the app's concern levels: No, Limited, Moderate or High concern. "
+                                  'Tap an additive on any product to see what it is.'
+                              : "Your own levels win over the app's. Tap the x to go back to the app's level.",
+                          style: TextStyle(color: context.muted),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(spacing: 6, runSpacing: 6, children: [
+                          for (final e in AppState.I.additiveLevels.entries)
+                            InputChip(
+                              label: Text('${e.key.toUpperCase()}: ${e.value.label}'),
+                              onDeleted: () => AppState.I.setAdditiveLevel(e.key, null),
+                            ),
+                        ]),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          icon: const Icon(Icons.restore_rounded),
+                          label: const Text('Reset all lists to the defaults'),
+                          onPressed: () async {
+                            final ok = await _confirm(context, 'Reset all lists?',
+                                'Your own lists and every change you made will be removed.');
+                            if (ok) await AppState.I.saveFilters(IngredientFilters.defaults());
+                          },
+                        ),
+                      ]),
                     ),
             ),
           ]),
@@ -684,8 +685,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
     if (already != null) {
       if (typed == already) {
         _word.clear();
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('"$already" is already in ${f.name}')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('"$already" is already in ${f.name}')));
         return;
       }
       // A form of it is already there ("egg" when "eggs" is typed): say so, and let
@@ -707,8 +707,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
       if (addAnyway == true) {
         await AppState.I.saveFilters(IngredientFilters.addExactTerm(AppState.I.filters, typed, widget.id));
         if (mounted) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('"$typed" added to ${f.name}')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('"$typed" added to ${f.name}')));
         }
       }
       return;
@@ -803,8 +802,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
         for (final x in AppState.I.filters) x.id == f.id ? mine : x,
       ]);
       if (!mounted) return;
-      Navigator.of(context)
-          .pushReplacement(MaterialPageRoute(builder: (_) => FilterEditScreen(id: mine.id)));
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => FilterEditScreen(id: mine.id)));
       return;
     }
     await AppState.I.saveFilters([
@@ -881,7 +879,8 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                       decoration: BoxDecoration(color: Color(f.color), shape: BoxShape.circle),
                     ),
                     const Spacer(),
-                    Text('Change', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
+                    Text('Change',
+                        style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
                     Icon(Icons.chevron_right_rounded, color: context.muted),
                   ]),
                 ),
@@ -925,7 +924,10 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                     // Keyed: the Clear button appears in front of it once words are heard; without the
                     // key the mic was rebuilt there and stopped listening after the first word.
                     MicButton(key: const ValueKey('mic'), controller: _word),
-                    IconButton(tooltip: 'Add to this list', icon: const Icon(Icons.add_circle_outline_rounded), onPressed: _addWord),
+                    IconButton(
+                        tooltip: 'Add to this list',
+                        icon: const Icon(Icons.add_circle_outline_rounded),
+                        onPressed: _addWord),
                   ]),
                 ),
               ),
@@ -939,8 +941,8 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                 Row(children: [
                   _actionButton(Icons.add_rounded, 'Add', f.catchAll ? null : _addPressed, solid: true),
                   const SizedBox(width: 8),
-                  _actionButton(Icons.drive_file_move_outline, 'Move',
-                      terms.isEmpty ? null : () => _startSelect('move')),
+                  _actionButton(
+                      Icons.drive_file_move_outline, 'Move', terms.isEmpty ? null : () => _startSelect('move')),
                   const SizedBox(width: 8),
                   _actionButton(Icons.copy_rounded, 'Copy', terms.isEmpty ? null : () => _startSelect('copy')),
                   const SizedBox(width: 8),
@@ -958,9 +960,7 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                   child: Row(children: [
                     Expanded(
                       child: Text(
-                        _selected.isEmpty
-                            ? 'Select the ingredients to $_mode'
-                            : '${_selected.length} selected',
+                        _selected.isEmpty ? 'Select the ingredients to $_mode' : '${_selected.length} selected',
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -1010,18 +1010,18 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                             onSelected: (on) => setState(() => on ? _selected.add(t) : _selected.remove(t)),
                           )
                         : t == widget.highlight
-                        ? InputChip(
-                            key: _highlightKey,
-                            label: Text(t, style: const TextStyle(fontWeight: FontWeight.w800)),
-                            backgroundColor: context.highlight,
-                            side: BorderSide(color: Color(f.color), width: 2),
-                            onPressed: () => showIngredientInfoSheet(context, term: t, from: f),
-                          )
-                        : InputChip(
-                            label: Text(t),
-                            backgroundColor: Color(f.color).withValues(alpha: 0.1),
-                            onPressed: () => showIngredientInfoSheet(context, term: t, from: f),
-                          ),
+                            ? InputChip(
+                                key: _highlightKey,
+                                label: Text(t, style: const TextStyle(fontWeight: FontWeight.w800)),
+                                backgroundColor: context.highlight,
+                                side: BorderSide(color: Color(f.color), width: 2),
+                                onPressed: () => showIngredientInfoSheet(context, term: t, from: f),
+                              )
+                            : InputChip(
+                                label: Text(t),
+                                backgroundColor: Color(f.color).withValues(alpha: 0.1),
+                                onPressed: () => showIngredientInfoSheet(context, term: t, from: f),
+                              ),
                 ]),
             ],
           ),
@@ -1138,13 +1138,13 @@ Future<void> showIngredientInfoSheet(BuildContext context,
               if (snap.connectionState != ConnectionState.done) {
                 return const Padding(
                   padding: EdgeInsets.symmetric(vertical: 12),
-                  child: Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
+                  child:
+                      Center(child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))),
                 );
               }
               final i = snap.data;
               if (i == null) {
-                return Text('No description found for this ingredient.',
-                    style: TextStyle(color: context.faint));
+                return Text('No description found for this ingredient.', style: TextStyle(color: context.faint));
               }
               return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 if (i.description != null && i.description!.isNotEmpty)
@@ -1162,7 +1162,6 @@ Future<void> showIngredientInfoSheet(BuildContext context,
     ),
   );
 }
-
 
 /// Asks which list(s) to send [terms] to, then moves or copies them.
 /// Move: pick one list. Copy: pick one or more lists. Either can make a new list.
@@ -1193,8 +1192,7 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-              child: Text('Now in ${from.name}. Pick the list to move to.',
-                  style: TextStyle(color: context.muted)),
+              child: Text('Now in ${from.name}. Pick the list to move to.', style: TextStyle(color: context.muted)),
             ),
             Flexible(
               child: ListView(shrinkWrap: true, children: [
@@ -1291,7 +1289,8 @@ Future<bool> moveOrCopyIngredients(BuildContext context,
                 width: double.infinity,
                 child: FilledButton(
                   onPressed: picked.isEmpty ? null : () => Navigator.of(context).pop(picked.toList()),
-                  child: Text(picked.isEmpty ? 'Copy' : 'Copy to ${picked.length} ${picked.length == 1 ? 'list' : 'lists'}'),
+                  child: Text(
+                      picked.isEmpty ? 'Copy' : 'Copy to ${picked.length} ${picked.length == 1 ? 'list' : 'lists'}'),
                 ),
               ),
             ),
@@ -1504,8 +1503,7 @@ Future<void> showImportListDialog(BuildContext context) async {
           // bold letters as a typed code, so the box looked already filled in.
           decoration: InputDecoration(
             hintText: 'Enter the list code',
-            hintStyle: TextStyle(
-                fontSize: 16, letterSpacing: 0, fontWeight: FontWeight.w400, color: context.faint),
+            hintStyle: TextStyle(fontSize: 16, letterSpacing: 0, fontWeight: FontWeight.w400, color: context.faint),
             counterText: '',
           ),
           onSubmitted: (v) => Navigator.of(context).pop(v),
@@ -1548,8 +1546,8 @@ Future<void> importSharedList(BuildContext context, String code) async {
   }
   if (!context.mounted) return;
   if (lists.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(error == null ? 'No list found for code $code.' : 'Could not load the list: $error')));
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error == null ? 'No list found for code $code.' : 'Could not load the list: $error')));
     return;
   }
   if (lists.length == 1) {
@@ -1623,8 +1621,7 @@ Future<void> _confirmAddList(BuildContext context, IngredientFilter list, String
             if (list.terms.length > 40) Text('+${list.terms.length - 40} more'),
           ]),
           const SizedBox(height: 10),
-          Text('It becomes your own list: change it any way you like.',
-              style: TextStyle(color: context.muted)),
+          Text('It becomes your own list: change it any way you like.', style: TextStyle(color: context.muted)),
         ]),
       ),
       actions: [
@@ -1649,7 +1646,10 @@ class ListTemplatesScreen extends StatelessWidget {
 
   Future<void> _addAllAllergies(BuildContext context) async {
     var lists = AppState.I.filters;
-    final missing = [for (final t in ListTemplates.inGroup(ListTemplates.allergies)) if (!t.addedIn(lists)) t];
+    final missing = [
+      for (final t in ListTemplates.inGroup(ListTemplates.allergies))
+        if (!t.addedIn(lists)) t
+    ];
     if (missing.isEmpty) return;
     final ok = await _confirm(context, 'Add ${missing.length} allergy lists?',
         '${missing.map((t) => t.name).join(', ')}.\n\nThey become your own lists: change or remove any of them.');
@@ -1783,10 +1783,10 @@ Future<bool> deleteIngredientList(BuildContext context, IngredientFilter f) asyn
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
         content: Text([
-          '"${f.name}" deleted.',
-          if (toUnlisted > 0) '$toUnlisted ${toUnlisted == 1 ? 'ingredient' : 'ingredients'} moved to Unlisted.',
-          if (gone > 0) '$gone ${gone == 1 ? 'ingredient' : 'ingredients'} you added permanently deleted.',
-        ].join(' '))));
+      '"${f.name}" deleted.',
+      if (toUnlisted > 0) '$toUnlisted ${toUnlisted == 1 ? 'ingredient' : 'ingredients'} moved to Unlisted.',
+      if (gone > 0) '$gone ${gone == 1 ? 'ingredient' : 'ingredients'} you added permanently deleted.',
+    ].join(' '))));
   return true;
 }
 
@@ -1803,33 +1803,6 @@ Future<bool> _confirm(BuildContext context, String title, String text) async =>
       ),
     ) ??
     false;
-
-/// A small icon button with its label under it (My Ingredient Rules bottom bar).
-class _LabeledAction extends StatelessWidget {
-  final String tooltip;
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-  const _LabeledAction(
-      {required this.tooltip, required this.icon, required this.label, required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) => Tooltip(
-        message: tooltip,
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onPressed,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 22),
-              const SizedBox(height: 2),
-              Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-            ]),
-          ),
-        ),
-      );
-}
 
 /// Concern-level colours, the same as the additive rows on a product.
 Color _riskColor(Risk r) => switch (r) {
