@@ -25,6 +25,27 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   bool _hide = true;
   String? _error;
+  /// Sign-in failed because the email isn't confirmed: offer to resend the link.
+  bool _needsConfirm = false;
+
+  /// Resend confirmation / Forgot password: needs the email typed above.
+  Future<void> _emailAction(Future<String?> Function(String) send, String sent) async {
+    final mail = _email.text.trim();
+    if (!mail.contains('@') || !mail.contains('.')) {
+      setState(() => _error = 'Type your email above first.');
+      return;
+    }
+    setState(() => _busy = true);
+    final err = await send(mail);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = err;
+    });
+    if (err == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$sent $mail.')));
+    }
+  }
 
   @override
   void dispose() {
@@ -41,6 +62,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() {
       _busy = true;
       _error = null;
+      _needsConfirm = false;
     });
     final s = AppState.I;
     final err = _signUp
@@ -59,6 +81,21 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
       setState(() => _signUp = false);
+      return;
+    }
+    if (err == 'EMAIL_TAKEN') {
+      setState(() {
+        _signUp = false;
+        _error = 'There is already an account with ${_email.text.trim()}. Sign in instead '
+            '(or use Continue with Google if you made it with Google). Forgot the password? '
+            'Tap Forgot password? below.';
+      });
+      return;
+    }
+    if (err == 'EMAIL_NOT_CONFIRMED') {
+      setState(() => _error = 'This email isn\'t confirmed yet. Open the link we emailed you, '
+          'then sign in. No email? Tap Send the link again below.');
+      _needsConfirm = true;
       return;
     }
     if (err != null) {
@@ -122,6 +159,22 @@ class _LoginScreenState extends State<LoginScreen> {
                 const SizedBox(height: 14),
                 Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
               ],
+              if (!_signUp)
+                Wrap(alignment: WrapAlignment.end, children: [
+                  if (_needsConfirm)
+                    TextButton(
+                      onPressed: _busy
+                          ? null
+                          : () => _emailAction(AppState.I.resendConfirmation, 'Confirmation link sent to'),
+                      child: const Text('Send the link again'),
+                    ),
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => _emailAction(AppState.I.sendPasswordReset, 'Password reset link sent to'),
+                    child: const Text('Forgot password?'),
+                  ),
+                ]),
               const SizedBox(height: 24),
               FilledButton(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
@@ -165,4 +218,60 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
+}
+
+/// Forgot password, step 2 (the emailed link reopened the app): type the new password.
+Future<void> showNewPasswordDialog(BuildContext context) async {
+  final pass = TextEditingController();
+  String? error;
+  var busy = false;
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, set) => AlertDialog(
+        title: const Text('Set a New Password'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: pass,
+            obscureText: true,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'New password', helperText: 'At least 6 characters'),
+          ),
+          if (error != null) ...[
+            const SizedBox(height: 8),
+            Text(error!, style: TextStyle(color: Theme.of(ctx).colorScheme.error)),
+          ],
+        ]),
+        actions: [
+          TextButton(onPressed: busy ? null : () => Navigator.pop(ctx), child: const Text('Later')),
+          FilledButton(
+            onPressed: busy
+                ? null
+                : () async {
+                    if (pass.text.length < 6) {
+                      set(() => error = 'At least 6 characters');
+                      return;
+                    }
+                    set(() => busy = true);
+                    final err = await AppState.I.setPassword(pass.text);
+                    if (!ctx.mounted) return;
+                    if (err != null) {
+                      set(() {
+                        busy = false;
+                        error = err;
+                      });
+                      return;
+                    }
+                    Navigator.pop(ctx);
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text('Password saved. Use it with your email next time you sign in.')));
+                  },
+            child: const Text('Save password'),
+          ),
+        ],
+      ),
+    ),
+  );
+  pass.dispose();
 }

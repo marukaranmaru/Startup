@@ -70,7 +70,9 @@ class _FiltersScreenState extends State<FiltersScreen> {
                     _setQuery('');
                   },
                 ),
-              MicButton(controller: _search, onChanged: _setQuery),
+              // Keyed: the Clear button appears in front of it once words are heard; without the
+                    // key the mic was rebuilt there and stopped listening after the first word.
+                    MicButton(key: const ValueKey('mic'), controller: _search, onChanged: _setQuery),
             ]),
           ),
         ),
@@ -401,7 +403,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
               Text(
                 AppState.I.additiveLevels.isEmpty
                     ? "Additives use the app's concern levels: No, Limited, Moderate or High concern. "
-                        'Tap an additive on any product to set your own level.'
+                        'Tap an additive on any product to see what it is.'
                     : "Your own levels win over the app's. Tap the x to go back to the app's level.",
                 style: TextStyle(color: context.muted),
               ),
@@ -906,7 +908,9 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
                   suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
                     if (_word.text.isNotEmpty)
                       IconButton(tooltip: 'Clear', icon: const Icon(Icons.close_rounded), onPressed: _word.clear),
-                    MicButton(controller: _word),
+                    // Keyed: the Clear button appears in front of it once words are heard; without the
+                    // key the mic was rebuilt there and stopped listening after the first word.
+                    MicButton(key: const ValueKey('mic'), controller: _word),
                     IconButton(tooltip: 'Add to this list', icon: const Icon(Icons.add_circle_outline_rounded), onPressed: _addWord),
                   ]),
                 ),
@@ -1013,10 +1017,12 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
   }
 }
 
-/// Lets the user pick their own concern level for one additive.
+/// Tap on an additive in a product: a view-only description of it, with the
+/// four concern levels shown for reference. The current level is marked, but
+/// the radio buttons are disabled (greyed): nothing can be changed here.
 Future<void> showAdditiveLevelSheet(BuildContext context, AdditiveInfo a) async {
   final appLevel = a.defaultRisk ?? a.risk;
-  final picked = await showModalBottomSheet<String>(
+  await showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
     builder: (context) => SafeArea(
@@ -1028,8 +1034,10 @@ Future<void> showAdditiveLevelSheet(BuildContext context, AdditiveInfo a) async 
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
           child: Text(
-            'The app rates it ${appLevel.label.toLowerCase()}. How concerning is it for you? '
-            'Your choice is used on every product and in your score.',
+            a.risk == appLevel
+                ? 'Concern level: ${a.risk.label.toLowerCase()}.'
+                : 'Concern level: ${a.risk.label.toLowerCase()} (your level; '
+                    'the app rates it ${appLevel.label.toLowerCase()}).',
             style: TextStyle(color: context.muted),
           ),
         ),
@@ -1039,14 +1047,11 @@ Future<void> showAdditiveLevelSheet(BuildContext context, AdditiveInfo a) async 
             groupValue: a.risk.name,
             title: Text(r.label + (r == appLevel ? ' (app level)' : '')),
             subtitle: Text(r.meaning),
-            onChanged: (v) => Navigator.of(context).pop(v),
+            onChanged: null, // view only
           ),
       ]),
     ),
   );
-  if (picked == null) return;
-  final r = RiskText.parse(picked)!;
-  await AppState.I.setAdditiveLevel(a.key, r == appLevel ? null : r);
 }
 
 /// Tap on an ingredient in a product: what it is.

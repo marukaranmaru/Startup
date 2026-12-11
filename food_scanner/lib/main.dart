@@ -23,6 +23,15 @@ Future<void> main() async {
   // After Google sign-in the browser sends the user back here: go to Home.
   AppState.I.onExternalSignIn = () => navigatorKey.currentState?.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const HomeScreen()), (_) => false);
+  // After Forgot password the emailed link reopens the app: Home, then ask for the new password.
+  AppState.I.onPasswordRecovery = () {
+    navigatorKey.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const HomeScreen()), (_) => false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = navigatorKey.currentContext;
+      if (ctx != null) showNewPasswordDialog(ctx);
+    });
+  };
   runApp(const FoodScannerApp());
 }
 

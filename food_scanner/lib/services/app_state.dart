@@ -161,10 +161,33 @@ class AppState extends ChangeNotifier {
   /// so the UI can go to Home. Set by main.dart.
   void Function()? onExternalSignIn;
 
+  /// Called when a Forgot password link reopens the app, so the UI can ask for
+  /// the new password. Set by main.dart.
+  void Function()? onPasswordRecovery;
+
+  /// Sets a new password for the signed-in user. Null when done, else a message.
+  Future<String?> setPassword(String password) async {
+    try {
+      await _db.auth.updateUser(UserAttributes(password: password));
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    } catch (e) {
+      return 'Could not change the password: $e';
+    }
+  }
+
   void _listenForAuth() {
     if (_authSub != null || !AppConfig.hasSupabase) return;
     _authSub = _db.auth.onAuthStateChange.listen((data) async {
       final user = data.session?.user;
+      // Forgot password: the emailed link reopens the app signed in for a reset.
+      if (data.event == AuthChangeEvent.passwordRecovery && user != null) {
+        await _loadUser(user);
+        await _setGuestMode(false);
+        onPasswordRecovery?.call();
+        return;
+      }
       if (data.event != AuthChangeEvent.signedIn || user == null || !_googlePending) return;
       _googlePending = false;
       await _loadUser(user);
@@ -329,7 +352,7 @@ class AppState extends ChangeNotifier {
       await _mergeGuestHistory();
       return null;
     } on AuthException catch (e) {
-      return e.message;
+      return signInMessage(e);
     } catch (e) {
       return 'Sign-in failed: $e';
     }
@@ -351,6 +374,10 @@ class AppState extends ChangeNotifier {
         password: password,
         data: {'full_name': name, 'first_name': first, 'last_name': last, 'phone': phoneNumber},
       );
+      // Supabase doesn't say an email is taken: it returns a user with no
+      // identities and no session (and makes no password). Say so, instead of
+      // "check your email" followed by a sign-in that can't work.
+      if (res.session == null && (res.user?.identities?.isEmpty ?? false)) return 'EMAIL_TAKEN';
       if (res.session == null) return 'CHECK_EMAIL';
       await _loadUser(res.user!);
       await saveContact(first, last, phoneNumber);
@@ -362,6 +389,46 @@ class AppState extends ChangeNotifier {
       return e.message;
     } catch (e) {
       return 'Sign-up failed: $e';
+    }
+  }
+
+  /// Plain-English sign-in errors (Supabase's own wording is short and vague).
+  static String signInMessage(AuthException e) {
+    final m = e.message.toLowerCase();
+    if (e.code == 'email_not_confirmed' || m.contains('not confirmed')) {
+      return 'EMAIL_NOT_CONFIRMED';
+    }
+    if (e.code == 'invalid_credentials' || m.contains('invalid login')) {
+      return 'Wrong email or password. If you made this account with Google, use '
+          'Continue with Google, or tap Forgot password? to set a password.';
+    }
+    return e.message;
+  }
+
+  /// Sends the sign-up confirmation email again. Null when sent, else a message.
+  Future<String?> resendConfirmation(String mail) async {
+    if (!AppConfig.hasSupabase || AppConfig.demo) return null;
+    try {
+      await _db.auth.resend(type: OtpType.signup, email: mail);
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    } catch (e) {
+      return 'Could not send the email: $e';
+    }
+  }
+
+  /// Emails a password reset link (also sets a first password on an account
+  /// made with Google). Null when sent, else a message.
+  Future<String?> sendPasswordReset(String mail) async {
+    if (!AppConfig.hasSupabase || AppConfig.demo) return null;
+    try {
+      await _db.auth.resetPasswordForEmail(mail, redirectTo: googleRedirect);
+      return null;
+    } on AuthException catch (e) {
+      return e.message;
+    } catch (e) {
+      return 'Could not send the email: $e';
     }
   }
 
