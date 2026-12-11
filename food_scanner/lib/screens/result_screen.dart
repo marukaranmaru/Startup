@@ -19,6 +19,8 @@ import '../widgets/score_badge.dart';
 import 'filters_screen.dart';
 import 'label_camera_screen.dart';
 import '../theme.dart';
+import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../widgets/raw_text_card.dart';
 import '../services/bug_report.dart';
 
@@ -72,6 +74,13 @@ class _ResultScreenState extends State<ResultScreen> {
   bool _notFound = false;
   String? _error;
   bool _readingPhoto = false;
+  /// Ingredients photo taken on this page (product with no ingredient list): shown in
+  /// the Ingredients card with the text read, to check and then use (no pop-up).
+  String? _photoPath;
+  String _photoRaw = '';
+  String _photoContains = '';
+  bool _photoReview = false;
+  final _photoText = TextEditingController();
   PriceEstimate? _price;
   bool _priceLoading = true;
   KrogerPrice? _kroger;
@@ -106,6 +115,7 @@ class _ResultScreenState extends State<ResultScreen> {
     _sheetTick.dispose();
     _saveName(disposing: true); // a name typed but not confirmed is still saved
     _nameFocus.dispose();
+    _photoText.dispose();
     _nameCtl.dispose();
     super.dispose();
   }
@@ -138,6 +148,102 @@ class _ResultScreenState extends State<ResultScreen> {
             raw: {...p.raw, 'product_name': name},
           ));
     }
+  }
+
+  /// The ingredients photo the user took and the text read from it, inside the
+  /// Ingredients card. While checking: the text can be fixed, then **Use these
+  /// ingredients** (or **Retake**). After that the photo stays, with the raw text.
+  Widget _photoIngredients() {
+    final t = Theme.of(context).textTheme;
+    final path = _photoPath!;
+    final photo = GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(backgroundColor: Colors.black, title: const Text('Ingredients Photo')),
+          body: InteractiveViewer(maxScale: 5, child: Center(child: labelPhoto(path, BoxFit.contain))),
+        ),
+      )),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          height: _photoReview ? 200 : 140,
+          color: Colors.black,
+          child: Stack(fit: StackFit.expand, children: [
+            labelPhoto(path, BoxFit.contain),
+            Positioned(
+              right: 8,
+              bottom: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(20)),
+                child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.zoom_in_rounded, color: Colors.white, size: 15),
+                  SizedBox(width: 4),
+                  Text('Tap to zoom', style: TextStyle(color: Colors.white, fontSize: 11.5)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+    if (!_photoReview) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('From your photo', style: t.labelLarge!.copyWith(color: context.muted)),
+          const SizedBox(height: 6),
+          photo,
+          RawIngredientTextCard(text: _photoRaw, maxHeight: 180),
+          const SizedBox(height: 6),
+        ]),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text('Your photo', style: t.labelLarge!.copyWith(color: context.muted)),
+      const SizedBox(height: 6),
+      photo,
+      const SizedBox(height: 14),
+      Text('Ingredients read', style: t.titleSmall!.copyWith(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 6),
+      TextField(
+        controller: _photoText,
+        minLines: 3,
+        maxLines: 10,
+        style: const TextStyle(fontSize: 14, height: 1.4),
+        decoration: InputDecoration(
+          hintText: 'No ingredients could be read. Type them or retake the photo.',
+          helperText: _photoContains.isEmpty ? 'Fix any mistakes.' : 'Fix any mistakes. Contains: $_photoContains',
+          helperMaxLines: 2,
+        ),
+      ),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(
+          child: OutlinedButton.icon(
+            onPressed: _readingPhoto ? null : _ingredientsFromPhoto,
+            icon: const Icon(Icons.replay_rounded),
+            label: const Text('Retake'),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: ListenableBuilder(
+            listenable: _photoText,
+            builder: (_, __) => FilledButton.icon(
+              onPressed: _photoText.text.trim().isEmpty ? null : _usePhotoIngredients,
+              icon: const Icon(Icons.check_rounded),
+              label: const Text('Use these'),
+            ),
+          ),
+        ),
+      ]),
+      const SizedBox(height: 4),
+      RawIngredientTextCard(text: _photoRaw, maxHeight: 180),
+      const SizedBox(height: 8),
+    ]);
   }
 
   /// The product name, typed straight into the header card (photo flow): no pop-up.
@@ -252,30 +358,24 @@ class _ResultScreenState extends State<ResultScreen> {
       return;
     }
     if (!mounted) return;
-    setState(() => _readingPhoto = false);
-    final ctrl = TextEditingController(text: LabelReader.extractIngredients(raw));
-    final contains = LabelReader.extractContains(raw);
-    final text = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Ingredients Read'),
-        content: TextField(
-          controller: ctrl,
-          minLines: 4,
-          maxLines: 10,
-          decoration: InputDecoration(
-            helperText: contains.isEmpty ? 'Fix any mistakes.' : 'Fix any mistakes. Contains: $contains',
-            helperMaxLines: 2,
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Use')),
-        ],
-      ),
-    );
-    ctrl.dispose();
-    if (text == null || text.isEmpty || !mounted) return;
+    // The text read goes into the Ingredients card (with the photo) to check, no pop-up.
+    _photoText.text = LabelReader.extractIngredients(raw);
+    setState(() {
+      _readingPhoto = false;
+      _photoPath = path;
+      _photoRaw = raw;
+      _photoContains = LabelReader.extractContains(raw);
+      _photoReview = true;
+    });
+  }
+
+  /// "Use these ingredients" in the Ingredients card: rescore with the checked text.
+  void _usePhotoIngredients() {
+    final p = _product;
+    final text = _photoText.text.trim();
+    if (p == null || text.isEmpty) return;
+    final contains = _photoContains;
+    FocusScope.of(context).unfocus();
     final withContains = contains.isEmpty ? text : '$text. Contains: $contains';
     final raw2 = <String, dynamic>{
       ...p.raw,
@@ -290,6 +390,7 @@ class _ResultScreenState extends State<ResultScreen> {
     };
     final updated = Product.fromOff(raw2);
     setState(() {
+      _photoReview = false;
       _product = updated;
       _score = scoreProduct(updated, prefs: AppState.I.prefs, additiveLevels: AppState.I.additiveLevels);
     });
@@ -928,7 +1029,7 @@ class _ResultScreenState extends State<ResultScreen> {
             ]);
           });
     final Widget ingredientsTile = _Section(title: 'Ingredients', children: [
-          if (p.ingredientList.isEmpty) ...[
+          if (p.ingredientList.isEmpty && _photoPath == null) ...[
             Text('No ingredient list for this product yet.', style: TextStyle(color: context.muted)),
             if (!widget.fromPhoto && Ocr.available) ...[
               const SizedBox(height: 8),
@@ -937,10 +1038,11 @@ class _ResultScreenState extends State<ResultScreen> {
                 icon: _readingPhoto
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.photo_camera_outlined),
-                label: const Text('Take a picture of the ingredients'),
+                label: const Text('Take a picture of the Ingredients'),
               ),
             ],
           ],
+          if (_photoPath != null) _photoIngredients(),
           if (p.listItems.isNotEmpty)
             ListenableBuilder(
               listenable: AppState.I,
@@ -1519,3 +1621,10 @@ class GroupedIngredients extends StatelessWidget {
     ]);
   }
 }
+
+/// A photo taken on the phone (file path), or a placeholder on the web.
+Widget labelPhoto(String path, BoxFit fit) => kIsWeb
+    ? const Center(child: Icon(Icons.image_outlined, color: Colors.white54, size: 40))
+    : Image.file(File(path.replaceFirst('file://', '')),
+        fit: fit,
+        errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white54)));
