@@ -295,6 +295,8 @@ The Home floating button for the no-barcode photo flow is labelled **Ingredient*
 
 **Home greeting avatar (Dec 2026):** next to *Hi <first name>* a jolly round avatar: warm yellow-to-orange circle with the user's initial (a 😊 for guests), a small fruit badge that changes every day (🥑 🍎 🥕 🍓 🥦 🍌 🍉 🍇 🍊 🍒), and a 👋 that waves three times when Home opens. Tap the avatar to open Profile (signed-in users). `_JollyAvatar` / `_WavingHand` in `lib/screens/home_screen.dart`.
 
+**Scan line:** only in Barcode mode (red line moving up and down in the frame); the Ingredient camera's box has no line (Dec 2026).
+
 **Camera page title:** the barcode / ingredient camera's top bar says **Scan Food** (was *Scan*; the list-code scanner keeps *Scan List*).
 
 **Contains section (product page, Dec 2026, for testing):** under **Ingredients** there is now a **Contains (N)** section for the label's *Contains:* statement (allergens), sorted into the user's ingredient rule lists exactly like the ingredients (same coloured groups; items on no list under Unlisted). The text comes from `Product.containsText`: the statement read from the photo (`allergens_from_label`), else the product data's allergen tags (e.g. Eggs, Milk). `Product.containsList` splits it at commas and at *and* / *&* ("eggs, milk and soy" is Eggs, Milk, Soy). The Ingredients section now shows only the ingredients (the allergens moved to Contains; Alert banners still check both). A **Raw Contains Text** card at the bottom (next to Raw Ingredient Text) shows the statement exactly as read or as the data has it (`RawIngredientTextCard` now takes a `title`). Test: *the Contains section lists each allergen*.

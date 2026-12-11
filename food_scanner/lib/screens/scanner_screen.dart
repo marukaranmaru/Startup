@@ -283,8 +283,8 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
     if (toIngredients != _photoMode) setState(() => _photoMode = toIngredients);
   }
 
-  /// A scanning line moving up and down inside the frame: red laser for barcodes,
-  /// brand green for the ingredients box.
+  /// A red scanning line moving up and down inside the barcode frame
+  /// (not shown in Ingredient mode).
   Widget _scanLine(Size frame) => AnimatedBuilder(
         animation: _anim,
         builder: (context, _) {
@@ -402,7 +402,10 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
                 ),
                 child: _checking != null
                     ? const Center(child: CircularProgressIndicator(color: Colors.white))
-                    : _scanLine(frame),
+                    // Scan line only for barcodes; the ingredients box stays clear.
+                    : _photoMode
+                        ? null
+                        : _scanLine(frame),
               ),
             ),
             // What to do, at the top.
