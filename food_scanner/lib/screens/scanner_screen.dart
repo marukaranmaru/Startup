@@ -283,33 +283,64 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
     if (toIngredients != _photoMode) setState(() => _photoMode = toIngredients);
   }
 
-  /// A red scanning line moving up and down inside the barcode frame
-  /// (not shown in Ingredient mode).
-  Widget _scanLine(Size frame) => AnimatedBuilder(
-        animation: _anim,
-        builder: (context, _) {
-          final t = Curves.easeInOut.transform(_anim.value);
-          return Stack(children: [
-            Positioned(
-              left: 12,
-              right: 12,
-              top: 10 + t * (frame.height - 26),
-              child: Container(
-                height: 2.5,
-                decoration: BoxDecoration(
-                  color: _photoMode ? const Color(0xFF5BE38B) : const Color(0xFFFF3B30),
-                  borderRadius: BorderRadius.circular(2),
-                  boxShadow: [
-                    BoxShadow(
-                        color: (_photoMode ? const Color(0xFF5BE38B) : const Color(0xFFFF3B30)).withValues(alpha: 0.7),
-                        blurRadius: 8,
-                        spreadRadius: 1)
-                  ],
+  /// The barcode frame's scanning beam (Dec 2026 look): a laser line that fades out
+  /// at both ends (bright in the middle) with a soft glow, and a light trail
+  /// behind it that fades away, so it reads as sweeping down and back up.
+  /// Brand greens; not shown in Ingredient mode.
+  static const _beam = Color(0xFF5BE38B);
+  static const _beamCore = Color(0xFFB9F6CA);
+
+  Widget _scanLine(Size frame) => ClipRRect(
+        borderRadius: BorderRadius.circular(17), // inside the frame's 3 px border
+        child: AnimatedBuilder(
+          animation: _anim,
+          builder: (context, _) {
+            final t = Curves.easeInOut.transform(_anim.value);
+            final down = _anim.status != AnimationStatus.reverse;
+            const trail = 70.0;
+            final y = 6 + t * (frame.height - 18);
+            return Stack(children: [
+              // Fading trail behind the beam (above it going down, below it going up).
+              Positioned(
+                left: 0,
+                right: 0,
+                top: down ? y - trail : y,
+                height: trail,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: down ? Alignment.topCenter : Alignment.bottomCenter,
+                      end: down ? Alignment.bottomCenter : Alignment.topCenter,
+                      colors: [_beam.withValues(alpha: 0), _beam.withValues(alpha: 0.28)],
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ]);
-        },
+              // The beam: bright core fading out at both ends, with a glow.
+              Positioned(
+                left: 8,
+                right: 8,
+                top: y - 1.5,
+                height: 3,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(3),
+                    gradient: LinearGradient(colors: [
+                      _beam.withValues(alpha: 0),
+                      _beam,
+                      _beamCore,
+                      _beam,
+                      _beam.withValues(alpha: 0),
+                    ], stops: const [0, 0.2, 0.5, 0.8, 1]),
+                    boxShadow: [
+                      BoxShadow(color: _beam.withValues(alpha: 0.55), blurRadius: 14, spreadRadius: 1),
+                    ],
+                  ),
+                ),
+              ),
+            ]);
+          },
+        ),
       );
 
   /// Three chevrons between the Barcode and Ingredient buttons, lighting up one
