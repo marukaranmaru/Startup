@@ -228,7 +228,9 @@ class _ScannerScreenState extends State<ScannerScreen> {
       cam = CameraController(back, ResolutionPreset.high, enableAudio: false);
       await cam.initialize();
       try {
-        await cam.setFlashMode(FlashMode.off);
+        // Flash button on: keep the light on for the shot (the barcode reader's
+        // torch goes off when it lets go of the camera).
+        await cam.setFlashMode(_flashOn ? FlashMode.torch : FlashMode.off);
       } catch (_) {}
       // Let auto focus and exposure settle on the label.
       await Future.delayed(const Duration(milliseconds: 400));
@@ -353,7 +355,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     if (_photoMode) ...[
                       Row(children: [
-                        const Expanded(child: SizedBox()),
+                        Expanded(child: Center(child: _flashButton())),
                         _shutter(),
                         Expanded(child: Center(child: _galleryButton())),
                       ]),
@@ -399,6 +401,42 @@ class _ScannerScreenState extends State<ScannerScreen> {
       ),
     ]);
   }
+
+  /// The light is on (the Flash button left of the shutter, or the torch icon).
+  bool get _flashOn => _controller.value.torchState == TorchState.on;
+
+  /// Flash on / off button, left of the shutter in Ingredient mode. Follows the
+  /// camera's real torch state; hidden when the phone has no torch.
+  Widget _flashButton() => ValueListenableBuilder<MobileScannerState>(
+        valueListenable: _controller,
+        builder: (context, state, _) {
+          if (state.torchState == TorchState.unavailable) return const SizedBox(width: 54);
+          final on = state.torchState == TorchState.on;
+          return Semantics(
+            button: true,
+            label: on ? 'Turn the flash off' : 'Turn the flash on',
+            child: GestureDetector(
+              onTap: _taking ? null : () => _controller.toggleTorch(),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: on ? cameraHighlight : Colors.black.withValues(alpha: 0.35),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.8), width: 1.5),
+                  ),
+                  child: Icon(on ? Icons.flash_on_rounded : Icons.flash_off_rounded,
+                      color: on ? Colors.black : Colors.white, size: 26),
+                ),
+                const SizedBox(height: 4),
+                Text(on ? 'Flash on' : 'Flash off',
+                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500)),
+              ]),
+            ),
+          );
+        },
+      );
 
   /// Gallery button next to the shutter: a photo icon with a small + badge.
   Widget _galleryButton() {
