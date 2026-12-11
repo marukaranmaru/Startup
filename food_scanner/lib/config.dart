@@ -19,6 +19,11 @@ class AppConfig {
   static bool get hasSupabase =>
       !demo && supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
+  /// ShopSavvy prices (paid API). Off for now (Dec 2026) so it isn't charged: the
+  /// app never calls the shopsavvy-prices function and the card has no ShopSavvy
+  /// section. Set to true to bring it back.
+  static const shopSavvyEnabled = false;
+
   static const appName = 'Food Scanner';
 
   /// Where Help & Support > Submit a Query emails go (the user's email app opens with it filled in).

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:vibration/vibration.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../config.dart';
 import '../models/product.dart';
 import '../services/additives.dart';
 import '../services/app_state.dart';
@@ -320,7 +321,7 @@ class _ResultScreenState extends State<ResultScreen> {
       // Saved Google Shopping and ShopSavvy results (free); a paid search only on Search.
       if (!widget.fromPhoto) {
         _lookupStores(p);
-        _lookupSavvy(p);
+        if (AppConfig.shopSavvyEnabled) _lookupSavvy(p);
       }
       setState(() => _priceLoading = false);
       final alts = await OffApi.alternatives(p, sc.score).catchError((_) => <(Product, int)>[]);
@@ -633,8 +634,11 @@ class _ResultScreenState extends State<ResultScreen> {
             _priceBody(p),
             const Divider(height: 28),
             _storesBody(p),
-            const Divider(height: 28),
-            _savvyBody(p),
+            // ShopSavvy is switched off for now (AppConfig.shopSavvyEnabled).
+            if (AppConfig.shopSavvyEnabled) ...[
+              const Divider(height: 28),
+              _savvyBody(p),
+            ],
           ]),
         ),
       );

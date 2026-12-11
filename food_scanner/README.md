@@ -369,6 +369,8 @@ The text above the lists is now short: *Products show their ingredients sorted i
 
 ### Prices card: three sections, with ShopSavvy (Dec 2026)
 
+> **ShopSavvy is switched off for now** (it's a paid API). `AppConfig.shopSavvyEnabled = false` in `lib/config.dart`: the app makes **no ShopSavvy calls** and the card shows only sections 1 and 2. To bring it back, set it to `true` and build again. (For a server-side stop as well, remove the `SHOPSAVVY_API_KEY` secret or set `SHOPSAVVY_MONTHLY_LIMIT` to 0.)
+
 The **Prices** card on a product has three sections, split by lines:
 
 1. **Price:** Kroger near you, the Google Shopping / Walmart / Amazon links and **Compare Other Stores** (all stores plus the ZIP code).

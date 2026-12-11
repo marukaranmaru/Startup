@@ -308,6 +308,8 @@ class PriceLookup {
     bool cacheOnly = false,
     bool refresh = false,
   }) async {
+    // Switched off (paid API): no call is made at all.
+    if (!AppConfig.shopSavvyEnabled) return const StorePrices('disabled');
     if (!AppConfig.hasSupabase || AppConfig.demo || barcode.isEmpty) return const StorePrices('not_configured');
     try {
       final res = await Supabase.instance.client.functions.invoke('shopsavvy-prices', body: {
