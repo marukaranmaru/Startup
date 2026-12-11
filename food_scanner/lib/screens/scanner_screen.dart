@@ -40,8 +40,7 @@ class CameraBanner extends StatelessWidget {
                 color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900, height: 1.15, letterSpacing: 0.3)),
         const SizedBox(height: 4),
         Text(hint,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 14)),
+            textAlign: TextAlign.center, style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 14)),
       ]),
     );
   }
@@ -94,6 +93,7 @@ class _DimPainter extends CustomPainter {
 /// [listQr] it only reads QR codes (used by Import list > Scan QR code).
 class ScannerScreen extends StatefulWidget {
   final bool listQr;
+
   /// Open in Ingredient mode (Home's Ingredient button) instead of Barcode mode.
   final bool startWithIngredients;
   const ScannerScreen({super.key, this.listQr = false, this.startWithIngredients = false});
@@ -142,11 +142,14 @@ class _ScannerScreenState extends State<ScannerScreen> {
   );
   bool _done = false;
   bool _taking = false;
+
   /// Barcode being looked up right now.
   String? _checking;
+
   /// Scanned barcode that isn't in our table or Open Food Facts: the ingredients
   /// photo will be saved under it.
   String? _missing;
+
   /// Ingredient mode (right-hand toggle at the bottom): barcodes are ignored
   /// and the shutter is shown, on this same screen. Barcode mode is the left one.
   late bool _photoMode = widget.startWithIngredients;
@@ -239,56 +242,33 @@ class _ScannerScreenState extends State<ScannerScreen> {
     }
   }
 
-  /// Gallery button (bottom left, both modes): use a photo already on the phone.
-  /// Barcode mode reads the barcode (or a shared list's QR code) from the
-  /// picture; Ingredient mode returns it like a shutter photo, so it goes to
-  /// the Your Ingredients page.
+  /// Gallery button (Ingredient mode only, right of the shutter): use a photo of
+  /// the ingredients already on the phone. It goes to the Your Ingredients page,
+  /// the same as a shutter photo.
   Future<void> _fromGallery() async {
-    if (_done || _taking || _checking != null) return;
-    final photoMode = _photoMode && !widget.listQr;
+    if (_done || _taking || _checking != null || !_photoMode) return;
     final XFile? file;
     try {
-      file = await ImagePicker().pickImage(
-          source: ImageSource.gallery,
-          maxWidth: photoMode ? 2400 : null,
-          imageQuality: photoMode ? 92 : null);
+      file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 2400, imageQuality: 92);
     } catch (_) {
       _say('Could not open the gallery.');
       return;
     }
     if (file == null || !mounted || _done) return; // picker closed
-    if (photoMode) {
-      if (!Ocr.available) {
-        _pop(_missing == null ? ScannerScreen.usePhotos : '${ScannerScreen.usePhotos}:$_missing');
-      } else {
-        _pop('${ScannerScreen._photoPrefix}${_missing ?? ''}|${file.path}');
-      }
-      return;
-    }
-    BarcodeCapture? capture;
-    try {
-      capture = await _controller.analyzeImage(file.path);
-    } catch (_) {
-      capture = null;
-    }
-    if (!mounted || _done) return;
-    final codes = [
-      for (final b in capture?.barcodes ?? const <Barcode>[])
-        if ((b.rawValue ?? '').isNotEmpty) b.rawValue!
-    ];
-    if (codes.isEmpty) {
-      _say(widget.listQr
-          ? 'No list QR code found in that picture. Try one where the code is sharp and fills more of the photo.'
-          : 'No barcode found in that picture. Try one where the barcode is sharp and fills more of the photo, '
-              'or tap Ingredient to use a photo of the ingredients.');
-      return;
-    }
-    final v = codes.first;
-    if (widget.listQr || v.toUpperCase().startsWith(SharedLists.qrPrefix)) {
-      _pop(v);
+    if (!Ocr.available) {
+      _pop(_missing == null ? ScannerScreen.usePhotos : '${ScannerScreen.usePhotos}:$_missing');
     } else {
-      _lookUp(v);
+      _pop('${ScannerScreen._photoPrefix}${_missing ?? ''}|${file.path}');
     }
+  }
+
+  /// Swipe right: Ingredient mode. Swipe left: Barcode mode. Ignored while busy
+  /// or when the swipe is too slow to be meant.
+  void _onSwipe(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v.abs() < 300 || _taking || _checking != null || _done) return;
+    final toIngredients = v > 0;
+    if (toIngredients != _photoMode) setState(() => _photoMode = toIngredients);
   }
 
   void _say(String msg) {
@@ -301,9 +281,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
   @override
   Widget build(BuildContext context) {
     final missing = _missing;
-    final frame = widget.listQr
-        ? const Size(240, 240)
-        : (_photoMode ? const Size(320, 300) : const Size(280, 170));
+    final frame = widget.listQr ? const Size(240, 240) : (_photoMode ? const Size(320, 300) : const Size(280, 170));
     final (String? lead, String title, String hint) = widget.listQr
         ? ('Scan the', 'List QR Code', 'Point at the shared list\'s QR code.')
         : _checking != null
@@ -334,57 +312,59 @@ class _ScannerScreenState extends State<ScannerScreen> {
           ),
         ],
       ),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          MobileScanner(controller: _controller, onDetect: _onDetect),
-          // Everything outside the frame is dimmed, so the frame is the focus.
-          CameraDim(frame: frame),
-          // Aiming frame
-          Center(
-            child: Container(
-              width: frame.width,
-              height: frame.height,
-              decoration: BoxDecoration(
-                border: Border.all(color: missing != null ? cameraHighlight : Colors.white, width: 3),
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: _checking != null
-                  ? const Center(child: CircularProgressIndicator(color: Colors.white))
-                  : null,
-            ),
-          ),
-          // What to do, at the top.
-          Positioned(
-            left: 16,
-            right: 16,
-            top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
-            child: CameraBanner(lead: lead, title: title, hint: hint),
-          ),
-          // List QR scan: only the gallery button, centred at the bottom.
-          if (widget.listQr)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 20,
-              child: SafeArea(top: false, child: Center(child: _galleryButton())),
-            ),
-          // Bottom: the shutter (Ingredient mode) centred, then one row of three
-          // same-size round buttons: Gallery | Barcode | Ingredient.
-          if (!widget.listQr)
-            Positioned(
-              left: 24,
-              right: 24,
-              bottom: 20,
-              child: SafeArea(
-                top: false,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  if (_photoMode) ...[_shutter(), const SizedBox(height: 18)],
-                  _modeToggle(missing != null),
-                ]),
+      // Swipe anywhere on the camera to switch mode: right -> Ingredient, left -> Barcode.
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragEnd: widget.listQr ? null : _onSwipe,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            MobileScanner(controller: _controller, onDetect: _onDetect),
+            // Everything outside the frame is dimmed, so the frame is the focus.
+            CameraDim(frame: frame),
+            // Aiming frame
+            Center(
+              child: Container(
+                width: frame.width,
+                height: frame.height,
+                decoration: BoxDecoration(
+                  border: Border.all(color: missing != null ? cameraHighlight : Colors.white, width: 3),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: _checking != null ? const Center(child: CircularProgressIndicator(color: Colors.white)) : null,
               ),
             ),
-        ],
+            // What to do, at the top.
+            Positioned(
+              left: 16,
+              right: 16,
+              top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
+              child: CameraBanner(lead: lead, title: title, hint: hint),
+            ),
+            // Bottom: in Ingredient mode the shutter (centred) with Gallery on its right,
+            // then the Barcode | Ingredient toggle.
+            if (!widget.listQr)
+              Positioned(
+                left: 24,
+                right: 24,
+                bottom: 20,
+                child: SafeArea(
+                  top: false,
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    if (_photoMode) ...[
+                      Row(children: [
+                        const Expanded(child: SizedBox()),
+                        _shutter(),
+                        Expanded(child: Center(child: _galleryButton())),
+                      ]),
+                      const SizedBox(height: 18),
+                    ],
+                    _modeToggle(missing != null),
+                  ]),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -394,9 +374,8 @@ class _ScannerScreenState extends State<ScannerScreen> {
   /// Ingredient gets a yellow ring to show it's the next step.
   Widget _modeToggle(bool notFound) {
     final busy = _taking || _checking != null;
-    // Three equal slots so the buttons line up evenly on every screen width.
+    // Two equal slots so the buttons line up evenly on every screen width.
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Expanded(child: Center(child: _galleryButton())),
       Expanded(
         child: Center(
           child: _ModeButton(
@@ -421,29 +400,47 @@ class _ScannerScreenState extends State<ScannerScreen> {
     ]);
   }
 
-  /// Round gallery button with its label: same size and label style as the
-  /// Barcode / Ingredient buttons, but outlined (it's an action, not a mode).
+  /// Gallery button next to the shutter: a photo icon with a small + badge.
   Widget _galleryButton() {
     final busy = _taking || _checking != null;
-    final label = widget.listQr || !_photoMode ? 'Barcode from a photo' : 'Ingredients from a photo';
     return Semantics(
       button: true,
-      label: label,
+      label: 'Add an ingredients photo from the gallery',
       child: GestureDetector(
         onTap: busy ? null : _fromGallery,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.black.withValues(alpha: 0.35),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.8), width: 1.5),
-            ),
-            child: const Icon(Icons.photo_library_outlined, color: Colors.white, size: 28),
+          SizedBox(
+            width: 54,
+            height: 54,
+            child: Stack(clipBehavior: Clip.none, children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.black.withValues(alpha: 0.35),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.8), width: 1.5),
+                ),
+                child: const Icon(Icons.photo_library_outlined, color: Colors.white, size: 26),
+              ),
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFF1E9E4A),
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: const Icon(Icons.add_rounded, color: Colors.white, size: 14),
+                ),
+              ),
+            ]),
           ),
-          const SizedBox(height: 6),
-          const Text('Gallery', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500)),
+          const SizedBox(height: 4),
+          const Text('Gallery', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500)),
         ]),
       ),
     );
@@ -451,30 +448,30 @@ class _ScannerScreenState extends State<ScannerScreen> {
 
   /// Ingredient mode: the camera button.
   Widget _shutter() => Semantics(
-          button: true,
-          label: 'Take a picture of the ingredients',
-          child: GestureDetector(
-            onTap: _taking ? null : _takeIngredientsPhoto,
+        button: true,
+        label: 'Take a picture of the ingredients',
+        child: GestureDetector(
+          onTap: _taking ? null : _takeIngredientsPhoto,
+          child: Container(
+            width: 78,
+            height: 78,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 5),
+            ),
+            padding: const EdgeInsets.all(5),
             child: Container(
-              width: 78,
-              height: 78,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 5),
-              ),
-              padding: const EdgeInsets.all(5),
-              child: Container(
-                decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
-                child: _taking
-                    ? const Padding(
-                        padding: EdgeInsets.all(18),
-                        child: CircularProgressIndicator(strokeWidth: 3),
-                      )
-                    : null,
-              ),
+              decoration: const BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+              child: _taking
+                  ? const Padding(
+                      padding: EdgeInsets.all(18),
+                      child: CircularProgressIndicator(strokeWidth: 3),
+                    )
+                  : null,
             ),
           ),
-        );
+        ),
+      );
 }
 
 /// One round button of the Barcode | Ingredient toggle, with its label under it.
@@ -516,9 +513,7 @@ class _ModeButton extends StatelessWidget {
           const SizedBox(height: 6),
           Text(label,
               style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 15,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500)),
+                  color: Colors.white, fontSize: 15, fontWeight: selected ? FontWeight.w800 : FontWeight.w500)),
         ]),
       ),
     );
