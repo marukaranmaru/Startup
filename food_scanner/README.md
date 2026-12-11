@@ -342,3 +342,7 @@ Signing in with an account just created could fail with a vague message. The usu
 ### Additive details are view only (Dec 2026)
 
 Tapping an additive on a product opens a sheet with its four concern levels (No, Limited, Moderate, High). The current level is marked, but the **radio buttons are disabled**: it's information only (`showAdditiveLevelSheet` in `lib/screens/filters_screen.dart`). Levels set earlier in My Additive Levels (My Ingredient Rules) still apply and can be removed there with the x.
+
+### Compare Other Stores stays open (fixed Dec 2026)
+
+In the Prices card, **Compare Other Stores** opens a sheet with every store (Google Shopping, Walmart, Amazon, Kroger, Instacart, Target), the Kroger ZIP code and the Google Shopping prices. Tapping a store used to close the sheet before opening the store's page, so coming back to the app showed the product page, not the list. Now the store opens with the sheet left open, and coming back shows the same list (`_comparePrices` in `lib/screens/result_screen.dart`). After changing the ZIP code, the sheet opens again.

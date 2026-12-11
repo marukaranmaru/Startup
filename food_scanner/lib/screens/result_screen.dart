@@ -646,7 +646,9 @@ class _ResultScreenState extends State<ResultScreen> {
                 leading: const Icon(Icons.storefront_outlined),
                 title: Text(l.shop),
                 trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-                onTap: () => Navigator.of(context).pop(l.url),
+                // Opens the store with the sheet left open, so coming back to the
+                // app shows this list again (it used to close the sheet first).
+                onTap: () => _openStore(l.url),
               ),
             const Divider(height: 24),
             Padding(
@@ -657,9 +659,11 @@ class _ResultScreenState extends State<ResultScreen> {
         ),
       ),
     );
-    if (picked == 'zip') return _changeZip(p);
-    if (picked is! Uri) return;
-    await _openStore(picked);
+    if (picked == 'zip') {
+      await _changeZip(p);
+      // Back to the store list after setting the ZIP code.
+      if (mounted) await _comparePrices(p);
+    }
   }
 
   Widget _message(IconData icon, String title, String text,
