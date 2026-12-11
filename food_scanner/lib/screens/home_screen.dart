@@ -208,42 +208,37 @@ class _HomeScreenState extends State<HomeScreen> {
         // Greeting shows the first name with a capital first letter (e.g. "karan" -> "Karan").
         final first = raw.isEmpty ? raw : raw[0].toUpperCase() + raw.substring(1);
         return Scaffold(
-          // Left-side menu (☰): profile, support, report a bug, about, admin, sign out... keeps the top bar short.
-          drawer: _menu(context, s),
+          // Menu (profile, help & support, report a bug, about, admin, sign out) slides
+          // in from the right, opened by the avatar in the top bar (Dec 2026: was ☰ on the left).
+          endDrawer: _menu(context, s),
           appBar: AppBar(
-            // Brand wordmark on the header band: leaf badge, "Food" in white and
-            // "Scanner" in light green, so the app name stands apart from page titles.
-            // Bigger wordmark (Dec 2026): taller bar, narrow menu button, no gap.
+            // Only the Food Scanner wordmark on the left (no ☰), the user's avatar on
+            // the right. Explore / Favourites / History moved to the bottom bar.
             toolbarHeight: 64,
-            leadingWidth: 46,
-            titleSpacing: 0,
+            automaticallyImplyLeading: false,
+            titleSpacing: 16,
             title: const _Wordmark(),
             actions: [
-              // Icon + small label, so it's clear what each one opens (Dec 2026: the
-              // bare list and clock icons weren't clear).
-              _TopAction(
-                tooltip: 'Food Explorer',
-                icon: Icons.ramen_dining_outlined,
-                label: 'Explore',
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FoodsScreen())),
+              Builder(
+                builder: (context) => _MenuAvatar(
+                  initial: s.signedIn && first.isNotEmpty ? first[0] : null,
+                  onTap: () => Scaffold.of(context).openEndDrawer(),
+                ),
               ),
-              _TopAction(
-                tooltip: 'Favourites',
-                icon: Icons.favorite_border_rounded,
-                label: 'Favourites',
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FavoritesScreen())),
-              ),
-              _TopAction(
-                tooltip: 'Scan History',
-                icon: Icons.receipt_long_outlined,
-                label: 'History',
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen())),
-              ),
-              const SizedBox(width: 2),
+              const SizedBox(width: 12),
             ],
           ),
+          // Bottom bar: Explore, Favourites, History (each opens its page).
+          bottomNavigationBar: _BottomBar(items: [
+            (Icons.ramen_dining_outlined, 'Explore',
+                () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FoodsScreen()))),
+            (Icons.favorite_border_rounded, 'Favourites',
+                () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FavoritesScreen()))),
+            (Icons.receipt_long_outlined, 'History',
+                () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen()))),
+          ]),
           body: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 150), // room for the two floating buttons
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 140), // room for the two floating buttons
             children: [
               // Greeting with a jolly avatar (Dec 2026): tap it for Profile.
               Row(children: [
@@ -342,99 +337,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              // The app's main feature: the user's own ingredient rules.
-              // White card with a hairline border and soft shadow, an orange (brand accent)
-              // icon tile, and the lists as colour-dot pills. Same build as the scan card.
-              Container(
-                decoration: BoxDecoration(
-                  color: context.card,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: context.line),
-                  boxShadow: [
-                    BoxShadow(color: Colors.black.withValues(alpha: 0.06), blurRadius: 16, offset: const Offset(0, 6)),
-                  ],
-                ),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FiltersScreen())),
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Row(children: [
-                          Container(
-                            width: 50,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [Color(0xFFF59E0B), Color(0xFFF97316)],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                            child: const Icon(Icons.checklist_rounded, color: Colors.white, size: 28),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text('My Ingredient Rules',
-                                  style: t.titleLarge!.copyWith(fontWeight: FontWeight.w800, height: 1.15)),
-                              const SizedBox(height: 2),
-                              Text(
-                                  '${s.filters.length} list${s.filters.length == 1 ? '' : 's'}'
-                                  ' · ${s.filters.where((f) => f.alerts).length} with alerts',
-                                  style: TextStyle(color: context.faint, fontSize: 13, fontWeight: FontWeight.w600)),
-                            ]),
-                          ),
-                          Container(
-                            width: 34,
-                            height: 34,
-                            decoration: BoxDecoration(
-                              color: brandAccent.withValues(alpha: 0.14),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(Icons.chevron_right_rounded, color: context.amberText),
-                          ),
-                        ]),
-                        const SizedBox(height: 12),
-                        Text('Choose the ingredients you avoid, and we\'ll flag them on every scan.',
-                            style: t.bodyMedium!.copyWith(color: context.muted, height: 1.35)),
-                        const SizedBox(height: 12),
-                        Wrap(spacing: 8, runSpacing: 8, children: [
-                          for (final f in s.filters.take(6))
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: Color(f.color).withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                Container(
-                                    width: 8,
-                                    height: 8,
-                                    decoration: BoxDecoration(color: Color(f.color), shape: BoxShape.circle)),
-                                const SizedBox(width: 6),
-                                Text(f.name,
-                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.strong)),
-                              ]),
-                            ),
-                          if (s.filters.length > 6)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: context.faintest.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text('+${s.filters.length - 6} more',
-                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: context.muted)),
-                            ),
-                        ]),
-                      ]),
-                    ),
-                  ),
-                ),
+              // The app's main feature: the user's own ingredient rules (Dec 2026 redesign).
+              _RulesCard(
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FiltersScreen())),
               ),
               if (s.guest) ...[
                 const SizedBox(height: 16),
@@ -458,19 +363,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   ]),
                 ),
               ],
-              const SizedBox(height: 16),
-              Material(
-                color: context.card,
-                borderRadius: BorderRadius.circular(16),
-                child: ListTile(
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  leading: const Icon(Icons.ramen_dining_outlined, color: Color(0xFF1E9E4A)),
-                  title: const Text('Food Explorer', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Browse every scanned food with its score and category'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FoodsScreen())),
-                ),
-              ),
               const SizedBox(height: 26),
               Row(children: [
                 Text('Recent Scans', style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800)),
@@ -539,30 +431,75 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 /// A top-bar button with a small label under its icon (Home: Explore, History).
-class _TopAction extends StatelessWidget {
-  final String tooltip;
-  final IconData icon;
-  final String label;
+/// Round avatar in Home's top bar (the user's initial, or a person icon for guests)
+/// that opens the menu.
+class _MenuAvatar extends StatelessWidget {
+  final String? initial;
   final VoidCallback onTap;
-  const _TopAction({required this.tooltip, required this.icon, required this.label, required this.onTap});
+  const _MenuAvatar({this.initial, required this.onTap});
 
   @override
   Widget build(BuildContext context) => Tooltip(
-        message: tooltip,
+        message: 'Menu',
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          customBorder: const CircleBorder(),
           onTap: onTap,
-          child: Padding(
-            // Tight sides so the Food Scanner wordmark gets the room (Dec 2026).
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-            child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(icon, size: 24),
-              const SizedBox(height: 1),
-              Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-            ]),
+          child: Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFFD25A), brandAccent],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 2),
+            ),
+            child: initial == null
+                ? const Icon(Icons.person_rounded, color: Colors.white, size: 22)
+                : Text(initial!.toUpperCase(),
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
           ),
         ),
       );
+}
+
+/// Home's bottom bar: equal-width buttons with an icon and a label.
+class _BottomBar extends StatelessWidget {
+  final List<(IconData, String, VoidCallback)> items;
+  const _BottomBar({required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Material(
+      color: context.card,
+      elevation: 8,
+      shadowColor: Colors.black26,
+      child: SafeArea(
+        top: false,
+        child: Container(
+          height: 64,
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: context.line))),
+          child: Row(children: [
+            for (final (icon, label, onTap) in items)
+              Expanded(
+                child: InkWell(
+                  onTap: onTap,
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(icon, color: primary, size: 25),
+                    const SizedBox(height: 3),
+                    Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.strong)),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
 }
 
 /// "Food Scanner" wordmark for Home's header: a small leaf badge, "Food" in white
@@ -682,4 +619,152 @@ class _WavingHandState extends State<_WavingHand> with SingleTickerProviderState
         ),
         child: const Text('👋', style: TextStyle(fontSize: 26)),
       );
+}
+
+/// Home's **My Ingredient Rules** card: warm amber gradient with a big faded
+/// checklist in the corner, the title and a one-line pitch, three stat tiles
+/// (lists, alerting lists, words) and the lists as white pills with their colour
+/// (a bell on Alert lists), then a **Manage rules** call to action.
+class _RulesCard extends StatelessWidget {
+  final VoidCallback onTap;
+  const _RulesCard({required this.onTap});
+
+  static const _warm = LinearGradient(
+    colors: [Color(0xFFFFB547), Color(0xFFF97316)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppState.I;
+    final t = Theme.of(context).textTheme;
+    final lists = s.filters.where((f) => !f.catchAll).toList();
+    final alerting = s.filters.where((f) => f.alerts).length;
+    final words = {for (final f in lists) ...f.terms}.length;
+    Widget stat(String value, String label) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.20),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
+            ),
+            child: Column(children: [
+              Text(value, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+              Text(label,
+                  style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.9), fontSize: 11.5, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: _warm,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [BoxShadow(color: const Color(0xFFF97316).withValues(alpha: 0.30), blurRadius: 16, offset: const Offset(0, 6))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            child: Stack(children: [
+              // Big faded checklist in the corner, for depth.
+              Positioned(
+                right: -18,
+                top: -14,
+                child: Icon(Icons.fact_check_rounded, size: 130, color: Colors.white.withValues(alpha: 0.13)),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Container(
+                      width: 50,
+                      height: 50,
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15)),
+                      child: const Icon(Icons.checklist_rounded, color: Color(0xFFF97316), size: 28),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('My Ingredient Rules',
+                            style: t.titleLarge!.copyWith(color: Colors.white, fontWeight: FontWeight.w800, height: 1.15)),
+                        const SizedBox(height: 2),
+                        Text('We flag what you avoid on every scan',
+                            style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.92), fontSize: 13, fontWeight: FontWeight.w600)),
+                      ]),
+                    ),
+                  ]),
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    stat('${lists.length}', lists.length == 1 ? 'List' : 'Lists'),
+                    const SizedBox(width: 8),
+                    stat('$alerting', 'Alerting'),
+                    const SizedBox(width: 8),
+                    stat('$words', 'Ingredients'),
+                  ]),
+                  const SizedBox(height: 14),
+                  Wrap(spacing: 7, runSpacing: 7, children: [
+                    for (final f in lists.take(5))
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 1))],
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Container(
+                              width: 9,
+                              height: 9,
+                              decoration: BoxDecoration(color: Color(f.color), shape: BoxShape.circle)),
+                          const SizedBox(width: 6),
+                          Text(f.name,
+                              style: const TextStyle(
+                                  fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF3A2A12))),
+                          if (f.alerts) ...[
+                            const SizedBox(width: 4),
+                            const Icon(Icons.notifications_active_rounded, size: 13, color: Color(0xFFE5484D)),
+                          ],
+                        ]),
+                      ),
+                    if (lists.length > 5)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text('+${lists.length - 5} more',
+                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white)),
+                      ),
+                  ]),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      Icon(Icons.tune_rounded, size: 18, color: Color(0xFFF97316)),
+                      SizedBox(width: 8),
+                      Text('Manage My Rules',
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: Color(0xFFC2410C))),
+                      SizedBox(width: 4),
+                      Icon(Icons.arrow_forward_rounded, size: 18, color: Color(0xFFC2410C)),
+                    ]),
+                  ),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
