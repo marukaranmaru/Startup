@@ -65,7 +65,6 @@ class _ResultScreenState extends State<ResultScreen> {
   Product? _product;
   /// Photo flow: the product name typed in the header card.
   final _nameCtl = TextEditingController();
-  final _nameFocus = FocusNode();
   String _savedName = '';
   HealthScore? _score;
   List<(Product, int)> _alts = [];
@@ -113,8 +112,6 @@ class _ResultScreenState extends State<ResultScreen> {
   @override
   void dispose() {
     _sheetTick.dispose();
-    _saveName(disposing: true); // a name typed but not confirmed is still saved
-    _nameFocus.dispose();
     _photoText.dispose();
     _nameCtl.dispose();
     super.dispose();
@@ -122,14 +119,14 @@ class _ResultScreenState extends State<ResultScreen> {
 
   /// Photo flow: the typed name becomes the product's name on this page and is
   /// saved to the submission (once, when it changes). Empty keeps "Photographed product".
-  void _saveName({bool disposing = false}) {
+  void _saveName() {
     final name = _nameCtl.text.trim();
     if (name == _savedName) return;
     _savedName = name;
     final ref = widget.submissionRef;
     if (ref != null) ProductSubmission.setName(ref, widget.submissionSaved ?? Future.value(), name);
     final p = _product;
-    if (p != null && !disposing && mounted) {
+    if (p != null && mounted) {
       setState(() => _product = Product(
             code: p.code,
             name: name.isEmpty ? 'Photographed product' : name,
@@ -246,33 +243,98 @@ class _ResultScreenState extends State<ResultScreen> {
     ]);
   }
 
-  /// The product name, typed straight into the header card (photo flow): no pop-up.
-  Widget _nameField(TextTheme t) => TextField(
-        controller: _nameCtl,
-        focusNode: _nameFocus,
-        textCapitalization: TextCapitalization.words,
-        textInputAction: TextInputAction.done,
-        maxLength: 200,
-        style: t.titleMedium!.copyWith(fontWeight: FontWeight.w800),
-        decoration: InputDecoration(
-          isDense: true,
-          filled: false,
-          counterText: '',
-          hintText: 'Enter product name',
-          hintStyle: t.titleMedium!.copyWith(fontWeight: FontWeight.w700, color: context.faint),
-          helperText: _nameFocus.hasFocus ? null : 'Optional · tap to name it',
-          helperStyle: TextStyle(color: context.faint, fontSize: 11.5),
-          suffixIcon: Icon(Icons.edit_rounded, size: 18, color: context.fainter),
-          suffixIconConstraints: const BoxConstraints(minWidth: 26, minHeight: 20),
-          contentPadding: const EdgeInsets.symmetric(vertical: 4),
-          border: UnderlineInputBorder(borderSide: BorderSide(color: context.line)),
-          enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: context.line)),
-          focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 2)),
+  /// The product name in the header card (photo flow): the full name, or
+  /// *Enter product name* (wraps, never cut off). Tap it to open the name sheet.
+  Widget _nameField(TextTheme t) {
+    final name = _nameCtl.text.trim();
+    final primary = Theme.of(context).colorScheme.primary;
+    return InkWell(
+      borderRadius: BorderRadius.circular(8),
+      onTap: _askName,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text.rich(
+            TextSpan(children: [
+              TextSpan(text: name.isEmpty ? 'Enter product name' : name),
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Icon(Icons.edit_rounded, size: 17, color: name.isEmpty ? primary : context.fainter),
+                ),
+              ),
+            ]),
+            softWrap: true,
+            style: t.titleMedium!.copyWith(
+              fontWeight: FontWeight.w800,
+              color: name.isEmpty ? primary : null,
+            ),
+          ),
+          if (name.isEmpty)
+            Text('Optional · tap to name it', style: TextStyle(color: context.faint, fontSize: 12)),
+        ]),
+      ),
+    );
+  }
+
+  /// Bottom sheet (like Compare Other Stores) asking for the product's name:
+  /// a name box with **Cancel** and **Confirm**. Confirm uses and saves the name.
+  Future<void> _askName() async {
+    final ctl = TextEditingController(text: _nameCtl.text);
+    final name = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              const Text('Product Name', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              const SizedBox(height: 4),
+              Text('Enter the name of this product, as on the package.', style: TextStyle(color: ctx.muted)),
+              const SizedBox(height: 14),
+              TextField(
+                controller: ctl,
+                autofocus: true,
+                maxLength: 200,
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.done,
+                decoration: const InputDecoration(
+                  hintText: 'e.g. Chocolate Chip Granola Bar',
+                  prefixIcon: Icon(Icons.local_offer_outlined),
+                  counterText: '',
+                ),
+                onSubmitted: (v) => Navigator.of(ctx).pop(v.trim()),
+              ),
+              const SizedBox(height: 16),
+              Row(children: [
+                Expanded(
+                  child: OutlinedButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ListenableBuilder(
+                    listenable: ctl,
+                    builder: (_, __) => FilledButton(
+                      onPressed: ctl.text.trim().isEmpty ? null : () => Navigator.of(ctx).pop(ctl.text.trim()),
+                      child: const Text('Confirm'),
+                    ),
+                  ),
+                ),
+              ]),
+            ]),
+          ),
         ),
-        onSubmitted: (_) => _saveName(),
-        onTapOutside: (_) => _nameFocus.unfocus(),
-      );
+      ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => ctl.dispose());
+    if (name == null || name.isEmpty || !mounted) return;
+    _nameCtl.text = name;
+    _saveName();
+  }
 
   /// Store prices across shops. [search] spends one free SerpApi search when nothing is saved;
   /// without it only saved results (free) are shown.
@@ -400,10 +462,6 @@ class _ResultScreenState extends State<ResultScreen> {
   @override
   void initState() {
     super.initState();
-    _nameFocus.addListener(() {
-      if (!_nameFocus.hasFocus) _saveName();
-      if (mounted) setState(() {});
-    });
     _load();
   }
 
