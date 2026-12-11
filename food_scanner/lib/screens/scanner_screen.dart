@@ -126,7 +126,11 @@ class ScannerScreen extends StatefulWidget {
   State<ScannerScreen> createState() => _ScannerScreenState();
 }
 
-class _ScannerScreenState extends State<ScannerScreen> {
+class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProviderStateMixin {
+  /// Drives the moving scan line (barcode / QR) and the swipe-hint arrow.
+  late final AnimationController _anim =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat(reverse: true);
+
   late final _controller = MobileScannerController(
     detectionSpeed: DetectionSpeed.noDuplicates,
     formats: widget.listQr
@@ -156,6 +160,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
 
   @override
   void dispose() {
+    _anim.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -273,6 +278,56 @@ class _ScannerScreenState extends State<ScannerScreen> {
     if (toIngredients != _photoMode) setState(() => _photoMode = toIngredients);
   }
 
+  /// A red laser line moving up and down inside the barcode frame.
+  Widget _scanLine(Size frame) => AnimatedBuilder(
+        animation: _anim,
+        builder: (context, _) {
+          final t = Curves.easeInOut.transform(_anim.value);
+          return Stack(children: [
+            Positioned(
+              left: 12,
+              right: 12,
+              top: 10 + t * (frame.height - 26),
+              child: Container(
+                height: 2.5,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFF3B30),
+                  borderRadius: BorderRadius.circular(2),
+                  boxShadow: [BoxShadow(color: const Color(0xFFFF3B30).withValues(alpha: 0.7), blurRadius: 8, spreadRadius: 1)],
+                ),
+              ),
+            ),
+          ]);
+        },
+      );
+
+  /// Pill with a nudging arrow showing which way to swipe for the other mode.
+  Widget _swipeHint() => AnimatedBuilder(
+        animation: _anim,
+        builder: (context, _) {
+          final dx = (Curves.easeInOut.transform(_anim.value) - 0.5) * 12;
+          final toIngredients = !_photoMode;
+          final arrow = Transform.translate(
+            offset: Offset(toIngredients ? dx : -dx, 0),
+            child: Icon(toIngredients ? Icons.arrow_forward_rounded : Icons.arrow_back_rounded,
+                color: Colors.white, size: 20),
+          );
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (!toIngredients) ...[arrow, const SizedBox(width: 6)],
+              Text(toIngredients ? 'Swipe for Ingredients' : 'Swipe for Barcode',
+                  style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w600)),
+              if (toIngredients) ...[const SizedBox(width: 6), arrow],
+            ]),
+          );
+        },
+      );
+
   void _say(String msg) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -283,7 +338,11 @@ class _ScannerScreenState extends State<ScannerScreen> {
   @override
   Widget build(BuildContext context) {
     final missing = _missing;
-    final frame = widget.listQr ? const Size(240, 240) : (_photoMode ? const Size(320, 300) : const Size(280, 170));
+    final screen = MediaQuery.of(context).size;
+    // Ingredient mode: a big box (90% wide, 42% tall) so a whole ingredients list fits.
+    final frame = widget.listQr
+        ? const Size(240, 240)
+        : (_photoMode ? Size(screen.width * 0.9, screen.height * 0.42) : const Size(280, 170));
     final (String? lead, String title, String hint) = widget.listQr
         ? ('Scan the', 'List QR Code', 'Point at the shared list\'s QR code.')
         : _checking != null
@@ -333,9 +392,19 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   border: Border.all(color: missing != null ? cameraHighlight : Colors.white, width: 3),
                   borderRadius: BorderRadius.circular(20),
                 ),
-                child: _checking != null ? const Center(child: CircularProgressIndicator(color: Colors.white)) : null,
+                child: _checking != null
+                    ? const Center(child: CircularProgressIndicator(color: Colors.white))
+                    : (_photoMode ? null : _scanLine(frame)),
               ),
             ),
+            // Swipe hint under the frame: "Swipe for Ingredients ->" / "<- Swipe for Barcode".
+            if (!widget.listQr && _checking == null && !_taking)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: screen.height / 2 + frame.height / 2 + 14,
+                child: Center(child: _swipeHint()),
+              ),
             // What to do, at the top.
             Positioned(
               left: 16,
@@ -355,9 +424,9 @@ class _ScannerScreenState extends State<ScannerScreen> {
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     if (_photoMode) ...[
                       Row(children: [
-                        Expanded(child: Center(child: _flashButton())),
+                        Expanded(child: Align(alignment: Alignment.centerLeft, child: _flashButton())),
                         _shutter(),
-                        Expanded(child: Center(child: _galleryButton())),
+                        Expanded(child: Align(alignment: Alignment.centerRight, child: _galleryButton())),
                       ]),
                       const SizedBox(height: 18),
                     ],
@@ -410,7 +479,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
   Widget _flashButton() => ValueListenableBuilder<MobileScannerState>(
         valueListenable: _controller,
         builder: (context, state, _) {
-          if (state.torchState == TorchState.unavailable) return const SizedBox(width: 54);
+          if (state.torchState == TorchState.unavailable) return const SizedBox(width: 44);
           final on = state.torchState == TorchState.on;
           return Semantics(
             button: true,
@@ -419,19 +488,19 @@ class _ScannerScreenState extends State<ScannerScreen> {
               onTap: _taking ? null : () => _controller.toggleTorch(),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Container(
-                  width: 54,
-                  height: 54,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: on ? cameraHighlight : Colors.black.withValues(alpha: 0.35),
-                    border: Border.all(color: Colors.white.withValues(alpha: 0.8), width: 1.5),
+                    color: on ? cameraHighlight : Colors.black.withValues(alpha: 0.25),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1),
                   ),
                   child: Icon(on ? Icons.flash_on_rounded : Icons.flash_off_rounded,
-                      color: on ? Colors.black : Colors.white, size: 26),
+                      color: on ? Colors.black : Colors.white, size: 20),
                 ),
                 const SizedBox(height: 4),
                 Text(on ? 'Flash on' : 'Flash off',
-                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500)),
+                    style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
               ]),
             ),
           );
@@ -448,37 +517,37 @@ class _ScannerScreenState extends State<ScannerScreen> {
         onTap: busy ? null : _fromGallery,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           SizedBox(
-            width: 54,
-            height: 54,
+            width: 44,
+            height: 44,
             child: Stack(clipBehavior: Clip.none, children: [
               Container(
-                width: 54,
-                height: 54,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.black.withValues(alpha: 0.35),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.8), width: 1.5),
+                  color: Colors.black.withValues(alpha: 0.25),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.5), width: 1),
                 ),
-                child: const Icon(Icons.photo_library_outlined, color: Colors.white, size: 26),
+                child: const Icon(Icons.photo_library_outlined, color: Colors.white, size: 20),
               ),
               Positioned(
                 right: -2,
                 bottom: -2,
                 child: Container(
-                  width: 20,
-                  height: 20,
+                  width: 16,
+                  height: 16,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: const Color(0xFF1E9E4A),
-                    border: Border.all(color: Colors.white, width: 1.5),
+                    border: Border.all(color: Colors.white, width: 1),
                   ),
-                  child: const Icon(Icons.add_rounded, color: Colors.white, size: 14),
+                  child: const Icon(Icons.add_rounded, color: Colors.white, size: 11),
                 ),
               ),
             ]),
           ),
           const SizedBox(height: 4),
-          const Text('Gallery', style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w500)),
+          const Text('Gallery', style: TextStyle(color: Colors.white70, fontSize: 11.5)),
         ]),
       ),
     );
