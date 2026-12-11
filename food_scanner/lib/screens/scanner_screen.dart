@@ -320,15 +320,16 @@ class _ScannerScreenState extends State<ScannerScreen> {
             top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
             child: CameraBanner(lead: lead, title: title, hint: hint),
           ),
-          // List QR scan: only the gallery button, bottom left.
+          // List QR scan: only the gallery button, centred at the bottom.
           if (widget.listQr)
             Positioned(
-              left: 24,
+              left: 0,
+              right: 0,
               bottom: 20,
-              child: SafeArea(top: false, child: _galleryButton()),
+              child: SafeArea(top: false, child: Center(child: _galleryButton())),
             ),
-          // Bottom: gallery button and the shutter (Ingredient mode) in one row, then the
-          // Barcode | Ingredient toggle.
+          // Bottom: the shutter (Ingredient mode) centred, then one row of three
+          // same-size round buttons: Gallery | Barcode | Ingredient.
           if (!widget.listQr)
             Positioned(
               left: 24,
@@ -337,14 +338,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
               child: SafeArea(
                 top: false,
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  SizedBox(
-                    height: 78,
-                    child: Stack(alignment: Alignment.center, children: [
-                      Align(alignment: Alignment.centerLeft, child: _galleryButton()),
-                      if (_photoMode) _shutter(),
-                    ]),
-                  ),
-                  const SizedBox(height: 20),
+                  if (_photoMode) ...[_shutter(), const SizedBox(height: 18)],
                   _modeToggle(missing != null),
                 ]),
               ),
@@ -359,24 +353,35 @@ class _ScannerScreenState extends State<ScannerScreen> {
   /// Ingredient gets a yellow ring to show it's the next step.
   Widget _modeToggle(bool notFound) {
     final busy = _taking || _checking != null;
-    return Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-      _ModeButton(
-        icon: Icons.qr_code_scanner_rounded,
-        label: 'Barcode',
-        selected: !_photoMode,
-        onTap: busy ? null : () => setState(() => _photoMode = false),
+    // Three equal slots so the buttons line up evenly on every screen width.
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Expanded(child: Center(child: _galleryButton())),
+      Expanded(
+        child: Center(
+          child: _ModeButton(
+            icon: Icons.qr_code_scanner_rounded,
+            label: 'Barcode',
+            selected: !_photoMode,
+            onTap: busy ? null : () => setState(() => _photoMode = false),
+          ),
+        ),
       ),
-      _ModeButton(
-        icon: Icons.document_scanner_outlined,
-        label: 'Ingredient',
-        selected: _photoMode,
-        highlight: notFound && !_photoMode,
-        onTap: busy ? null : () => setState(() => _photoMode = true),
+      Expanded(
+        child: Center(
+          child: _ModeButton(
+            icon: Icons.document_scanner_outlined,
+            label: 'Ingredient',
+            selected: _photoMode,
+            highlight: notFound && !_photoMode,
+            onTap: busy ? null : () => setState(() => _photoMode = true),
+          ),
+        ),
       ),
     ]);
   }
 
-  /// Round gallery button with its label, bottom left on the camera.
+  /// Round gallery button with its label: same size and label style as the
+  /// Barcode / Ingredient buttons, but outlined (it's an action, not a mode).
   Widget _galleryButton() {
     final busy = _taking || _checking != null;
     final label = widget.listQr || !_photoMode ? 'Barcode from a photo' : 'Ingredients from a photo';
@@ -387,17 +392,17 @@ class _ScannerScreenState extends State<ScannerScreen> {
         onTap: busy ? null : _fromGallery,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Container(
-            width: 50,
-            height: 50,
+            width: 64,
+            height: 64,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.black.withValues(alpha: 0.45),
-              border: Border.all(color: Colors.white70, width: 1.5),
+              color: Colors.black.withValues(alpha: 0.35),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.8), width: 1.5),
             ),
-            child: const Icon(Icons.photo_library_outlined, color: Colors.white, size: 24),
+            child: const Icon(Icons.photo_library_outlined, color: Colors.white, size: 28),
           ),
-          const SizedBox(height: 4),
-          const Text('Gallery', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          const Text('Gallery', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500)),
         ]),
       ),
     );
