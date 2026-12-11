@@ -11,6 +11,7 @@ import 'screens/result_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'services/app_state.dart';
 import 'theme.dart';
+import 'widgets/food_pattern.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
 
@@ -53,6 +54,8 @@ class FoodScannerApp extends StatelessWidget {
         darkTheme: _dark,
         themeMode: AppState.I.themeMode,
         home: home,
+        // Page background + faint food pattern behind every page.
+        builder: (context, child) => AppBackground(child: child ?? const SizedBox()),
       ),
     );
   }

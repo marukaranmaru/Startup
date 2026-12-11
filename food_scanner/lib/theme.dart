@@ -34,15 +34,16 @@ class AppTheme {
   static const darkBg = Color(0xFF111413);
   static const darkCard = Color(0xFF1A221E);
   static const darkHeader = Color(0xFF18201D);
+  /// Light mode top bar and Home's bottom bar (same colour, so the two bars match).
+  static const barTint = Color(0xFFF0F3F1);
 
   static ThemeData light() => _build(Brightness.light);
   static ThemeData dark() => _build(Brightness.dark);
 
   static ThemeData _build(Brightness b) {
     final dark = b == Brightness.dark;
-    final bg = dark ? darkBg : lightBg;
     final card = dark ? darkCard : Colors.white;
-    final header = dark ? darkHeader : Colors.white;
+    final header = dark ? darkHeader : barTint;   // top bar and Home's bottom bar share this colour
     final onHeader = dark ? Colors.white : const Color(0xFF1F2A26);
     final primary = dark ? const Color(0xFF6BAF8E) : brandGreen;
     final line = dark ? Colors.white12 : const Color(0xFFE4E7E5);
@@ -56,7 +57,9 @@ class AppTheme {
     final shape14 = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
     final base = ThemeData(useMaterial3: true, brightness: b, colorScheme: scheme);
     return base.copyWith(
-      scaffoldBackgroundColor: bg,
+      // Pages are see-through: AppBackground (lib/widgets/food_pattern.dart) paints `bg`
+      // plus the faint food pattern behind every page.
+      scaffoldBackgroundColor: Colors.transparent,
       cardColor: card,
       textTheme: base.textTheme.copyWith(
         headlineSmall: base.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.2),
