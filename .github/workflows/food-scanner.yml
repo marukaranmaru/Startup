@@ -21,6 +21,18 @@ jobs:
       run:
         working-directory: food_scanner
     steps:
+      # The runner's disk can fill up (Gradle + Flutter + Playwright + cache saves), which
+      # fails the job at the very end with "No space left on device". Remove big preinstalled
+      # tools this build never uses (the Android SDK and Java are kept).
+      - name: Free disk space
+        working-directory: .
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL \
+            /usr/local/share/boost /usr/share/swift /usr/local/share/powershell /usr/local/julia* \
+            /usr/local/lib/node_modules/@angular "$AGENT_TOOLSDIRECTORY/PyPy" || true
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+          df -h /
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -96,6 +108,10 @@ jobs:
         run: flutter build apk --release --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
       # The APK is named food-scanner.apk everywhere it is downloaded.
       - run: cp build/app/outputs/flutter-apk/app-release.apk food-scanner.apk
+      # The APK is copied out; drop Android build intermediates (several GB) to keep disk free
+      # for the web build, screenshots and the cache save at the end of the job.
+      - name: Remove Android build intermediates
+        run: rm -rf build/app build/*/intermediates android/.gradle || true
       - uses: actions/upload-artifact@v4
         with:
           name: food-scanner-apk
