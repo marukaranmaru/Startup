@@ -246,10 +246,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Row(children: [
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text('Scan a Product',
+                          // Opens the camera in Barcode mode; Ingredient is the toggle at the bottom right.
+                          Text('Scan Barcode or Ingredients',
                               style: t.titleLarge!.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
                           const SizedBox(height: 6),
-                          Text('Point your camera at the barcode',
+                          Text('Scan the barcode, or snap a photo of the ingredients',
                               style: t.bodyMedium!.copyWith(color: Colors.white.withValues(alpha: 0.85))),
                         ]),
                       ),
