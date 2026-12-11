@@ -7,23 +7,83 @@ import 'additives.dart';
 class LabelReader {
   // ---------------- Ingredients ----------------
 
-  /// The ingredients part of the text read from the photo: everything after
-  /// "Ingredients:" up to an allergen statement or other label text.
-  /// When the word "ingredients" is not found, the whole text is used.
+  /// The ingredients part of the text read from the photo, and nothing else
+  /// (Dec 2026: other label text was getting parsed as ingredients).
+  ///
+  /// 1. Starts after the "Ingredients:" heading when there is one.
+  /// 2. Stops at the first other part of the label: allergen statement, Nutrition
+  ///    Facts / serving / calories / % Daily Value, net weight, distributor or maker,
+  ///    storage, directions, warnings, websites, phone numbers, barcodes, claims.
+  /// 3. Stops at the end of the list: a full stop followed by a sentence that isn't
+  ///    part of a list (no commas), e.g. "Sugar, salt. Great with milk!".
+  /// 4. Without a heading, only the lines that look like an ingredient list are
+  ///    kept: lines with nutrition amounts, weights, addresses, links or other
+  ///    label text are dropped.
   static String extractIngredients(String raw) {
     var t = raw.replaceAll('\r', '');
     t = t.replaceAll(RegExp(r'-\n'), ''); // word split over two lines
     final start = RegExp(r'ingred[il1]ents?\s*[:;.]?', caseSensitive: false).firstMatch(t);
-    if (start != null) t = t.substring(start.end);
-    final end = RegExp(
-      r'(\bcontains\s*:|\bcontains\s+(milk|wheat|soy|egg|peanut|tree nut|almond|fish|shellfish|sesame)'
-      r'|\bmay contain\b|\ballergen|\ballergy advice\b|\bdistributed by\b|\bmanufactured (by|for|in)\b'
-      r'|\bproduced (by|in)\b|\bnutrition facts\b|\bkeep refrigerated\b|\bstore in\b|\bbest before\b)',
-      caseSensitive: false,
-    ).firstMatch(t);
+    if (start != null) {
+      t = t.substring(start.end);
+    } else {
+      t = t.split('\n').where((l) => !_otherLabelLine(l)).join('\n');
+    }
+    final end = _otherLabelText.firstMatch(t);
     if (end != null) t = t.substring(0, end.start);
     t = t.replaceAll(RegExp(r'\s+'), ' ').trim();
+    t = _endOfList(t);
     return t.replaceAll(RegExp(r'^[\s:;.,]+|[\s;,]+$'), '');
+  }
+
+  /// Where the ingredients end and other label text begins.
+  static final _otherLabelText = RegExp(
+    r'(\bcontains\s*:|\bcontains\s+(milk|wheat|soy|eggs?|peanuts?|tree nuts?|almonds?|fish|shellfish|sesame)\b'
+    r'|\bmay contain\b|\ballergen|\ballergy advice\b|\bfree from\b'
+    r'|\bdistributed (by|for)\b|\bdist\.? by\b|\bmanufactured (by|for|in)\b|\bmfd\.? (by|for)\b'
+    r'|\bproduced (by|in|for)\b|\bpacked (by|in|for)\b|\bmade (by|in)\b|\bproduct of\b|\bimported by\b'
+    r'|\bnutrition facts\b|\bnutrition information\b|\bserving size\b|\bservings per\b|\bamount per serving\b'
+    r'|\bcalories\b|%\s*daily value|\bdaily value\b|\btotal fat\b|\bcholesterol\b'
+    r'|\bnet\.? (wt|weight|contents)\b|\bnet\s+\d'
+    r'|\bkeep refrigerated\b|\brefrigerate after\b|\bstore in\b|\bstore at\b|\bbest (before|by)\b|\buse by\b'
+    r'|\bdirections\b|\bpreparation\b|\bcooking instructions\b|\bwarning\b|\bcaution\b'
+    r'|\bquestions\b|\bcomments\b|\bcall us\b|\bvisit us\b|\bwww\.|https?://|\.com\b'
+    r'|\b1[-\s.]?800\b|\b\d{3}[-.\s]\d{3}[-.\s]\d{4}\b'
+    r'|\bkosher\b|\bcertified\b|\bnon[- ]gmo project\b|\bgluten[- ]free\b|\brecycl)',
+    caseSensitive: false,
+  );
+
+  /// A line that is clearly not part of an ingredient list (used when the photo
+  /// has no "Ingredients:" heading).
+  static bool _otherLabelLine(String line) {
+    final l = line.trim();
+    if (l.isEmpty) return true;
+    if (_otherLabelText.hasMatch(l)) return true;
+    // Nutrition amounts like "Sodium 230mg 10%", "Protein 3g".
+    if (RegExp(r'\d+(\.\d+)?\s*(mg|mcg|g|kcal|kj|%)\b', caseSensitive: false).hasMatch(l) &&
+        !l.contains(',')) {
+      return true;
+    }
+    // Only numbers / codes (barcode, lot, dates).
+    if (!RegExp(r'[a-zA-Z]{3,}').hasMatch(l)) return true;
+    // Address with a US ZIP code.
+    if (RegExp(r'\b[A-Z]{2}\s+\d{5}(-\d{4})?\b').hasMatch(l)) return true;
+    return false;
+  }
+
+  /// Cuts the list at its last full stop when a non-list sentence follows,
+  /// e.g. "sugar, salt. Delicious with milk" -> "sugar, salt". Keeps "Contains 2%
+  /// or less of: ..." and short items ("Salt. Vitamin D3.").
+  static String _endOfList(String t) {
+    final parts = t.split(RegExp(r'\.\s+(?=[A-Z])'));
+    if (parts.length < 2) return t;
+    final kept = <String>[parts.first];
+    for (final p in parts.skip(1)) {
+      final words = p.trim().split(RegExp(r'\s+')).length;
+      final listy = p.contains(',') || p.contains(';') || RegExp(r'\bless than\b|\bor less of\b', caseSensitive: false).hasMatch(p);
+      if (!listy && words > 4) break;
+      kept.add(p);
+    }
+    return kept.join('. ');
   }
 
   /// The allergen statement on the label, e.g. "eggs, milk, wheat" from

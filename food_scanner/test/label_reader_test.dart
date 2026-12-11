@@ -75,4 +75,28 @@ void main() {
     expect(scoreProduct(p, additiveLevels: {'e332': Risk.high}).score,
         lessThan(scoreProduct(p).score));
   });
+
+  test('only the ingredients section is read from a photo', () {
+    // Heading, then nutrition, weight, maker, website and marketing text around it.
+    const withHeading = 'Nutrition Facts\nServing size 2 cookies (28g)\nCalories 140\n'
+        'INGREDIENTS: Whole grain oats, cane sugar, sunflower oil, sea salt. '
+        'Baked fresh for you every day in our ovens.\nNET WT 10 OZ (283g)\n'
+        'Dist. by Good Foods Co., Austin, TX 78701\nwww.goodfoods.com';
+    final a = LabelReader.extractIngredients(withHeading);
+    expect(a, 'Whole grain oats, cane sugar, sunflower oil, sea salt');
+
+    // No heading: only the list lines are kept.
+    const noHeading = 'Total Fat 8g 10%\nSodium 150mg 7%\n'
+        'Water, tomato paste, sugar, vinegar, salt, onion powder\n'
+        'Questions? Call 1-800-555-0100\n0 12345 67890 5';
+    expect(LabelReader.extractIngredients(noHeading),
+        'Water, tomato paste, sugar, vinegar, salt, onion powder');
+
+    // "Contains 2% or less of" stays; the allergen statement doesn't.
+    const twoPercent = 'Ingredients: Corn, vegetable oil. Contains 2% or less of: salt, whey. '
+        'CONTAINS: MILK.';
+    final c = LabelReader.extractIngredients(twoPercent);
+    expect(c, contains('2% or less of: salt, whey'));
+    expect(c, isNot(contains('MILK')));
+  });
 }
