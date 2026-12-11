@@ -108,13 +108,14 @@ class HistoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        decoration: BoxDecoration(color: context.card, borderRadius: BorderRadius.circular(16)),
+        margin: const EdgeInsets.symmetric(vertical: 3),
+        decoration: BoxDecoration(color: context.card, borderRadius: BorderRadius.circular(12), border: Border.all(color: context.line)),
         child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          leading: ProductThumb(url: entry.imageUrl, size: 48),
+          dense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+          leading: ProductThumb(url: entry.imageUrl, size: 40),
           title: Text(entry.productName,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
           subtitle: Text('${entry.brand.isEmpty ? entry.barcode : entry.brand} · ${_ago(entry.scannedAt)}'),
           trailing: ScoreChip(score: entry.score),
           onTap: () => Navigator.of(context)
