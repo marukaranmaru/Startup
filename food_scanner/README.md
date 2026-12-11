@@ -369,6 +369,8 @@ The text above the lists is now short: *Products show their ingredients sorted i
 
 ### Prices card: three sections, with ShopSavvy (Dec 2026)
 
+> **Update (Dec 2026):** the Google Shopping (SerpApi) and ShopSavvy prices are **no longer on the card**. They show only after tapping **Compare Other Stores**, under the store list: *Prices at Other Stores*, then *Prices from ShopSavvy*. Saved results load (free) when the sheet opens, and a paid lookup still happens only on **Search** or refresh. The card itself shows just the Price section (Kroger, store links, Compare Other Stores).
+
 > **ShopSavvy on/off switch:** `AppConfig.shopSavvyEnabled` in `lib/config.dart` (now `true`, switched back on Dec 2026 after a short pause). With `false` the app makes **no ShopSavvy calls** and the card shows only sections 1 and 2. Lookups still cost only when someone taps **Search** or refresh; opening a product reads saved results for free. For a server-side stop, remove the `SHOPSAVVY_API_KEY` secret or set `SHOPSAVVY_MONTHLY_LIMIT` to 0.
 
 The **Prices** card on a product has three sections, split by lines:

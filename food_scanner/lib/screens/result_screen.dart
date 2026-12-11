@@ -317,11 +317,7 @@ class _ResultScreenState extends State<ResultScreen> {
         return;
       }
       _lookupKroger(p);
-      // Saved Google Shopping and ShopSavvy results (free); a paid search only on Search.
-      if (!widget.fromPhoto) {
-        _lookupStores(p);
-        if (AppConfig.shopSavvyEnabled) _lookupSavvy(p);
-      }
+      // Google Shopping and ShopSavvy prices load only when Compare Other Stores is opened.
       setState(() => _priceLoading = false);
       final alts = await OffApi.alternatives(p, sc.score).catchError((_) => <(Product, int)>[]);
       if (mounted) {
@@ -615,17 +611,10 @@ class _ResultScreenState extends State<ResultScreen> {
   Widget _pricesCard(Product p) => Padding(
         padding: const EdgeInsets.only(top: 14),
         child: _Card(
-          // Three sections, split by lines: 1. Price + store links + Compare Other Stores,
-          // 2. Prices at Other Stores (Google Shopping, SerpApi), 3. Prices from ShopSavvy.
+          // Price + store links + Compare Other Stores. Google Shopping (SerpApi) and
+          // ShopSavvy prices are inside Compare Other Stores (Dec 2026).
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _priceBody(p),
-            const Divider(height: 28),
-            _storesBody(p),
-            // ShopSavvy is switched off for now (AppConfig.shopSavvyEnabled).
-            if (AppConfig.shopSavvyEnabled) ...[
-              const Divider(height: 28),
-              _savvyBody(p),
-            ],
           ]),
         ),
       );
@@ -731,7 +720,9 @@ class _ResultScreenState extends State<ResultScreen> {
     final zip = await PriceLookup.zip();
     if (!mounted) return;
     final links = PriceLookup.links(name: p.name, brand: p.brand, barcode: _code(p));
-    if (_stores == null && !_storesLoading) _lookupStores(p); // saved results only (free)
+    // Saved results only (free); a paid lookup happens only on Search / refresh.
+    if (_stores == null && !_storesLoading) _lookupStores(p);
+    if (AppConfig.shopSavvyEnabled && _savvy == null && !_savvyLoading) _lookupSavvy(p);
     final picked = await showModalBottomSheet<Object>(
       context: context,
       showDragHandle: true,
@@ -770,7 +761,16 @@ class _ResultScreenState extends State<ResultScreen> {
             const Divider(height: 24),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-              child: ListenableBuilder(listenable: _sheetTick, builder: (context, _) => _storesBody(p)),
+              child: ListenableBuilder(
+                listenable: _sheetTick,
+                builder: (context, _) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  _storesBody(p),
+                  if (AppConfig.shopSavvyEnabled) ...[
+                    const Divider(height: 28),
+                    _savvyBody(p),
+                  ],
+                ]),
+              ),
             ),
           ]),
         ),
