@@ -243,17 +243,14 @@ class _HomeScreenState extends State<HomeScreen> {
                   onTap: _scan,
                   child: Padding(
                     padding: const EdgeInsets.all(22),
-                    child: Row(children: [
+                    // Title only, centred vertically next to the icon (the subtitle was removed Dec 2026).
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
                       Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          // Opens the camera in Barcode mode; Ingredient is the toggle at the bottom right.
-                          Text('Scan Barcode or Ingredients',
-                              style: t.titleLarge!.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
-                          const SizedBox(height: 6),
-                          Text('Scan the barcode, or snap a photo of the ingredients',
-                              style: t.bodyMedium!.copyWith(color: Colors.white.withValues(alpha: 0.85))),
-                        ]),
+                        // Opens the camera in Barcode mode; Ingredient is the toggle at the bottom right.
+                        child: Text('Scan Barcode or Ingredients',
+                            style: t.titleLarge!.copyWith(color: Colors.white, fontWeight: FontWeight.w800, height: 1.2)),
                       ),
+                      const SizedBox(width: 12),
                       Container(
                         width: 64,
                         height: 64,
