@@ -347,6 +347,36 @@ class _ResultScreenState extends State<ResultScreen> {
       appBar: AppBar(
           title: Text(widget.fromPhoto ? 'From Your Photos' : widget.browse ? 'Food Details' : 'Result'),
           actions: [
+            // Favourite (heart): saves the product to the user's Favourites.
+            if (_product != null && _score != null && !widget.fromPhoto)
+              ListenableBuilder(
+                listenable: AppState.I,
+                builder: (context, _) {
+                  final code = _code(_product!);
+                  final fav = AppState.I.isFavorite(code);
+                  return IconButton(
+                    tooltip: fav ? 'Remove from Favourites' : 'Add to Favourites',
+                    icon: Icon(fav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                        color: fav ? const Color(0xFFE0453A) : null),
+                    onPressed: () async {
+                      final p = _product!;
+                      final now = await AppState.I.toggleFavorite(ScanEntry(
+                        barcode: code,
+                        productName: p.name.isEmpty ? 'Unnamed product' : p.name,
+                        brand: p.brand,
+                        imageUrl: p.imageUrl,
+                        score: _score!.score,
+                        scannedAt: DateTime.now(),
+                      ));
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context)
+                        ..hideCurrentSnackBar()
+                        ..showSnackBar(SnackBar(
+                            content: Text(now ? 'Added to Favourites.' : 'Removed from Favourites.')));
+                    },
+                  );
+                },
+              ),
             ReportBugButton(
               screen: widget.fromPhoto ? 'Product from photos' : 'Product page',
               details: () => {

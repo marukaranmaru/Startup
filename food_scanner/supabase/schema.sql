@@ -1184,3 +1184,22 @@ begin
   return coalesce(n, -1);
 end $$;
 revoke all on function public.api_usage_add(text, int, int) from public, anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Favourites (Dec 2026): products a user saved with the heart on the product page.
+-- One row per user and product; each user sees and changes only their own.
+create table if not exists public.favorites (
+  user_id       uuid not null references auth.users(id) on delete cascade,
+  barcode       text not null,
+  product_name  text,
+  brand         text,
+  image_url     text,
+  score         int,
+  added_at      timestamptz not null default now(),
+  primary key (user_id, barcode)
+);
+create index if not exists favorites_user_time on public.favorites (user_id, added_at desc);
+alter table public.favorites enable row level security;
+drop policy if exists "own favorites" on public.favorites;
+create policy "own favorites" on public.favorites
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);

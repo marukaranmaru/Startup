@@ -52,6 +52,10 @@ class AppState extends ChangeNotifier {
   Set<String> prefs = {};
   List<ScanEntry> history = [];
 
+  /// Favourite products, newest first (scannedAt = when it was added).
+  List<ScanEntry> favorites = [];
+  bool isFavorite(String barcode) => favorites.any((f) => f.barcode == barcode);
+
   /// The user's own ingredient lists (Non-veg, Egg, Dairy, Veg and any they add).
   List<IngredientFilter> filters = IngredientFilters.defaults();
 
@@ -82,6 +86,7 @@ class AppState extends ChangeNotifier {
   // ---- on-phone storage for guests ----
   static const _kGuestMode = 'guest_mode';
   static const _kGuestHistory = 'guest_history';
+  static const _kGuestFavorites = 'guest_favorites';
   static const _kGuestPrefs = 'guest_prefs';
   static const _kGuestFilters = 'guest_filters';
   static const _kGuestAdditives = 'guest_additive_levels';
@@ -251,6 +256,7 @@ class AppState extends ChangeNotifier {
     if (local?.getBool(_kGuestMode) ?? false) {
       guest = true;
       history = await _readGuestHistory();
+      favorites = await _readGuestFavorites();
       prefs = (local?.getStringList(_kGuestPrefs) ?? const <String>[]).toSet();
       filters = IngredientFilters.decode(local?.getString(_kGuestFilters)) ?? IngredientFilters.defaults();
       additiveLevels = _decodeLevels(local?.getString(_kGuestAdditives));
@@ -310,6 +316,7 @@ class AppState extends ChangeNotifier {
     } catch (e) {
       debugPrint('Profile/history load failed: $e');
     }
+    await _loadFavorites(user.id);
     notifyListeners();
   }
 
@@ -324,11 +331,13 @@ class AppState extends ChangeNotifier {
     isAdmin = false;
     prefs = {};
     history = [];
+    favorites = [];
     notifyListeners();
     if (AppConfig.demo) return;
     () async {
       await _setGuestMode(true);
       history = await _readGuestHistory();
+      favorites = await _readGuestFavorites();
       final local = await _store();
       prefs = (local?.getStringList(_kGuestPrefs) ?? const <String>[]).toSet();
       filters = IngredientFilters.decode(local?.getString(_kGuestFilters)) ?? IngredientFilters.defaults();
@@ -447,6 +456,7 @@ class AppState extends ChangeNotifier {
     isAdmin = false;
     prefs = {};
     history = [];
+    favorites = [];
     filters = IngredientFilters.defaults();
     additiveLevels = {};
     guest = false;
@@ -631,6 +641,86 @@ class AppState extends ChangeNotifier {
         score: score,
         scannedAt: DateTime.now(),
       ));
+
+  // ---- favourites ----
+  Future<List<ScanEntry>> _readGuestFavorites() async {
+    final raw = (await _store())?.getString(_kGuestFavorites);
+    if (raw == null) return [];
+    try {
+      return (jsonDecode(raw) as List)
+          .map((e) => ScanEntry.fromRow(Map<String, dynamic>.from(e as Map)))
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _writeGuestFavorites() async {
+    await (await _store())
+        ?.setString(_kGuestFavorites, jsonEncode(favorites.map((e) => e.toJson()).toList()));
+  }
+
+  static Map<String, dynamic> _favRow(String user, ScanEntry e) => {
+        'user_id': user,
+        'barcode': e.barcode,
+        'product_name': e.productName,
+        'brand': e.brand,
+        'image_url': e.imageUrl,
+        'score': e.score,
+        'added_at': e.scannedAt.toUtc().toIso8601String(),
+      };
+
+  /// Signed in: the account's favourites, plus any added as a guest on this phone
+  /// (moved into the account, then cleared from the phone).
+  Future<void> _loadFavorites(String user) async {
+    try {
+      final local = await _readGuestFavorites();
+      if (local.isNotEmpty) {
+        await _db.from('favorites').upsert([for (final e in local) _favRow(user, e)]);
+        await (await _store())?.remove(_kGuestFavorites);
+      }
+      final rows = await _db
+          .from('favorites')
+          .select()
+          .eq('user_id', user)
+          .order('added_at', ascending: false)
+          .limit(500);
+      favorites = [
+        for (final r in rows)
+          ScanEntry.fromRow({...r, 'scanned_at': r['added_at']})
+      ];
+    } catch (e) {
+      debugPrint('Loading favourites failed: $e');
+    }
+    notifyListeners();
+  }
+
+  /// Adds the product to favourites, or removes it if it's there. Returns true when
+  /// it is now a favourite.
+  Future<bool> toggleFavorite(ScanEntry e) async {
+    final was = isFavorite(e.barcode);
+    if (was) {
+      favorites.removeWhere((f) => f.barcode == e.barcode);
+    } else {
+      favorites.insert(0, e);
+    }
+    notifyListeners();
+    if (AppConfig.demo) return !was;
+    if (signedIn && AppConfig.hasSupabase) {
+      try {
+        if (was) {
+          await _db.from('favorites').delete().eq('user_id', userId!).eq('barcode', e.barcode);
+        } else {
+          await _db.from('favorites').upsert(_favRow(userId!, e));
+        }
+      } catch (err) {
+        debugPrint('Saving favourite failed: $err');
+      }
+    } else {
+      await _writeGuestFavorites();
+    }
+    return !was;
+  }
 
   Future<void> addScan(ScanEntry e) async {
     history.removeWhere((h) => h.barcode == e.barcode);

@@ -390,3 +390,10 @@ Under **Ingredients** on a product there is an **Ingredients in Text (Testing)**
 ### Camera screens: focused frame and green banner (Dec 2026)
 
 On the barcode / ingredient camera (`ScannerScreen`) and the Ingredients camera (`LabelCameraScreen`), everything **outside the aiming frame is dimmed** (55% black) and the frame stays at full brightness, so it's clear where to point (`CameraDim` in `lib/screens/scanner_screen.dart`, a cut-out painted to the frame's exact size: barcode 280x170, ingredients 320x300, list QR 240x240, Ingredients camera 86% x 42% of the screen). The **top banner** (`CameraBanner`) is now the app's **green** with white text and a soft shadow (it was translucent black).
+
+### Favourites (Dec 2026)
+
+- **Add:** the **heart** at the top of a product page (next to Report a Bug) adds the product to **Favourites**; tap it again to remove it (*Added to Favourites.* / *Removed from Favourites.*). Not shown on the from-photos result before it's saved.
+- **See them:** ☰ menu > **Favourites** (`lib/screens/favorites_screen.dart`): newest first, with photo, name, brand and score; tap to open the product; the red heart removes one, with **Undo**.
+- **Saved:** signed in, in the account (`favorites` table: one row per user and barcode, with name, brand, image, score and `added_at`; users see and change only their own). Guests: on the phone (`guest_favorites`); they move into the account on sign-in (`AppState._loadFavorites`). Cleared from the phone on sign-out.
+- **Setup:** run `supabase/schema.sql` (adds `favorites`). Until then, signed-in users' favourites only last until the app is closed.

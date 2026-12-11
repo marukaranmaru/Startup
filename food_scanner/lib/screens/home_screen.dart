@@ -5,6 +5,7 @@ import '../services/app_state.dart';
 import '../services/demo_data.dart';
 import '../services/ocr.dart';
 import 'admin_screen.dart';
+import 'favorites_screen.dart';
 import 'foods_screen.dart';
 import 'filters_screen.dart';
 import 'history_screen.dart';
@@ -176,6 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
             }),
           item(Icons.tune_rounded, 'Manage Ingredient Rules', () => go(const FiltersScreen())),
           item(Icons.history_rounded, 'History', () => go(const HistoryScreen())),
+          item(Icons.favorite_border_rounded, 'Favourites', () => go(const FavoritesScreen())),
           item(Icons.format_list_bulleted_rounded, 'Food Explorer', () => go(const FoodsScreen())),
           const Divider(),
           item(Icons.help_outline_rounded, 'Help & Support', () => go(const SupportScreen())),
