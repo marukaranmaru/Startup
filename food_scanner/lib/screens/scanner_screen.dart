@@ -367,7 +367,7 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
-        title: Text(widget.listQr ? 'Scan List' : 'Scan'),
+        title: Text(widget.listQr ? 'Scan List' : 'Scan Food'),
         actions: [
           IconButton(
             tooltip: 'Torch',
