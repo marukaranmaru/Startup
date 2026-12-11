@@ -23,15 +23,17 @@ class CameraBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      // The app's green (was translucent black), slightly see-through.
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.6),
+        color: const Color(0xFF1E9E4A).withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(14),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 3))],
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (lead != null)
           Text(lead!,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70, fontSize: 15, fontWeight: FontWeight.w600)),
+              style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
         Text(title,
             textAlign: TextAlign.center,
             style: const TextStyle(
@@ -39,10 +41,44 @@ class CameraBanner extends StatelessWidget {
         const SizedBox(height: 4),
         Text(hint,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white70, fontSize: 14)),
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 14)),
       ]),
     );
   }
+}
+
+/// Dims the camera picture around the aiming frame, so the frame (left at full
+/// brightness) stands out. Used on both camera screens.
+class CameraDim extends StatelessWidget {
+  final Size frame;
+  final double radius;
+  const CameraDim({super.key, required this.frame, this.radius = 20});
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+        child: CustomPaint(size: Size.infinite, painter: _DimPainter(frame, radius)),
+      );
+}
+
+class _DimPainter extends CustomPainter {
+  final Size frame;
+  final double radius;
+  _DimPainter(this.frame, this.radius);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final hole = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: size.center(Offset.zero), width: frame.width, height: frame.height),
+        Radius.circular(radius));
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & size)
+      ..addRRect(hole);
+    canvas.drawPath(path, Paint()..color = Colors.black.withValues(alpha: 0.55));
+  }
+
+  @override
+  bool shouldRepaint(_DimPainter old) => old.frame != frame || old.radius != radius;
 }
 
 /// Full-screen camera for a barcode or the ingredients, on one screen.
@@ -265,6 +301,9 @@ class _ScannerScreenState extends State<ScannerScreen> {
   @override
   Widget build(BuildContext context) {
     final missing = _missing;
+    final frame = widget.listQr
+        ? const Size(240, 240)
+        : (_photoMode ? const Size(320, 300) : const Size(280, 170));
     final (String? lead, String title, String hint) = widget.listQr
         ? ('Scan the', 'List QR Code', 'Point at the shared list\'s QR code.')
         : _checking != null
@@ -299,11 +338,13 @@ class _ScannerScreenState extends State<ScannerScreen> {
         fit: StackFit.expand,
         children: [
           MobileScanner(controller: _controller, onDetect: _onDetect),
+          // Everything outside the frame is dimmed, so the frame is the focus.
+          CameraDim(frame: frame),
           // Aiming frame
           Center(
             child: Container(
-              width: widget.listQr ? 240 : (_photoMode ? 320 : 280),
-              height: widget.listQr ? 240 : (_photoMode ? 300 : 170),
+              width: frame.width,
+              height: frame.height,
               decoration: BoxDecoration(
                 border: Border.all(color: missing != null ? cameraHighlight : Colors.white, width: 3),
                 borderRadius: BorderRadius.circular(20),

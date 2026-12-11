@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import '../services/ocr.dart';
 import 'ingredient_match_screen.dart';
 import 'label_scan_screen.dart';
-import 'scanner_screen.dart' show CameraBanner;
+import 'scanner_screen.dart' show CameraBanner, CameraDim;
 
 /// The photos taken on [LabelCameraScreen].
 class LabelPhotos {
@@ -259,6 +259,11 @@ class _LabelCameraScreenState extends State<LabelCameraScreen> with WidgetsBindi
             Center(child: CameraPreview(c))
           else
             const Center(child: CircularProgressIndicator(color: Colors.white)),
+          // Dims everything outside the aiming frame (same size as the frame below).
+          LayoutBuilder(
+            builder: (context, box) => CameraDim(
+                frame: Size(box.maxWidth * 0.86, box.maxHeight * 0.42)),
+          ),
           // Instruction banner at the top.
           Positioned(
             left: 16,

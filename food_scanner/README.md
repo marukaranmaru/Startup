@@ -386,3 +386,7 @@ Sections 2 and 3 work the same way. Opening a product shows **saved results for 
 ### Ingredients in Text card (testing only, Dec 2026)
 
 Under **Ingredients** on a product there is an **Ingredients in Text (Testing)** card with the raw ingredient text exactly as the product data has it (selectable), to compare with how the app split it. **Remove it before release** (marked `TESTING ONLY` in `lib/screens/result_screen.dart`).
+
+### Camera screens: focused frame and green banner (Dec 2026)
+
+On the barcode / ingredient camera (`ScannerScreen`) and the Ingredients camera (`LabelCameraScreen`), everything **outside the aiming frame is dimmed** (55% black) and the frame stays at full brightness, so it's clear where to point (`CameraDim` in `lib/screens/scanner_screen.dart`, a cut-out painted to the frame's exact size: barcode 280x170, ingredients 320x300, list QR 240x240, Ingredients camera 86% x 42% of the screen). The **top banner** (`CameraBanner`) is now the app's **green** with white text and a soft shadow (it was translucent black).
