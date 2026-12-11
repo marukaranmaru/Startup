@@ -451,7 +451,7 @@ class _MenuAvatar extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: const LinearGradient(
-                colors: [Color(0xFFFFD25A), brandAccent],
+                colors: [Color(0xFFCFAE73), brandAccent],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
@@ -558,12 +558,12 @@ class _JollyAvatar extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: const LinearGradient(
-                colors: [Color(0xFFFFD25A), brandAccent],
+                colors: [Color(0xFFCFAE73), brandAccent],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               border: Border.all(color: context.card, width: 3),
-              boxShadow: [BoxShadow(color: brandAccent.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))],
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.12), blurRadius: 8, offset: const Offset(0, 4))],
             ),
             child: letter == null
                 ? const Text('😊', style: TextStyle(fontSize: 28))
@@ -630,7 +630,7 @@ class _RulesCard extends StatelessWidget {
   const _RulesCard({required this.onTap});
 
   static const _warm = LinearGradient(
-    colors: [Color(0xFFFFB547), Color(0xFFF97316)],
+    colors: [Color(0xFF3E5566), brandSlate],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
@@ -662,7 +662,7 @@ class _RulesCard extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: _warm,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [BoxShadow(color: const Color(0xFFF97316).withValues(alpha: 0.30), blurRadius: 16, offset: const Offset(0, 6))],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 10, offset: const Offset(0, 6))],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
@@ -685,7 +685,7 @@ class _RulesCard extends StatelessWidget {
                       width: 50,
                       height: 50,
                       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(15)),
-                      child: const Icon(Icons.checklist_rounded, color: Color(0xFFF97316), size: 28),
+                      child: const Icon(Icons.checklist_rounded, color: brandSlate, size: 28),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -751,12 +751,12 @@ class _RulesCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(Icons.tune_rounded, size: 18, color: Color(0xFFF97316)),
+                      Icon(Icons.tune_rounded, size: 18, color: brandSlate),
                       SizedBox(width: 8),
                       Text('Manage My Rules',
-                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: Color(0xFFC2410C))),
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: brandSlate)),
                       SizedBox(width: 4),
-                      Icon(Icons.arrow_forward_rounded, size: 18, color: Color(0xFFC2410C)),
+                      Icon(Icons.arrow_forward_rounded, size: 18, color: brandSlate),
                     ]),
                   ),
                 ]),

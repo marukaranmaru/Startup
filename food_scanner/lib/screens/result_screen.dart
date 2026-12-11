@@ -700,7 +700,7 @@ class _ResultScreenState extends State<ResultScreen> {
     final links = PriceLookup.links(name: p.name, brand: p.brand, barcode: _code(p));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(Icons.sell_outlined, color: Color(0xFF1E9E4A)),
+        const Icon(Icons.sell_outlined, color: brandGreen),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -806,7 +806,7 @@ class _ResultScreenState extends State<ResultScreen> {
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Icon(icon, color: const Color(0xFF1E9E4A)),
+        Icon(icon, color: brandGreen),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

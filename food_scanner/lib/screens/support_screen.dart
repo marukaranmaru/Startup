@@ -22,7 +22,7 @@ class SupportScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(16),
             child: ListTile(
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-              leading: Icon(icon, color: const Color(0xFF1E9E4A)),
+              leading: Icon(icon, color: brandGreen),
               title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
               subtitle: Text(sub),
               trailing: const Icon(Icons.chevron_right_rounded),

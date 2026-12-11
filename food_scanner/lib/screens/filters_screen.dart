@@ -334,7 +334,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                           borderRadius: BorderRadius.circular(14),
                           child: ListTile(
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                            leading: const Icon(Icons.library_add_outlined, color: Color(0xFF1E9E4A)),
+                            leading: const Icon(Icons.library_add_outlined, color: brandGreen),
                             title: const Text('Add Ready-Made Lists', style: TextStyle(fontWeight: FontWeight.w700)),
                             subtitle: const Text('Allergies (milk, eggs, peanuts...), halal, Jain, gluten and more'),
                             trailing: const Icon(Icons.chevron_right_rounded),
