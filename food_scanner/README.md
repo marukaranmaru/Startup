@@ -295,7 +295,9 @@ The Home floating button for the no-barcode photo flow is labelled **Ingredient*
 
 ## Menu, Help & Support, bug reports
 
-**Home menu (☰, top left, or swipe from the left edge):** Profile (or Sign In for guests), Manage Ingredient Rules, History, Food Explorer, then Help & Support, Report a Bug, About Us, and Admin for admins. The Home top bar keeps only Food Explorer and History; Admin and Profile moved into the menu.
+**Home menu (☰, top left, or swipe from the left edge):** Profile (or Sign In for guests), Manage Ingredient Rules, History, Food Explorer, then Help & Support, Report a Bug, About Us, Admin for admins, and **Sign Out** at the bottom (signed-in users only). The Home top bar keeps only Food Explorer and History; Admin and Profile moved into the menu.
+
+**Sign Out** (added Dec 2026; before this it was only a button at the very bottom of Profile, which was easy to miss): menu > **Sign Out** asks *Sign out?* (*Your lists and scan history stay saved in your account*), and **Sign out** signs out of Supabase, clears the account's data from the phone (`AppState.signOut`) and goes back to the Welcome screen. Cancel does nothing. Guests see **Sign In** in the menu instead. The **Sign out** button at the bottom of Profile still works the same way.
 
 **Help & Support** (`lib/screens/support_screen.dart`, from the menu and from Profile): **Submit a Query** (subject + message; saved to the `support_queries` table, then the phone's email app opens addressed to `AppConfig.supportEmail` with it filled in, ready to send), **Report a Bug**, **About Us** (what the app does, data from Open Food Facts and user submissions, not medical advice), the contact email and app version.
 

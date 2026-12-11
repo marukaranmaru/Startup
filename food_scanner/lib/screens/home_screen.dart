@@ -107,6 +107,27 @@ class _HomeScreenState extends State<HomeScreen> {
   /// No barcode: opens the camera straight away (ingredients, then nutrition facts).
   void _openPhotos() => openLabelScan(context);
 
+  /// Menu > Sign Out: asks first, then signs out and goes back to the Welcome screen.
+  Future<void> _confirmSignOut() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sign out?'),
+        content: const Text('Your lists and scan history stay saved in your account. '
+            'Sign in again to get them back.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Sign out')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await AppState.I.signOut();
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
+  }
+
   /// The left-side menu (opened with the ☰ button or a swipe from the left edge).
   Widget _menu(BuildContext context, AppState s) {
     final t = Theme.of(context).textTheme;
@@ -155,6 +176,13 @@ class _HomeScreenState extends State<HomeScreen> {
           if (s.isAdmin) ...[
             const Divider(),
             item(Icons.admin_panel_settings_outlined, 'Admin', () => go(const AdminScreen())),
+          ],
+          if (s.signedIn) ...[
+            const Divider(),
+            item(Icons.logout_rounded, 'Sign Out', () {
+              Navigator.of(context).pop(); // close the menu
+              _confirmSignOut();
+            }),
           ],
         ]),
       ),
