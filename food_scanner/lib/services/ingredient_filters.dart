@@ -466,8 +466,10 @@ class IngredientFilters {
 
   /// Ingredients grouped by list, in list order; empty lists are left out.
   /// An ingredient in several lists shows up in each of them.
+  /// [showUnlisted]: keep Unlisted even when it is Silent (the product page shows
+  /// every ingredient; Silent only means no highlight or alert there).
   static List<(IngredientFilter, List<IngredientMatch>)> group(
-      List<String> ingredients, List<IngredientFilter> filters) {
+      List<String> ingredients, List<IngredientFilter> filters, {bool showUnlisted = false}) {
     final byId = <String, List<IngredientMatch>>{};
     for (final i in ingredients) {
       for (final m in classifyAll(i, filters)) {
@@ -477,7 +479,7 @@ class IngredientFilters {
     return [
       for (final f in filters)
         // A Silent Unlisted is left out: its ingredients are not shown.
-        if (byId[f.id] != null && !(f.catchAll && f.silent)) (f, byId[f.id]!),
+        if (byId[f.id] != null && (showUnlisted || !(f.catchAll && f.silent))) (f, byId[f.id]!),
     ];
   }
 

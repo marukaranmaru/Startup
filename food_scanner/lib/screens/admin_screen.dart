@@ -14,7 +14,7 @@ class AdminScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-        length: 4,
+        length: 5,
         child: Scaffold(
           appBar: AppBar(
             title: const Text('Admin'),
@@ -23,9 +23,10 @@ class AdminScreen extends StatelessWidget {
               Tab(text: 'Users'),
               Tab(text: 'Submissions'),
               Tab(text: 'Feedback'),
+              Tab(text: 'New Ingredients'),
             ]),
           ),
-          body: const TabBarView(children: [_Overview(), _Users(), _Submissions(), _Feedback()]),
+          body: const TabBarView(children: [_Overview(), _Users(), _Submissions(), _Feedback(), _NewIngredients()]),
         ),
       );
 }
@@ -644,4 +645,99 @@ class _FeedbackState extends State<_Feedback> {
           ),
         ),
       ]);
+}
+
+/// New Ingredients: ingredients from scans that the database didn't know yet
+/// (`ingredients.review_status = 'pending'`). They show on products under the
+/// read-only New Ingredients group until reviewed here. **Approve** makes it a
+/// normal ingredient (it then shows in the user's lists or Unlisted); **Cancel**
+/// marks it as not an ingredient (e.g. misread text) and products stop showing it.
+class _NewIngredients extends StatefulWidget {
+  const _NewIngredients();
+
+  @override
+  State<_NewIngredients> createState() => _NewIngredientsState();
+}
+
+class _NewIngredientsState extends State<_NewIngredients> {
+  int _reload = 0;
+  final Set<int> _busy = {};
+
+  Future<void> _review(Map<String, dynamic> r, bool approve) async {
+    final id = (r['id'] as num).toInt();
+    setState(() => _busy.add(id));
+    try {
+      await _db.rpc('admin_review_ingredient', params: {'p_id': id, 'p_approve': approve});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('"${r['name']}" ${approve ? 'approved' : 'cancelled'}.')));
+      setState(() => _reload++);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not update: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _busy.remove(id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => _Loader<List<Map<String, dynamic>>>(
+        key: ValueKey(_reload),
+        load: () async => ((await _db.rpc('admin_pending_ingredients')) as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList(),
+        builder: (context, rows) => rows.isEmpty
+            ? ListView(padding: const EdgeInsets.all(24), children: [
+                Text('No new ingredients waiting for review.', style: TextStyle(color: context.muted)),
+              ])
+            : ListView.builder(
+                padding: const EdgeInsets.all(12),
+                itemCount: rows.length + 1,
+                itemBuilder: (context, i) {
+                  if (i == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                      child: Text(
+                          '${rows.length} waiting. Approve adds it as a normal ingredient; '
+                          'Cancel marks it as not an ingredient (e.g. misread text) and hides it on products.',
+                          style: TextStyle(color: context.muted, fontSize: 13)),
+                    );
+                  }
+                  final r = rows[i - 1];
+                  final id = (r['id'] as num).toInt();
+                  final busy = _busy.contains(id);
+                  final count = (r['product_count'] as num?)?.toInt() ?? 0;
+                  return Card(
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 8, 6),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        SelectableText((r['name'] ?? '').toString(),
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                        const SizedBox(height: 2),
+                        Text(
+                            'First seen ${_date(r['first_seen_at'])} · in $count product${count == 1 ? '' : 's'}'
+                            '${r['example'] == null ? '' : '\nFor example: ${r['example']}'}',
+                            style: TextStyle(color: context.muted, fontSize: 12.5)),
+                        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                          TextButton.icon(
+                            onPressed: busy ? null : () => _review(r, false),
+                            icon: const Icon(Icons.close_rounded),
+                            label: const Text('Cancel'),
+                            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+                          ),
+                          const SizedBox(width: 4),
+                          FilledButton.icon(
+                            onPressed: busy ? null : () => _review(r, true),
+                            icon: const Icon(Icons.check_rounded),
+                            label: const Text('Approve'),
+                          ),
+                        ]),
+                      ]),
+                    ),
+                  );
+                },
+              ),
+      );
 }

@@ -135,6 +135,26 @@ class CatalogApi {
     }
   }
 
+  /// Review status of each of a product's ingredients (label texts): 'approved',
+  /// 'pending' (new, waiting for an admin; shown under New Ingredients) or
+  /// 'rejected' (an admin cancelled it: not a real ingredient). Ingredients the
+  /// database doesn't have yet are added as pending on the way. Null when it
+  /// can't be checked (offline, demo build, no Supabase): everything shows as before.
+  static Future<Map<String, String>?> ingredientReview(List<String> items) async {
+    if (items.isEmpty) return <String, String>{};
+    if (AppConfig.demo || !AppConfig.hasSupabase) return null;
+    try {
+      final rows = await _db
+          .rpc('ingredient_review', params: {'p_items': items.take(300).toList()})
+          .timeout(const Duration(seconds: 6));
+      return {
+        for (final r in rows as List) (r['item'] as String): (r['status'] as String? ?? 'approved'),
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Whether the ingredients table already has an ingredient for this list word
   /// (its cleaned-up singular, e.g. "egg"). Null when it can't be checked
   /// (offline, demo build, no Supabase).

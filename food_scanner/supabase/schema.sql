@@ -193,6 +193,19 @@ create table if not exists public.ingredients (
 create index if not exists ingredients_name on public.ingredients (name);
 create index if not exists ingredients_diet on public.ingredients (diet);
 
+-- Review of new ingredients (Dec 2026). Every ingredient already in the table when
+-- this was added counts as approved (the column is added with that default); after
+-- that, new ingredients from scans start as 'pending' and show on products under
+-- the read-only "New Ingredients" group until an admin approves ('approved') or
+-- cancels ('rejected': not a real ingredient, e.g. misread text) it. Imports from
+-- Open Food Facts are approved straight away (upsert_product). Safe to re-run.
+alter table public.ingredients add column if not exists review_status text not null default 'approved';
+alter table public.ingredients alter column review_status set default 'pending';
+alter table public.ingredients add column if not exists reviewed_at timestamptz;
+alter table public.ingredients add column if not exists reviewed_by text;
+create index if not exists ingredients_pending on public.ingredients (first_seen_at)
+  where review_status = 'pending';
+
 -- Which ingredients each product contains, in label order.
 create table if not exists public.product_ingredients (
   barcode           text not null references public.products(barcode) on delete cascade,
@@ -345,7 +358,7 @@ begin
 
   insert into public.ingredients as i (
     key, name, off_id, vegan, vegetarian, from_palm_oil, ciqual_food_code, in_off_taxonomy,
-    is_additive, e_number, is_added_sugar, allergens, diet)
+    is_additive, e_number, is_added_sugar, allergens, diet, review_status)
   select
     s.key, s.name, s.off_id, s.vegan, s.vegetarian,
     coalesce(s.from_palm_oil, case when s.name ~ 'palm' then 'yes' end), s.ciqual, s.in_tax,
@@ -357,7 +370,9 @@ begin
          when s.vegetarian = 'no' then 'non-vegetarian'
          -- No Open Food Facts flags: obvious meat/fish names are non-vegetarian.
          when s.name ~ '\m(beef|pork|chicken|turkey|lamb|mutton|bacon|ham|gelatin|gelatine|lard|anchov|tuna|salmon|fish|shrimp|prawn|crab|meat)' then 'non-vegetarian'
-         else 'unknown' end
+         else 'unknown' end,
+    -- New from a scan: waits for an admin's review. Imports are approved.
+    case when is_import then 'approved' else 'pending' end
   from _scan_ing s
   cross join lateral (select upper(substring(coalesce(s.off_id, s.name) from '\m(?:en:)?(e[0-9]{3,4}[a-z]?)\M')) as e_num) x
   on conflict (key) do update set
@@ -1049,3 +1064,85 @@ create policy "anyone can send queries" on public.support_queries
 drop policy if exists "admins read queries" on public.support_queries;
 create policy "admins read queries" on public.support_queries
   for select to authenticated using (public.is_admin());
+
+-- ---------------------------------------------------------------------------
+-- New Ingredients review (Dec 2026). See review_status on public.ingredients.
+
+-- Product page: the review status of each of a product's ingredients (the label
+-- texts the app shows), as 'approved', 'pending' or 'rejected'. An ingredient no
+-- common ingredient matches yet (by cleaned name or match key) is added first as
+-- 'pending', so it reaches the admin's review list. At most 300 per call. Open
+-- to guests too, like record_product_scan (in development).
+create or replace function public.ingredient_review(p_items text[])
+returns table (item text, status text)
+language plpgsql security definer set search_path = public as $$
+begin
+  p_items := coalesce(p_items[1:300], '{}');
+  insert into public.ingredients (key, name, review_status)
+  select distinct 'text:' || a.n, a.n, 'pending'
+  from unnest(p_items) as u(txt)
+  cross join lateral (select public.ingredient_name(u.txt) as n) a
+  where a.n <> '' and length(a.n) <= 120
+    and not exists (
+      select 1 from public.ingredients i
+      where not i.user_defined
+        and (i.name = a.n or i.match_key = public.ingredient_match_key(a.n)))
+  on conflict (key) do nothing;
+
+  return query
+  select u.txt,
+         coalesce((
+           select case when bool_or(i.review_status = 'approved') then 'approved'
+                       when bool_or(i.review_status = 'pending') then 'pending'
+                       else 'rejected' end
+           from public.ingredients i
+           where not i.user_defined
+             and (i.name = a.n or i.match_key = public.ingredient_match_key(a.n))),
+           'approved')  -- empty or too long to file: shown as a normal ingredient
+  from unnest(p_items) as u(txt)
+  cross join lateral (select public.ingredient_name(u.txt) as n) a;
+end $$;
+revoke all on function public.ingredient_review(text[]) from public;
+grant execute on function public.ingredient_review(text[]) to anon, authenticated;
+
+-- Admin > New Ingredients: the ingredients waiting for review, newest first, with
+-- how many products have them and one example product.
+create or replace function public.admin_pending_ingredients()
+returns table (id bigint, name text, product_count int, first_seen_at timestamptz, example text)
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not an admin'; end if;
+  -- One row per cleaned-up name (a scan can file "en:x" and "text:x" for one word).
+  return query
+  select * from (
+    select distinct on (coalesce(i.match_key, i.name))
+           i.id, i.name, i.product_count, i.first_seen_at,
+           (select coalesce(nullif(p.name, ''), 'Product') || ' (' || p.barcode || ')'
+              from public.product_ingredients pi join public.products p on p.barcode = pi.barcode
+             where pi.ingredient_id = i.id limit 1)
+    from public.ingredients i
+    where i.review_status = 'pending' and not i.user_defined
+    order by coalesce(i.match_key, i.name), i.product_count desc
+  ) x
+  order by x.first_seen_at desc
+  limit 500;
+end $$;
+revoke all on function public.admin_pending_ingredients() from public;
+grant execute on function public.admin_pending_ingredients() to authenticated;
+
+-- Admin approves (p_approve true) or cancels (false) a new ingredient, together with
+-- any other waiting row of the same cleaned-up name.
+create or replace function public.admin_review_ingredient(p_id bigint, p_approve boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not an admin'; end if;
+  update public.ingredients
+     set review_status = case when p_approve then 'approved' else 'rejected' end,
+         reviewed_at = now(), reviewed_by = auth.jwt() ->> 'email', updated_at = now()
+   where not user_defined
+     and (id = p_id
+          or (review_status = 'pending'
+              and match_key = (select match_key from public.ingredients where id = p_id)));
+end $$;
+revoke all on function public.admin_review_ingredient(bigint, boolean) from public;
+grant execute on function public.admin_review_ingredient(bigint, boolean) to authenticated;

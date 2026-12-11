@@ -61,6 +61,8 @@ class _ResultScreenState extends State<ResultScreen> {
   bool _tipsAll = false; // product card shows 2 suggestions, or all of them
   bool _perServing = true; // nutrition facts: per serving (default) or per 100 g/ml
   final Set<String> _closedAlerts = {}; // alert banners closed with X (until the page is opened again)
+  /// Review status of the product's ingredients (null until checked / offline).
+  Map<String, String>? _review;
 
   String _code(Product p) => p.code.isEmpty ? widget.barcode : p.code;
 
@@ -193,6 +195,15 @@ class _ResultScreenState extends State<ResultScreen> {
     _load();
   }
 
+  /// Which of the product's ingredients are new (waiting for review) or
+  /// cancelled by an admin. Waits a moment so the scan has saved the product's
+  /// ingredients first.
+  Future<void> _checkIngredients(Product p) async {
+    await Future.delayed(const Duration(milliseconds: 1500));
+    final r = await CatalogApi.ingredientReview(p.listItems);
+    if (mounted && r != null && identical(_product, p)) setState(() => _review = r);
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -252,6 +263,7 @@ class _ResultScreenState extends State<ResultScreen> {
         _score = sc;
         _loading = false;
       });
+      _checkIngredients(p);
       // A clear double buzz when the product has something from an Alert list.
       if (!widget.alertBuzzed && IngredientFilters.alertsFor(p.listItems, AppState.I.filters).isNotEmpty) {
         alertVibrate();
@@ -741,7 +753,7 @@ class _ResultScreenState extends State<ResultScreen> {
           if (p.listItems.isNotEmpty)
             ListenableBuilder(
               listenable: AppState.I,
-              builder: (context, _) => GroupedIngredients(p.listItems),
+              builder: (context, _) => GroupedIngredients(p.listItems, review: _review),
             ),
           if ((widget.rawIngredientsText ?? '').trim().isNotEmpty)
             Align(
@@ -1211,12 +1223,70 @@ class AlertBanner extends StatelessWidget {
 /// Enter Product Name step of the photo flow).
 class GroupedIngredients extends StatelessWidget {
   final List<String> ingredients;
-  const GroupedIngredients(this.ingredients, {super.key});
+
+  /// Review status per ingredient from the database (CatalogApi.ingredientReview),
+  /// or null when unknown. With it, every ingredient is shown: ones no list names
+  /// and the database doesn't know yet ('pending') go under the read-only
+  /// New Ingredients group; ones an admin cancelled ('rejected') are left out.
+  final Map<String, String>? review;
+  const GroupedIngredients(this.ingredients, {super.key, this.review});
+
+  /// Colour of the New Ingredients group (fixed; it isn't a user list).
+  static const newColor = Color(0xFF00897B);
 
   @override
   Widget build(BuildContext context) {
-    final groups = IngredientFilters.group(ingredients, IngredientFilters.active(AppState.I.filters));
+    final r = review;
+    final shown = r == null ? ingredients : [for (final i in ingredients) if (r[i] != 'rejected') i];
+    final all = IngredientFilters.group(shown, IngredientFilters.active(AppState.I.filters),
+        showUnlisted: r != null);
+    final fresh = <IngredientMatch>[];
+    final groups = <(IngredientFilter, List<IngredientMatch>)>[];
+    for (final (f, items) in all) {
+      if (r != null && f.catchAll) {
+        fresh.addAll(items.where((m) => r[m.text] == 'pending'));
+        final rest = items.where((m) => r[m.text] != 'pending').toList();
+        if (rest.isNotEmpty) groups.add((f, rest));
+      } else {
+        groups.add((f, items));
+      }
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (fresh.isNotEmpty) ...[
+        Padding(
+          padding: const EdgeInsets.only(top: 6, bottom: 2),
+          child: Row(children: [
+            const Icon(Icons.fiber_new_rounded, size: 18, color: newColor),
+            const SizedBox(width: 6),
+            Text('New Ingredients (${fresh.length})',
+                style: const TextStyle(fontWeight: FontWeight.w700, color: newColor)),
+            const SizedBox(width: 6),
+            const Icon(Icons.lock_outline_rounded, size: 14, color: newColor),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Text('Not in our database yet; sent to our team to review. This list can\'t be edited.',
+              style: TextStyle(color: context.faint, fontSize: 12)),
+        ),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          for (final m in fresh)
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => showIngredientMatchInfo(context, m),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: newColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: newColor.withValues(alpha: 0.5)),
+                ),
+                child: Text(m.text, style: const TextStyle(fontSize: 13)),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 6),
+      ],
       for (final (f, items) in groups) ...[
         Padding(
           padding: const EdgeInsets.only(top: 6, bottom: 6),

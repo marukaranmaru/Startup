@@ -286,19 +286,18 @@ class _FiltersScreenState extends State<FiltersScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     const ReportBugButton(screen: 'Manage Ingredient Rules'),
-                    IconButton(
-                      tooltip: 'Share a list',
-                      icon: const Icon(Icons.share_rounded),
-                      onPressed: () => pickAndShareList(context),
-                    ),
-                    IconButton(
+                    // Icon + short label, so each button says what it does (Dec 2026:
+                    // the bare + and clock icons weren't clear).
+                    _LabeledAction(
                       tooltip: 'Import a shared list',
-                      icon: const Icon(Icons.playlist_add_rounded),
+                      icon: Icons.download_rounded,
+                      label: 'Import',
                       onPressed: () => showImportListDialog(context),
                     ),
-                    IconButton(
-                      tooltip: 'Reset lists',
-                      icon: const Icon(Icons.restore_rounded),
+                    _LabeledAction(
+                      tooltip: 'Reset lists to how they came',
+                      icon: Icons.restart_alt_rounded,
+                      label: 'Reset',
                       onPressed: () => _resetAll(context),
                     ),
                   ]),
@@ -339,11 +338,8 @@ class _FiltersScreenState extends State<FiltersScreen> {
               Padding(
               padding: EdgeInsets.only(bottom: 12),
               child: Text(
-                'Ingredients on every product are sorted into these lists and shown in this order. '
-                'Drag the handle to change the order. '
-                'Anything no list names goes to Unlisted (nothing is assumed). Tap a list to change its words or colour. '
-                'An ingredient can be in more than one list. '
-                'It only changes your lists.',
+                'Products show their ingredients sorted into these lists, in this order. '
+                'Tap a list to edit it; drag to reorder.',
                 style: TextStyle(color: context.muted),
               ),
             ),
@@ -376,6 +372,18 @@ class _FiltersScreenState extends State<FiltersScreen> {
                     overflow: TextOverflow.ellipsis,
                   ),
                   trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    // Share this list (code + QR). Was one Share button for all lists
+                    // at the bottom, which asked which list to share.
+                    if (!f.catchAll)
+                      IconButton(
+                        tooltip: 'Share ${f.name}',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(Icons.ios_share_rounded, color: context.faint),
+                        onPressed: () => f.terms.isEmpty
+                            ? ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                                content: Text('Add some ingredients to this list before sharing it.')))
+                            : shareIngredientList(context, f),
+                      ),
                     if (!f.catchAll)
                       IconButton(
                         tooltip: 'Delete list',
@@ -1365,37 +1373,6 @@ Future<void> shareIngredientList(BuildContext context, IngredientFilter f) async
   await showShareCodeDialog(context, f, code);
 }
 
-/// "Share a list" on Manage Ingredient Rules: pick one of the user's lists
-/// (Unlisted and empty lists aren't offered), then share it.
-Future<void> pickAndShareList(BuildContext context) async {
-  final lists = AppState.I.filters.where((f) => !f.catchAll && f.terms.isNotEmpty).toList();
-  if (lists.isEmpty) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Add some ingredients to a list before sharing it.')));
-    return;
-  }
-  final picked = await showDialog<IngredientFilter>(
-    context: context,
-    builder: (c) => SimpleDialog(
-      title: const Text('Share a List'),
-      children: [
-        for (final f in lists)
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(c).pop(f),
-            child: Row(children: [
-              CircleAvatar(radius: 8, backgroundColor: Color(f.color)),
-              const SizedBox(width: 12),
-              Expanded(child: Text(f.name, style: const TextStyle(fontSize: 16))),
-              Text('${f.terms.length}', style: TextStyle(color: c.muted)),
-            ]),
-          ),
-      ],
-    ),
-  );
-  if (picked == null || !context.mounted) return;
-  await shareIngredientList(context, picked);
-}
-
 /// Shows the code and QR code for a shared list, with a Share button
 /// (WhatsApp, SMS, email... through the phone's share sheet).
 Future<void> showShareCodeDialog(BuildContext context, IngredientFilter f, String code) => showDialog<void>(
@@ -1496,7 +1473,14 @@ Future<void> showImportListDialog(BuildContext context) async {
           textCapitalization: TextCapitalization.characters,
           maxLength: 6,
           style: const TextStyle(fontSize: 22, letterSpacing: 4, fontWeight: FontWeight.w700),
-          decoration: const InputDecoration(hintText: 'K7P2QX', counterText: ''),
+          // Starts empty. The hint used to be a sample code (K7P2QX) in the same big
+          // bold letters as a typed code, so the box looked already filled in.
+          decoration: InputDecoration(
+            hintText: 'Enter the list code',
+            hintStyle: TextStyle(
+                fontSize: 16, letterSpacing: 0, fontWeight: FontWeight.w400, color: context.faint),
+            counterText: '',
+          ),
           onSubmitted: (v) => Navigator.of(context).pop(v),
         ),
         const SizedBox(height: 8),
@@ -1792,3 +1776,30 @@ Future<bool> _confirm(BuildContext context, String title, String text) async =>
       ),
     ) ??
     false;
+
+/// A small icon button with its label under it (My Ingredient Rules bottom bar).
+class _LabeledAction extends StatelessWidget {
+  final String tooltip;
+  final IconData icon;
+  final String label;
+  final VoidCallback onPressed;
+  const _LabeledAction(
+      {required this.tooltip, required this.icon, required this.label, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onPressed,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 22),
+              const SizedBox(height: 2),
+              Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        ),
+      );
+}
