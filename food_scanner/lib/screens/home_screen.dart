@@ -687,9 +687,12 @@ class _RulesCard extends StatelessWidget {
                   SizedBox(
                     width: double.infinity,
                     child: Text.rich(
-                        const TextSpan(text: 'Create Your Own Ingredient\n'
-                            'Build Custom Ingredient List and Set Alerting Level\n'
-                            'Get Alerted When a Product Has Ingredients You Avoid'),
+                        const TextSpan(children: [
+                          TextSpan(text: 'Build Custom Ingredient List and Set '),
+                          TextSpan(text: 'Alerting', style: TextStyle(color: Color(0xFFD32F2F), fontWeight: FontWeight.w700)),
+                          TextSpan(text: '\nGet Alerted When Product Has Ingredients You Avoid'),
+                          TextSpan(text: '\nCompare Store Prices to Get Best Deal'),
+                        ]),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             color: context.isDark ? Colors.white70 : const Color(0xFF3A4540),
