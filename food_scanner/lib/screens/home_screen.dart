@@ -476,8 +476,7 @@ class _BottomBar extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
     return Material(
       color: context.card,
-      elevation: 8,
-      shadowColor: Colors.black26,
+      elevation: 0,
       child: SafeArea(
         top: false,
         child: Container(
@@ -491,7 +490,7 @@ class _BottomBar extends StatelessWidget {
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     Icon(icon, color: primary, size: 25),
                     const SizedBox(height: 3),
-                    Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: context.strong)),
+                    Text(label, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: context.muted)),
                   ]),
                 ),
               ),
@@ -503,7 +502,7 @@ class _BottomBar extends StatelessWidget {
 }
 
 /// "Food Scanner" wordmark for Home's header: a small leaf badge, "Food" in white
-/// and "Scanner" in light green.
+/// and "Scanner" in soft sage.
 class _Wordmark extends StatelessWidget {
   const _Wordmark();
 
@@ -522,7 +521,7 @@ class _Wordmark extends StatelessWidget {
             child: Text.rich(
                 TextSpan(children: [
                   TextSpan(text: 'Food ', style: TextStyle(color: Colors.white)),
-                  TextSpan(text: 'Scanner', style: TextStyle(color: Color(0xFF7CD99B))),
+                  TextSpan(text: 'Scanner', style: TextStyle(color: Color(0xFFA8CBB8))),
                 ]),
                 style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -0.4, height: 1.1)),
           ),
