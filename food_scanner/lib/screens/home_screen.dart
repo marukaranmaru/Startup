@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../config.dart';
 import '../services/app_state.dart';
 import '../services/demo_data.dart';
+import '../services/ocr.dart';
 import 'admin_screen.dart';
 import 'foods_screen.dart';
 import 'filters_screen.dart';
@@ -57,9 +58,11 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => ResultScreen(barcode: c)));
   }
 
-  Future<void> _scan() async {
-    final code = await Navigator.of(context)
-        .push<String>(MaterialPageRoute(builder: (_) => const ScannerScreen()));
+  /// Opens the camera screen (Barcode | Ingredient toggle at the bottom), in
+  /// Ingredient mode for Home's Ingredient button.
+  Future<void> _scan({bool ingredients = false}) async {
+    final code = await Navigator.of(context).push<String>(
+        MaterialPageRoute(builder: (_) => ScannerScreen(startWithIngredients: ingredients)));
     if (code == null || !mounted) return;
     if (code.toUpperCase().startsWith(SharedLists.qrPrefix)) {
       final c = SharedLists.codeFrom(code);
@@ -104,8 +107,10 @@ class _HomeScreenState extends State<HomeScreen> {
     if (code != null && mounted) _open(code);
   }
 
-  /// No barcode: opens the camera straight away (ingredients, then nutrition facts).
-  void _openPhotos() => openLabelScan(context);
+  /// Ingredient button: the camera screen in Ingredient mode (can switch to
+  /// Barcode there). Where the photo can't be read on the phone (web demo), the
+  /// Scan Ingredients flow opens as before.
+  void _openPhotos() => Ocr.available ? _scan(ingredients: true) : openLabelScan(context);
 
   /// Menu > Sign Out: asks first, then signs out and goes back to the Welcome screen.
   Future<void> _confirmSignOut() async {

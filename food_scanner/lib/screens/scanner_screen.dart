@@ -57,7 +57,9 @@ class CameraBanner extends StatelessWidget {
 /// [listQr] it only reads QR codes (used by Import list > Scan QR code).
 class ScannerScreen extends StatefulWidget {
   final bool listQr;
-  const ScannerScreen({super.key, this.listQr = false});
+  /// Open in Ingredient mode (Home's Ingredient button) instead of Barcode mode.
+  final bool startWithIngredients;
+  const ScannerScreen({super.key, this.listQr = false, this.startWithIngredients = false});
 
   /// Returned when the ingredients photo can't be taken here (web build, no
   /// camera): the caller opens the Scan Ingredients camera instead.
@@ -108,9 +110,9 @@ class _ScannerScreenState extends State<ScannerScreen> {
   /// Scanned barcode that isn't in our table or Open Food Facts: the ingredients
   /// photo will be saved under it.
   String? _missing;
-  /// Photo mode: the user tapped "No Barcode? Take a Picture". Barcodes are
-  /// ignored and the camera button is shown, on this same screen.
-  bool _photoMode = false;
+  /// Ingredient mode (right-hand toggle at the bottom): barcodes are ignored
+  /// and the shutter is shown, on this same screen. Barcode mode is the left one.
+  late bool _photoMode = widget.startWithIngredients;
 
   @override
   void dispose() {
@@ -210,7 +212,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
             : _photoMode
                 ? ('Take a picture of the', 'Ingredients', 'Fit the whole list in the frame.')
                 : missing != null
-                    ? ('Barcode $missing', 'Not Found', 'Add it with a picture of the Ingredients.')
+                    ? ('Barcode $missing', 'Not Found', 'Tap Ingredient below to add it with a picture.')
                     : ('Scan the', 'Barcode', 'Line it up inside the frame.');
 
     return Scaffold(
@@ -258,16 +260,18 @@ class _ScannerScreenState extends State<ScannerScreen> {
             top: MediaQuery.of(context).padding.top + kToolbarHeight + 8,
             child: CameraBanner(lead: lead, title: title, hint: hint),
           ),
-          // Barcode mode: a "No Barcode? Take a Picture" button. Photo mode: the
-          // camera button, with a way back to barcode scanning.
+          // Bottom: the shutter (Ingredient mode only), then the Barcode | Ingredient toggle.
           if (!widget.listQr)
             Positioned(
               left: 24,
               right: 24,
-              bottom: 28,
+              bottom: 20,
               child: SafeArea(
                 top: false,
-                child: _photoMode ? _shutter() : _noBarcodeButton(missing != null),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (_photoMode) ...[_shutter(), const SizedBox(height: 20)],
+                  _modeToggle(missing != null),
+                ]),
               ),
             ),
         ],
@@ -275,24 +279,30 @@ class _ScannerScreenState extends State<ScannerScreen> {
     );
   }
 
-  /// "No Barcode? Take a Picture" (or, after a barcode wasn't found, "Take a
-  /// Picture of Ingredients"): switches this screen to photo mode.
-  Widget _noBarcodeButton(bool notFound) => FilledButton.icon(
-        style: FilledButton.styleFrom(
-          backgroundColor: notFound ? cameraHighlight : Colors.white,
-          foregroundColor: Colors.black,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        ),
-        onPressed: _checking != null ? null : () => setState(() => _photoMode = true),
-        icon: const Icon(Icons.photo_camera_rounded, size: 24),
-        label: Text(notFound ? 'Take a Picture of Ingredients' : 'No Barcode? Take a Picture'),
-      );
+  /// Barcode (left) | Ingredient (right): switches the mode on this same
+  /// screen. The selected one is filled green. After a barcode wasn't found,
+  /// Ingredient gets a yellow ring to show it's the next step.
+  Widget _modeToggle(bool notFound) {
+    final busy = _taking || _checking != null;
+    return Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+      _ModeButton(
+        icon: Icons.qr_code_scanner_rounded,
+        label: 'Barcode',
+        selected: !_photoMode,
+        onTap: busy ? null : () => setState(() => _photoMode = false),
+      ),
+      _ModeButton(
+        icon: Icons.document_scanner_outlined,
+        label: 'Ingredient',
+        selected: _photoMode,
+        highlight: notFound && !_photoMode,
+        onTap: busy ? null : () => setState(() => _photoMode = true),
+      ),
+    ]);
+  }
 
-  /// Photo mode: the camera button, and Scan barcode to go back.
-  Widget _shutter() => Column(mainAxisSize: MainAxisSize.min, children: [
-        Semantics(
+  /// Ingredient mode: the camera button.
+  Widget _shutter() => Semantics(
           button: true,
           label: 'Take a picture of the ingredients',
           child: GestureDetector(
@@ -316,13 +326,53 @@ class _ScannerScreenState extends State<ScannerScreen> {
               ),
             ),
           ),
-        ),
-        const SizedBox(height: 4),
-        TextButton.icon(
-          style: TextButton.styleFrom(foregroundColor: Colors.white),
-          onPressed: _taking ? null : () => setState(() => _photoMode = false),
-          icon: const Icon(Icons.qr_code_scanner_rounded),
-          label: const Text('Scan barcode instead'),
-        ),
-      ]);
+        );
+}
+
+/// One round button of the Barcode | Ingredient toggle, with its label under it.
+class _ModeButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final bool highlight;
+  final VoidCallback? onTap;
+  const _ModeButton({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    this.highlight = false,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final green = Theme.of(context).colorScheme.primary;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label mode',
+      child: GestureDetector(
+        onTap: selected ? null : onTap,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            width: 64,
+            height: 64,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: selected ? green : Colors.white.withValues(alpha: 0.22),
+              border: highlight ? Border.all(color: cameraHighlight, width: 3) : null,
+            ),
+            child: Icon(icon, color: Colors.white, size: 30),
+          ),
+          const SizedBox(height: 6),
+          Text(label,
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w500)),
+        ]),
+      ),
+    );
+  }
 }
