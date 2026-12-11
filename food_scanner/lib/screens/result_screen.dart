@@ -1599,53 +1599,10 @@ class GroupedIngredients extends StatelessWidget {
     final shown = r == null ? ingredients : [for (final i in ingredients) if (r[i] != 'rejected') i];
     final all = IngredientFilters.group(shown, IngredientFilters.active(AppState.I.filters),
         showUnlisted: r != null);
-    final fresh = <IngredientMatch>[];
-    final groups = <(IngredientFilter, List<IngredientMatch>)>[];
-    for (final (f, items) in all) {
-      if (r != null && f.catchAll) {
-        fresh.addAll(items.where((m) => r[m.text] == 'pending'));
-        final rest = items.where((m) => r[m.text] != 'pending').toList();
-        if (rest.isNotEmpty) groups.add((f, rest));
-      } else {
-        groups.add((f, items));
-      }
-    }
+    // Ingredients on no list go to the locked New/Unlisted system list (new ones are
+    // also waiting for an admin's review in the database).
+    final groups = all;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (fresh.isNotEmpty) ...[
-        Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 2),
-          child: Row(children: [
-            const Icon(Icons.fiber_new_rounded, size: 18, color: newColor),
-            const SizedBox(width: 6),
-            Text('New Ingredients (${fresh.length})',
-                style: const TextStyle(fontWeight: FontWeight.w700, color: newColor)),
-            const SizedBox(width: 6),
-            const Icon(Icons.lock_outline_rounded, size: 14, color: newColor),
-          ]),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Text('Not in our database yet; sent to our team to review. This list can\'t be edited.',
-              style: TextStyle(color: context.faint, fontSize: 12)),
-        ),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final m in fresh)
-            InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => showIngredientMatchInfo(context, m),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: newColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: newColor.withValues(alpha: 0.5)),
-                ),
-                child: Text(m.text, style: const TextStyle(fontSize: 13)),
-              ),
-            ),
-        ]),
-        const SizedBox(height: 6),
-      ],
       for (final (f, items) in groups) ...[
         Padding(
           padding: const EdgeInsets.only(top: 6, bottom: 6),
@@ -1654,8 +1611,18 @@ class GroupedIngredients extends StatelessWidget {
             const SizedBox(width: 8),
             Text('${f.name} (${items.length})',
                 style: TextStyle(fontWeight: FontWeight.w700, color: Color(f.color))),
+            if (f.catchAll) ...[
+              const SizedBox(width: 6),
+              Icon(Icons.lock_outline_rounded, size: 14, color: Color(f.color)),
+            ],
           ]),
         ),
+        if (f.catchAll)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text('On none of your lists. New ones are sent to our team to review. This list can\'t be edited.',
+                style: TextStyle(color: context.faint, fontSize: 12)),
+          ),
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final m in items)
             InkWell(

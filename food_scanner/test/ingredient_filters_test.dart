@@ -16,7 +16,7 @@ void main() {
     expect(listOf('Cocoa butter'), 'Vegan');
     expect(listOf('Eggplant'), 'Vegan');
     expect(listOf('Milk chocolate (sugar, cocoa butter, milk)'), 'Dairy');
-    expect(listOf('Natural flavor'), 'Unlisted'); // not assumed vegan
+    expect(listOf('Natural flavor'), 'New/Unlisted'); // not assumed vegan
     expect(listOf('Chicken broth (water, salt)'), 'Non-Veg');
     expect(IngredientFilters.classifyAll('Chicken broth (water, salt)', d).map((m) => m.filter.name), ['Non-Veg']);
     expect(listOf('Seasoning (salt, chicken fat, onion)'), 'Non-Veg');
@@ -75,7 +75,7 @@ void main() {
 
   test('old lists with Vegan as the catch-all are converted', () {
     final old = IngredientFilters.decode('[{"id":"veg","name":"Vegan","color":1,"terms":["tofu skin"],"catch_all":true}]')!;
-    expect(old.map((f) => f.name), ['Vegan', 'Unlisted']);
+    expect(old.map((f) => f.name), ['Vegan', 'New/Unlisted']);
     expect(old.first.catchAll, isFalse);
     expect(old.first.terms, containsAll(['tofu skin', 'sugar']));
     expect(old.last.catchAll, isTrue);
@@ -87,7 +87,7 @@ void main() {
     // Silent: unnamed ingredients are hidden, not pushed into another list.
     expect(IngredientFilters.group(ingredients, IngredientFilters.active(d)).map((g) => g.$1.name), ['Dairy']);
     final alerting = [for (final f in d) f.catchAll ? f.copyWith(alertLevel: AlertLevel.alert) : f];
-    expect(IngredientFilters.alertsFor(ingredients, alerting).map((g) => g.$1.name), ['Unlisted']);
+    expect(IngredientFilters.alertsFor(ingredients, alerting).map((g) => g.$1.name), ['New/Unlisted']);
   });
 
   test('words are saved as their singular', () {
@@ -131,7 +131,7 @@ void main() {
     final r = IngredientFilters.removeTerm(d, 'vegetarian', 'honey');
     expect(termsOf(r, 'vegetarian'), isNot(contains('honey')));
     expect(termsOf(r, IngredientFilters.unlistedId), ['honey']);
-    expect(listOf('Honey', r), 'Unlisted');
+    expect(listOf('Honey', r), 'New/Unlisted');
 
     // In two lists: removed from one, stays in the other, not added to Unlisted.
     final two = IngredientFilters.copyTerm(d, 'honey', 'egg');
@@ -166,7 +166,7 @@ void main() {
     final loaded = IngredientFilters.decode(IngredientFilters.encode(IngredientFilters.normalise(r)))!;
     expect(loaded.any((f) => f.id == 'egg'), isFalse);
     expect(loaded.firstWhere((f) => f.catchAll).terms, containsAll(['egg', 'albumen']));
-    expect(listOf('Whole eggs', loaded), 'Unlisted');
+    expect(listOf('Whole eggs', loaded), 'New/Unlisted');
     // Unlisted itself can't be deleted.
     expect(IngredientFilters.deleteList(d, IngredientFilters.unlistedId), same(d));
   });

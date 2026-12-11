@@ -16,6 +16,7 @@ import '../widgets/mic_button.dart';
 import 'scanner_screen.dart';
 import '../theme.dart';
 import '../services/bug_report.dart';
+import 'new_ingredients_screen.dart';
 
 /// "My ingredient lists": the user's own lists (Non-veg, Egg, Dairy, Vegetarian,
 /// Vegan, Unlisted and any they add). Each ingredient on a product goes into every
@@ -372,7 +373,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                             title: Text(f.name, style: TextStyle(fontWeight: FontWeight.w700, color: Color(f.color))),
                             subtitle: Text(
                               f.catchAll
-                                  ? 'Everything not in another list${f.terms.isEmpty ? '' : ', plus ${f.terms.length} words'}'
+                                  ? 'System list · everything not in another list'
                                   : '${f.terms.length} ${f.terms.length == 1 ? 'word' : 'words'}'
                                       '${f.terms.isEmpty ? '' : ': ${f.terms.take(4).join(', ')}${f.terms.length > 4 ? '…' : ''}'}',
                               maxLines: 1,
@@ -385,7 +386,7 @@ class _FiltersScreenState extends State<FiltersScreen> {
                                 IconButton(
                                   tooltip: 'Share ${f.name}',
                                   visualDensity: VisualDensity.compact,
-                                  icon: Icon(Icons.ios_share_rounded, color: context.faint),
+                                  icon: Icon(Icons.share_rounded, color: context.faint),
                                   onPressed: () => f.terms.isEmpty
                                       ? ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                                           content: Text('Add some ingredients to this list before sharing it.')))
@@ -406,8 +407,9 @@ class _FiltersScreenState extends State<FiltersScreen> {
                                 ),
                               ),
                             ]),
-                            onTap: () => Navigator.of(context)
-                                .push(MaterialPageRoute(builder: (_) => FilterEditScreen(id: f.id))),
+                            // New/Unlisted is a locked system list: its page shows what's waiting for review.
+                            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => f.catchAll ? NewIngredientsScreen(list: f) : FilterEditScreen(id: f.id))),
                           ),
                         );
                       },
@@ -831,7 +833,8 @@ class _FilterEditScreenState extends State<FilterEditScreen> {
             title: Text(f.name),
             actions: [
               IconButton(tooltip: 'Share list', icon: const Icon(Icons.share_outlined), onPressed: () => _share(f)),
-              IconButton(tooltip: 'Rename', icon: const Icon(Icons.edit_outlined), onPressed: _rename),
+              if (!f.catchAll)
+                IconButton(tooltip: 'Rename', icon: const Icon(Icons.edit_outlined), onPressed: _rename),
               if (f.builtIn && !f.catchAll)
                 IconButton(
                   tooltip: 'Reset to default',

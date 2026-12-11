@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../services/app_state.dart';
+import '../services/catalog.dart';
 import '../services/ingredient_filters.dart';
 import '../services/label_reader.dart';
 import '../services/ocr.dart';
@@ -42,6 +43,9 @@ class _IngredientMatchScreenState extends State<IngredientMatchScreen> {
   List<String> _items = const [];
   /// Buzzed once for Alert lists, so the result page doesn't buzz again.
   bool _buzzed = false;
+  /// Review status per ingredient (CatalogApi.ingredientReview): 'pending' ones on
+  /// no list show under New Ingredients; 'rejected' ones are left out.
+  Map<String, String>? _review;
 
   @override
   void initState() {
@@ -63,6 +67,10 @@ class _IngredientMatchScreenState extends State<IngredientMatchScreen> {
       _contains = contains;
       _items = LabelReader.buildProduct(name: '', ingredients: ingredients, contains: contains).listItems;
       _reading = false;
+    });
+    // Ingredients nobody knows yet are added to the New Ingredients system list.
+    CatalogApi.ingredientReview(_items).then((r) {
+      if (mounted && r != null) setState(() => _review = r);
     });
     if (IngredientFilters.alertsFor(_items, AppState.I.filters).isNotEmpty) {
       _buzzed = true;
@@ -143,7 +151,9 @@ class _IngredientMatchScreenState extends State<IngredientMatchScreen> {
     final nothingRead = _ingredients.trim().isEmpty && _contains.trim().isEmpty;
     final alerts = IngredientFilters.alertsFor(_items, filters);
     final onLists = IngredientFilters.onLists(_items, filters);
-    final others = IngredientFilters.notOnLists(_items, filters);
+    final r = _review ?? const <String, String>{};
+    // On none of the lists: the New/Unlisted system list (rejected ones left out).
+    final others = IngredientFilters.notOnLists(_items, filters).where((i) => r[i] != 'rejected').toList();
     final matched = {for (final (_, ms) in onLists) for (final m in ms) m.text.toLowerCase()}.length;
 
     return ListView(
@@ -181,8 +191,12 @@ class _IngredientMatchScreenState extends State<IngredientMatchScreen> {
               child: ExpansionTile(
                 tilePadding: EdgeInsets.zero,
                 childrenPadding: const EdgeInsets.only(bottom: 8),
-                title: Text('Not on your lists (${others.length})',
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                title: Row(children: [
+                  Text('${IngredientFilters.unlistedName} (${others.length})',
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(width: 6),
+                  Icon(Icons.lock_outline_rounded, size: 14, color: context.faint),
+                ]),
                 children: [
                   Align(
                     alignment: Alignment.centerLeft,

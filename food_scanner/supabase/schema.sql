@@ -1224,3 +1224,38 @@ returns void language sql security definer set search_path = public as $$
 $$;
 revoke all on function public.set_submission_name(text, text) from public;
 grant execute on function public.set_submission_name(text, text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- New Ingredients system list (Dec 2026). Manage Ingredient Rules shows a locked
+-- "New Ingredients" list that nobody can edit: the ingredients waiting for an
+-- admin's review (added as 'pending' by ingredient_review when a barcode scan or
+-- an ingredients photo has an ingredient nothing knows yet). Names only, open to
+-- guests too. Approved ones become permanent ingredients; rejected ones drop out.
+create or replace function public.pending_ingredient_names()
+returns table (name text, first_seen_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select x.name, x.first_seen_at from (
+    select distinct on (coalesce(i.match_key, i.name)) i.name, i.first_seen_at
+    from public.ingredients i
+    where i.review_status = 'pending' and not i.user_defined
+    order by coalesce(i.match_key, i.name), i.first_seen_at desc
+  ) x
+  order by x.first_seen_at desc
+  limit 500;
+$$;
+revoke all on function public.pending_ingredient_names() from public;
+grant execute on function public.pending_ingredient_names() to anon, authenticated;
+
+-- Admin actionable items: how many new ingredients and product submissions are
+-- waiting (badge on the menu's Admin item, the Admin tabs and Overview).
+create or replace function public.admin_action_counts()
+returns json language plpgsql stable security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'not an admin'; end if;
+  return json_build_object(
+    'ingredients', (select count(distinct coalesce(match_key, name)) from public.ingredients
+                     where review_status = 'pending' and not user_defined),
+    'submissions', (select count(*) from public.product_submissions where status = 'pending'));
+end $$;
+revoke all on function public.admin_action_counts() from public;
+grant execute on function public.admin_action_counts() to authenticated;

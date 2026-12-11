@@ -155,6 +155,34 @@ class CatalogApi {
     }
   }
 
+  /// The New Ingredients system list: names waiting for an admin's review, newest
+  /// first. Null when it can't be loaded (offline, demo build, no Supabase).
+  static Future<List<String>?> pendingIngredients() async {
+    if (AppConfig.demo || !AppConfig.hasSupabase) return null;
+    try {
+      final rows = await _db.rpc('pending_ingredient_names').timeout(const Duration(seconds: 6));
+      return [for (final r in rows as List) (r['name'] ?? '').toString()].where((n) => n.isNotEmpty).toList();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Admin: (new ingredients, product submissions) waiting for review. Null if not
+  /// an admin or it can't be loaded.
+  static Future<({int ingredients, int submissions})?> adminActionCounts() async {
+    if (AppConfig.demo || !AppConfig.hasSupabase) return null;
+    try {
+      final r = Map<String, dynamic>.from(
+          await _db.rpc('admin_action_counts').timeout(const Duration(seconds: 6)) as Map);
+      return (
+        ingredients: (r['ingredients'] as num?)?.toInt() ?? 0,
+        submissions: (r['submissions'] as num?)?.toInt() ?? 0,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Whether the ingredients table already has an ingredient for this list word
   /// (its cleaned-up singular, e.g. "egg"). Null when it can't be checked
   /// (offline, demo build, no Supabase).

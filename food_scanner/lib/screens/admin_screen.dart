@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/catalog.dart';
 import '../services/label_reader.dart';
 import '../services/scoring.dart';
 import '../theme.dart';
@@ -9,8 +10,27 @@ import '../theme.dart';
 /// (`admin_stats`, `admin_users`, the product_submissions / label-photos policies,
 /// `admin_approve_submission`, `admin_reject_submission`),
 /// so nobody else can read this data even with a tampered app.
-class AdminScreen extends StatelessWidget {
+class AdminScreen extends StatefulWidget {
   const AdminScreen({super.key});
+
+  @override
+  State<AdminScreen> createState() => _AdminScreenState();
+}
+
+/// Waiting items (actionable), shown as badges on the tabs and on Overview.
+final _actions = ValueNotifier<({int ingredients, int submissions})?>(null);
+
+Future<void> _loadActions() async {
+  final c = await CatalogApi.adminActionCounts();
+  if (c != null) _actions.value = c;
+}
+
+class _AdminScreenState extends State<AdminScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _loadActions();
+  }
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
@@ -18,16 +38,82 @@ class AdminScreen extends StatelessWidget {
         child: Scaffold(
           appBar: AppBar(
             title: const Text('Admin'),
-            bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
-              Tab(text: 'Overview'),
-              Tab(text: 'Users'),
-              Tab(text: 'Submissions'),
-              Tab(text: 'Feedback'),
-              Tab(text: 'New Ingredients'),
+            bottom: TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+              const Tab(text: 'Overview'),
+              const Tab(text: 'Users'),
+              Tab(child: ValueListenableBuilder(
+                  valueListenable: _actions,
+                  builder: (_, a, __) => _TabBadge('Submissions', a?.submissions ?? 0))),
+              const Tab(text: 'Feedback'),
+              Tab(child: ValueListenableBuilder(
+                  valueListenable: _actions,
+                  builder: (_, a, __) => _TabBadge('New Ingredients', a?.ingredients ?? 0))),
             ]),
           ),
           body: const TabBarView(children: [_Overview(), _Users(), _Submissions(), _Feedback(), _NewIngredients()]),
         ),
+      );
+}
+
+/// Tab label with a small orange count of items waiting (none when 0).
+class _TabBadge extends StatelessWidget {
+  final String label;
+  final int count;
+  const _TabBadge(this.label, this.count);
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(label),
+        if (count > 0) ...[
+          const SizedBox(width: 6),
+          CountBadge(count),
+        ],
+      ]);
+}
+
+/// Small orange pill with a number, for items waiting for an admin.
+class CountBadge extends StatelessWidget {
+  final int count;
+  const CountBadge(this.count, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(color: brandAccent, borderRadius: BorderRadius.circular(10)),
+        child: Text(count > 99 ? '99+' : '$count',
+            style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800)),
+      );
+}
+
+/// Overview's "Needs Your Action" card: what's waiting, tap to open that tab.
+class _ActionCard extends StatelessWidget {
+  const _ActionCard();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: _actions,
+        builder: (context, a, _) {
+          if (a == null) return const SizedBox.shrink();
+          Widget row(IconData icon, String label, int n, int tab) => ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(icon, color: n > 0 ? brandAccent : context.faint),
+                title: Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(n == 0 ? 'Nothing waiting' : '$n waiting for review'),
+                trailing: n > 0 ? CountBadge(n) : Icon(Icons.check_circle_rounded, color: context.faint),
+                onTap: () => DefaultTabController.of(context).animateTo(tab),
+              );
+          return Card(
+            margin: const EdgeInsets.only(bottom: 16),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Needs Your Action', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                row(Icons.fiber_new_rounded, 'New Ingredients', a.ingredients, 4),
+                row(Icons.inventory_2_outlined, 'Product Submissions', a.submissions, 2),
+              ]),
+            ),
+          );
+        },
       );
 }
 
@@ -93,6 +179,7 @@ class _Overview extends StatelessWidget {
           final days = ((s['per_day'] as List?) ?? []).cast<Map>();
           int n(String k) => (s[k] as num?)?.toInt() ?? 0;
           return ListView(padding: const EdgeInsets.all(16), children: [
+            const _ActionCard(),
             Wrap(spacing: 10, runSpacing: 10, children: [
               _Stat('Users', n('users'), sub: '+${n('users_today')} today · +${n('users_7d')} in 7 days'),
               _Stat('Google sign-ins', n('google_users')),
@@ -670,8 +757,11 @@ class _NewIngredientsState extends State<_NewIngredients> {
       await _db.rpc('admin_review_ingredient', params: {'p_id': id, 'p_approve': approve});
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('"${r['name']}" ${approve ? 'approved' : 'cancelled'}.')));
+          content: Text(approve
+              ? '"${r['name']}" approved: it is now a permanent ingredient.'
+              : '"${r['name']}" rejected and removed.')));
       setState(() => _reload++);
+      _loadActions();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not update: $e')));
@@ -699,8 +789,8 @@ class _NewIngredientsState extends State<_NewIngredients> {
                     return Padding(
                       padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                       child: Text(
-                          '${rows.length} waiting. Approve adds it as a normal ingredient; '
-                          'Cancel marks it as not an ingredient (e.g. misread text) and hides it on products.',
+                          '${rows.length} waiting. Approve makes it a permanent ingredient; '
+                          'Reject marks it as not an ingredient (e.g. misread text) and hides it on products.',
                           style: TextStyle(color: context.muted, fontSize: 13)),
                     );
                   }
@@ -724,7 +814,7 @@ class _NewIngredientsState extends State<_NewIngredients> {
                           TextButton.icon(
                             onPressed: busy ? null : () => _review(r, false),
                             icon: const Icon(Icons.close_rounded),
-                            label: const Text('Cancel'),
+                            label: const Text('Reject'),
                             style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
                           ),
                           const SizedBox(width: 4),

@@ -108,6 +108,8 @@ class IngredientMatch {
 class IngredientFilters {
   static const defaultIds = {'nonveg', 'egg', 'dairy', 'vegetarian', 'veg', unlistedId};
   static const unlistedId = 'unlisted';
+  /// The catch-all system list (Dec 2026: was "Unlisted"). Its name is fixed.
+  static const unlistedName = 'New/Unlisted';
 
   /// Lists of animal ingredients. An ingredient one of these names is never also
   /// shown as Vegan ("chicken broth (water, salt)" is Non-veg, not Vegan).
@@ -149,7 +151,7 @@ class IngredientFilters {
         // Unlisted: every ingredient that no list names, so nothing is called vegan
         // (or anything else) without a list saying so.
         IngredientFilter(
-            id: unlistedId, name: 'Unlisted', color: 0xFF78909C, catchAll: true, terms: [],
+            id: unlistedId, name: unlistedName, color: 0xFF78909C, catchAll: true, terms: [],
             alertLevel: AlertLevel.silent),
       ];
 
@@ -185,9 +187,10 @@ class IngredientFilters {
   /// match ignoring case is changed, so the user's own names stay as typed.
   static IngredientFilter _canonicalName(IngredientFilter f) {
     final key = f.name.trim().toLowerCase();
-    String? name;
+    // The catch-all system list always has its fixed name (saved "Unlisted" included).
+    String? name = f.id == unlistedId ? unlistedName : null;
     for (final d in defaults()) {
-      if (d.id == f.id && d.name.toLowerCase() == key) name = d.name;
+      if (f.id != unlistedId && d.id == f.id && d.name.toLowerCase() == key) name = d.name;
     }
     if (name == null && !f.builtIn) {
       for (final t in ListTemplates.all) {
