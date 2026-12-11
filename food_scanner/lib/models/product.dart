@@ -149,6 +149,32 @@ class Product {
     return out;
   }
 
+  /// The label's "Contains:" statement: as read from the photo ("eggs, milk"),
+  /// else Open Food Facts' raw `allergens` text, else the allergen tag names.
+  String get containsText {
+    final label = (raw['allergens_from_label'] ?? '').toString().trim();
+    if (label.isNotEmpty) return label;
+    final names = [
+      for (final tag in allergens)
+        allergenNames[tag] ?? (tag.contains(':') ? tag.substring(tag.indexOf(':') + 1) : tag).replaceAll('-', ' ')
+    ].where((a) => a.isNotEmpty).toSet();
+    return names.join(', ');
+  }
+
+  /// Where [containsText] came from, for the raw Contains card.
+  String get containsSource =>
+      (raw['allergens_from_label'] ?? '').toString().trim().isNotEmpty ? 'As read from the label' : 'From the product data';
+
+  /// [containsText] split into items (same splitting as the ingredients), for the
+  /// Contains section, sorted into the user's lists like the ingredients.
+  List<String> get containsList => splitIngredients(containsText)
+      // "milk and soy" / "milk & soy" are two allergens.
+      .expand((a) => a.split(RegExp(r'\s+(?:and|&)\s+|\s*&\s*', caseSensitive: false)))
+      .map((a) => a.trim())
+      .map((a) => a.isEmpty ? a : '${a[0].toUpperCase()}${a.substring(1)}')
+      .where((a) => a.isNotEmpty)
+      .toList();
+
   /// Ingredients plus declared allergens: what gets sorted into the user's lists.
   List<String> get listItems => [...ingredientList, ...allergenItems];
 

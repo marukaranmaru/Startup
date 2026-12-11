@@ -211,6 +211,9 @@ class _HomeScreenState extends State<HomeScreen> {
           appBar: AppBar(
             // Brand wordmark on the header band: leaf badge, "Food" in white and
             // "Scanner" in light green, so the app name stands apart from page titles.
+            // Bigger wordmark (Dec 2026): taller bar, narrow menu button, no gap.
+            toolbarHeight: 64,
+            leadingWidth: 46,
             titleSpacing: 0,
             title: const _Wordmark(),
             actions: [
@@ -234,7 +237,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 label: 'History',
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen())),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 2),
             ],
           ),
           body: ListView(
@@ -526,7 +529,8 @@ class _TopAction extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            // Tight sides so the Food Scanner wordmark gets the room (Dec 2026).
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
             child: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(icon, size: 24),
               const SizedBox(height: 1),
@@ -545,12 +549,12 @@ class _Wordmark extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
         Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(color: brandGreen, borderRadius: BorderRadius.circular(9)),
-          child: const Icon(Icons.eco_rounded, color: Colors.white, size: 19),
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(color: brandGreen, borderRadius: BorderRadius.circular(10)),
+          child: const Icon(Icons.eco_rounded, color: Colors.white, size: 21),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 7),
         const Flexible(
           child: FittedBox(
             fit: BoxFit.scaleDown,
@@ -559,7 +563,7 @@ class _Wordmark extends StatelessWidget {
                   TextSpan(text: 'Food ', style: TextStyle(color: Colors.white)),
                   TextSpan(text: 'Scanner', style: TextStyle(color: Color(0xFF7CD99B))),
                 ]),
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: 0.1)),
+                style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -0.4, height: 1.1)),
           ),
         ),
       ]);

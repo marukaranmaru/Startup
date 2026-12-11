@@ -9,11 +9,13 @@ import '../theme.dart';
 /// [maxHeight] limits the text area (it scrolls inside), e.g. inside a dialog.
 class RawIngredientTextCard extends StatefulWidget {
   final String text;
+  final String title;
   final String subtitle;
   final double? maxHeight;
   const RawIngredientTextCard({
     super.key,
     required this.text,
+    this.title = 'Raw Ingredient Text',
     this.subtitle = 'Exactly as the phone read it',
     this.maxHeight,
   });
@@ -63,7 +65,7 @@ class _RawIngredientTextCardState extends State<RawIngredientTextCard> {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Text('Raw Ingredient Text', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  Text(widget.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                   Text(widget.subtitle, style: TextStyle(color: context.muted, fontSize: 12.5)),
                 ]),
               ),
@@ -76,7 +78,7 @@ class _RawIngredientTextCardState extends State<RawIngredientTextCard> {
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context)
                       ..hideCurrentSnackBar()
-                      ..showSnackBar(const SnackBar(content: Text('Raw ingredient text copied.')));
+                      ..showSnackBar(SnackBar(content: Text('${widget.title} copied.')));
                   },
                 ),
               AnimatedRotation(

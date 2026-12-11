@@ -59,4 +59,13 @@ void main() {
     expect(p.allergens, containsAll(['en:eggs', 'en:milk']));
     expect(p.listItems, contains('Eggs (allergen)'));
   });
+
+  test('the Contains section lists each allergen', () {
+    final p = LabelReader.buildProduct(name: 'Cake', ingredients: 'flour, sugar', contains: 'eggs, milk and soy');
+    expect(p.containsText, 'eggs, milk and soy');
+    expect(p.containsList, ['Eggs', 'Milk', 'Soy']);
+    final off = Product.fromOff({'product_name': 'X', 'allergens_tags': ['en:eggs', 'en:milk']});
+    expect(off.containsList, ['Eggs', 'Milk']);
+    expect(Product.fromOff({'product_name': 'Y'}).containsList, isEmpty);
+  });
 }

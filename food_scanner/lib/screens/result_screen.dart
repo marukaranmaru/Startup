@@ -1043,12 +1043,25 @@ class _ResultScreenState extends State<ResultScreen> {
             ],
           ],
           if (_photoPath != null) _photoIngredients(),
-          if (p.listItems.isNotEmpty)
+          // Ingredients only; the Contains statement has its own section below.
+          if (p.ingredientList.isNotEmpty)
             ListenableBuilder(
               listenable: AppState.I,
-              builder: (context, _) => GroupedIngredients(p.listItems, review: _review),
+              builder: (context, _) => GroupedIngredients(p.ingredientList, review: _review),
             ),
         ]);
+    // The label's "Contains:" statement (allergens), sorted into the user's lists
+    // exactly like the ingredients (every item shown, unlisted ones under Unlisted).
+    final contains = p.containsList;
+    final Widget containsTile = _Section(title: 'Contains (${contains.length})', children: [
+      if (contains.isEmpty)
+        Text('No "Contains" statement for this product.', style: TextStyle(color: context.muted))
+      else
+        ListenableBuilder(
+          listenable: AppState.I,
+          builder: (context, _) => GroupedIngredients(contains, review: const {}),
+        ),
+    ]);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       children: [
@@ -1102,6 +1115,7 @@ class _ResultScreenState extends State<ResultScreen> {
         // Ingredients, Additives, Prices, then Healthier alternatives.
         if (nutritionTile != null) nutritionTile,
         ingredientsTile,
+        containsTile,
         _Section(title: 'Additives (${s.additives.length})', children: [
           if (s.additives.isEmpty)
             const _Bullet(icon: Icons.check_circle_outline_rounded, color: Color(0xFF1E9E4A), text: 'No additives listed.')
@@ -1185,6 +1199,12 @@ class _ResultScreenState extends State<ResultScreen> {
                 ? 'Exactly as the phone read it'
                 : 'As the product data has it',
           ),
+        // Raw Contains text (testing): the statement exactly as read / as the data has it.
+        RawIngredientTextCard(
+          title: 'Raw Contains Text',
+          text: p.containsText,
+          subtitle: p.containsText.isEmpty ? 'Nothing found' : p.containsSource,
+        ),
       ],
     );
   }
