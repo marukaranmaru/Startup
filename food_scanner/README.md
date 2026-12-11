@@ -297,7 +297,7 @@ The Home floating button for the no-barcode photo flow is labelled **Ingredient*
 
 ## Menu, Help & Support, bug reports
 
-**Home menu (☰, top left, or swipe from the left edge):** Profile (or Sign In for guests), Manage Ingredient Rules, History, Food Explorer, then Help & Support, Report a Bug, About Us, Admin for admins, and **Sign Out** at the bottom (signed-in users only). The Home top bar keeps only Food Explorer and History, shown as **Explore** (food bowl icon, `ramen_dining`; also used for Food Explorer in the ☰ menu and on the Home card) and **History** (receipt icon), each with its label under the icon (Dec 2026; the bare list and clock icons weren't clear); Admin and Profile moved into the menu.
+**Home menu (☰, top left, or swipe from the left edge):** Profile (or Sign In for guests), then Help & Support, Report a Bug, About Us, Admin for admins, and **Sign Out** at the bottom (signed-in users only). *Dec 2026:* Manage Ingredient Rules, History, Favourites and Food Explorer were removed from the menu, since Home already has them (My Ingredient Rules and Food Explorer cards, Explore / Favourites / History in the top bar). The Home top bar keeps only Food Explorer and History, shown as **Explore** (food bowl icon, `ramen_dining`; also used for Food Explorer in the ☰ menu and on the Home card) and **History** (receipt icon), each with its label under the icon (Dec 2026; the bare list and clock icons weren't clear); Admin and Profile moved into the menu.
 
 **Sign Out** (added Dec 2026; before this it was only a button at the very bottom of Profile, which was easy to miss): menu > **Sign Out** asks *Sign out?* (*Your lists and scan history stay saved in your account*), and **Sign out** signs out of Supabase, clears the account's data from the phone (`AppState.signOut`) and goes back to the Welcome screen. Cancel does nothing. Guests see **Sign In** in the menu instead. The **Sign out** button at the bottom of Profile still works the same way.
 
@@ -400,7 +400,7 @@ On the barcode / ingredient camera (`ScannerScreen`) and the Ingredients camera 
 ### Favourites (Dec 2026)
 
 - **Add:** the **heart** at the top of a product page (next to Report a Bug) adds the product to **Favourites**; tap it again to remove it (*Added to Favourites.* / *Removed from Favourites.*). Not shown on the from-photos result before it's saved.
-- **See them:** ☰ menu > **Favourites** (`lib/screens/favorites_screen.dart`): newest first, with photo, name, brand and score; tap to open the product; the red heart removes one, with **Undo**.
+- **See them:** **Favourites** (heart) in Home's top bar (`lib/screens/favorites_screen.dart`): newest first, with photo, name, brand and score; tap to open the product; the red heart removes one, with **Undo**.
 - **Saved:** signed in, in the account (`favorites` table: one row per user and barcode, with name, brand, image, score and `added_at`; users see and change only their own). Guests: on the phone (`guest_favorites`); they move into the account on sign-in (`AppState._loadFavorites`). Cleared from the phone on sign-out.
 - **Setup:** run `supabase/schema.sql` (adds `favorites`). Until then, signed-in users' favourites only last until the app is closed.
 

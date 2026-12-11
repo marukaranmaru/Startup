@@ -171,10 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Navigator.of(context)
                   .pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const WelcomeScreen()), (_) => false);
             }),
-          item(Icons.tune_rounded, 'Manage Ingredient Rules', () => go(const FiltersScreen())),
-          item(Icons.history_rounded, 'History', () => go(const HistoryScreen())),
-          item(Icons.favorite_border_rounded, 'Favourites', () => go(const FavoritesScreen())),
-          item(Icons.ramen_dining_outlined, 'Food Explorer', () => go(const FoodsScreen())),
+          // Rules, History, Favourites and Food Explorer are on Home itself (cards and top bar).
           const Divider(),
           item(Icons.help_outline_rounded, 'Help & Support', () => go(const SupportScreen())),
           item(Icons.bug_report_outlined, 'Report a Bug', () {
@@ -209,7 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
         // Greeting shows the first name with a capital first letter (e.g. "karan" -> "Karan").
         final first = raw.isEmpty ? raw : raw[0].toUpperCase() + raw.substring(1);
         return Scaffold(
-          // Left-side menu (☰): profile, rules, support, about... keeps the top bar short.
+          // Left-side menu (☰): profile, support, report a bug, about, admin, sign out... keeps the top bar short.
           drawer: _menu(context, s),
           appBar: AppBar(
             // Brand wordmark on the header band: leaf badge, "Food" in white and
