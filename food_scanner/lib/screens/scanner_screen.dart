@@ -19,17 +19,18 @@ class CameraBanner extends StatelessWidget {
   final String hint;
   const CameraBanner({super.key, this.lead, required this.title, required this.hint});
 
-  /// Subtle (Dec 2026): a slim, see-through dark pill with a small bold title and
-  /// a short grey hint, instead of a big solid green box with 32 px text.
+  /// Subtle and neutral (Dec 2026): a slim charcoal pill with a small bold title and
+  /// a short grey hint (it was briefly a big solid green box with 32 px text).
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
         decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.38),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+          // Charcoal, nearly solid: neutral and readable on any camera picture.
+          color: const Color(0xFF16191B).withValues(alpha: 0.82),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
         ),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text.rich(
@@ -544,8 +545,9 @@ class _ScannerScreenState extends State<ScannerScreen> with SingleTickerProvider
                   height: 15,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFF1E9E4A),
-                    border: Border.all(color: Colors.white, width: 1),
+                    // Same look as the Gallery button (was brand green).
+                    color: const Color(0xFF16191B),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.7), width: 1),
                   ),
                   child: const Icon(Icons.add_rounded, color: Colors.white, size: 10),
                 ),
