@@ -1049,14 +1049,35 @@ Future<void> showAdditiveLevelSheet(BuildContext context, AdditiveInfo a) async 
             style: TextStyle(color: context.muted),
           ),
         ),
+        // View only: no radio buttons (nothing can be changed here). The additive's
+        // level is highlighted in its colour; the others are listed plainly for reference.
         for (final r in Risk.values)
-          RadioListTile<String>(
-            value: r.name,
-            groupValue: a.risk.name,
-            title: Text(r.label + (r == appLevel ? ' (app level)' : '')),
-            subtitle: Text(r.meaning),
-            onChanged: null, // view only
-          ),
+          Builder(builder: (context) {
+            final on = r == a.risk;
+            final c = _riskColor(r);
+            return Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+              decoration: BoxDecoration(
+                color: on ? c.withValues(alpha: 0.14) : null,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: on ? c : Colors.transparent, width: 1.5),
+              ),
+              child: Row(children: [
+                Container(width: 10, height: 10, decoration: BoxDecoration(color: c, shape: BoxShape.circle)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(r.label + (r == appLevel ? ' (app level)' : ''),
+                        style: TextStyle(fontWeight: on ? FontWeight.w800 : FontWeight.w600, fontSize: 15)),
+                    const SizedBox(height: 2),
+                    Text(r.meaning, style: TextStyle(color: context.muted, fontSize: 13)),
+                  ]),
+                ),
+                if (on) Icon(Icons.check_circle_rounded, color: c),
+              ]),
+            );
+          }),
       ]),
     ),
   );
@@ -1803,3 +1824,11 @@ class _LabeledAction extends StatelessWidget {
         ),
       );
 }
+
+/// Concern-level colours, the same as the additive rows on a product.
+Color _riskColor(Risk r) => switch (r) {
+      Risk.none => const Color(0xFF1E9E4A),
+      Risk.limited => const Color(0xFF7CC242),
+      Risk.moderate => const Color(0xFFF29A2E),
+      Risk.high => const Color(0xFFE0453A),
+    };

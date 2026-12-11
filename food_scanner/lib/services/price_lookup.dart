@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -77,7 +79,7 @@ class StoreOffer {
         price: (m['price'] as num).toDouble(),
         oldPrice: (m['old_price'] as num?)?.toDouble(),
         thumbnail: m['thumbnail']?.toString(),
-        delivery: m['delivery']?.toString(),
+        delivery: (m['delivery']?.toString() ?? '').isEmpty ? null : m['delivery'].toString(),
         sizeMatch: m['size_match'] as bool?,
       );
 }
@@ -290,6 +292,53 @@ class PriceLookup {
       );
     } on FunctionException catch (e) {
       final d = e.details;
+      if (d is Map && d['status'] != null) return StorePrices(d['status'].toString());
+      return const StorePrices('failed');
+    } catch (_) {
+      return const StorePrices('failed');
+    }
+  }
+
+  /// Prices from ShopSavvy, looked up by barcode, via the `shopsavvy-prices` Supabase
+  /// function (which holds the API key). Same answer shape as [stores]: [cacheOnly] only
+  /// returns saved results (free); otherwise it may spend one of the month's lookups.
+  /// Offers are cheapest first (matched by barcode, so no relevance sorting needed).
+  static Future<StorePrices> shopSavvy({
+    required String barcode,
+    bool cacheOnly = false,
+    bool refresh = false,
+  }) async {
+    if (!AppConfig.hasSupabase || AppConfig.demo || barcode.isEmpty) return const StorePrices('not_configured');
+    try {
+      final res = await Supabase.instance.client.functions.invoke('shopsavvy-prices', body: {
+        'barcode': barcode,
+        'cache_only': cacheOnly,
+        'refresh': refresh,
+      }).timeout(const Duration(seconds: 30));
+      final d = res.data;
+      if (d is! Map) return const StorePrices('failed');
+      final status = (d['status'] ?? 'failed').toString();
+      if (status != 'ok') return StorePrices(status);
+      final list = (d['results'] as List?) ?? const [];
+      return StorePrices(
+        'ok',
+        offers: [
+          for (final r in list)
+            if (r is Map && r['price'] is num)
+              StoreOffer.fromJson({
+                ...r,
+                // Shown under the price: in stock / condition / shipping.
+                'delivery': [r['availability'], r['condition'], r['delivery']]
+                    .where((v) => v != null && v.toString().trim().isNotEmpty)
+                    .join(' · '),
+              })
+        ]..sort((a, b) => a.price.compareTo(b.price)),
+        fetchedAt: DateTime.tryParse((d['fetched_at'] ?? '').toString())?.toLocal(),
+        cached: d['cached'] == true,
+      );
+    } on FunctionException catch (e) {
+      final d = e.details;
+      if (d is Map) debugPrint('shopsavvy-prices: ${d['detail']}');
       if (d is Map && d['status'] != null) return StorePrices(d['status'].toString());
       return const StorePrices('failed');
     } catch (_) {

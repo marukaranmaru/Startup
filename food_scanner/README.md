@@ -341,7 +341,7 @@ Signing in with an account just created could fail with a vague message. The usu
 
 ### Additive details are view only (Dec 2026)
 
-Tapping an additive on a product opens a sheet with its four concern levels (No, Limited, Moderate, High). The current level is marked, but the **radio buttons are disabled**: it's information only (`showAdditiveLevelSheet` in `lib/screens/filters_screen.dart`). Levels set earlier in My Additive Levels (My Ingredient Rules) still apply and can be removed there with the x.
+Tapping an additive on a product opens a sheet with its four concern levels (No, Limited, Moderate, High). It's information only, so there are **no radio buttons** (first they were greyed out, which was hard to read): the additive's level is **highlighted** in its colour (green, light green, orange, red; tinted box, coloured border, bold, tick), and the other levels are listed plainly for reference (`showAdditiveLevelSheet` in `lib/screens/filters_screen.dart`). Levels set earlier in My Additive Levels (My Ingredient Rules) still apply and can be removed there with the x.
 
 ### Compare Other Stores stays open (fixed Dec 2026)
 
@@ -366,3 +366,23 @@ The text above the lists is now short: *Products show their ingredients sorted i
 - **Note:** `ingredient_review` is open to guests (like `record_product_scan`) while in development, so anyone using the app's key could add pending rows. Lock it down before launch.
 
 **Setup: the database part must be applied once.** Run `supabase/schema.sql` in the Supabase SQL Editor of the `food-scanner` project (safe to re-run). Until then, products look as before and the admin tab shows an error.
+
+### Prices card: three sections, with ShopSavvy (Dec 2026)
+
+The **Prices** card on a product has three sections, split by lines:
+
+1. **Price:** Kroger near you, the Google Shopping / Walmart / Amazon links and **Compare Other Stores** (all stores plus the ZIP code).
+2. **Prices at Other Stores:** Google Shopping via SerpApi (`store-prices`), searched by name, best match first.
+3. **Prices from ShopSavvy:** looked up **by barcode** (the exact product), cheapest first, with in stock / condition / shipping when ShopSavvy gives them.
+
+Sections 2 and 3 work the same way. Opening a product shows **saved results for free** (reused by every user for 7 days); a paid lookup is spent only when someone taps **Search** or the refresh icon. Each shows its first 3 results with *Show all*, and a chevron hides it.
+
+**ShopSavvy setup:**
+- Secrets in Supabase > Edge Functions > Secrets: `SHOPSAVVY_API_KEY` (required), `SHOPSAVVY_MONTHLY_LIMIT` (optional, default **100** lookups a month; set it to your plan) and `SHOPSAVVY_BASE_URL` (optional, default `https://api.shopsavvy.com/v1`).
+- Deploy the `shopsavvy-prices` Edge Function (`supabase/functions/shopsavvy-prices/index.ts`) and run `supabase/schema.sql`, which adds the `shopsavvy_prices` table and the `api_usage` counter with `api_usage_add()`. Without the key, Search says *ShopSavvy prices aren't set up yet*.
+
+**How the function works:** it calls `GET {base}/products/offers?ids=<barcode>` with `Authorization: Bearer <key>`. It reads the reply loosely, finding offer lists anywhere in it under common names (retailer/store, price, URL), because ShopSavvy's exact response format couldn't be checked when this was written. A barcode ShopSavvy doesn't know (404) is saved as *no prices* for 7 days. If the reply can't be read, the lookup isn't counted and the function returns `failed` with a sample of the reply in `detail` (shown in the function's logs), so the parsing can be fixed. A 401/403 answers `not_configured` (bad key).
+
+### Ingredients in Text card (testing only, Dec 2026)
+
+Under **Ingredients** on a product there is an **Ingredients in Text (Testing)** card with the raw ingredient text exactly as the product data has it (selectable), to compare with how the app split it. **Remove it before release** (marked `TESTING ONLY` in `lib/screens/result_screen.dart`).

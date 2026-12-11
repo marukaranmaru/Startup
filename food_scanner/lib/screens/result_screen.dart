@@ -56,6 +56,10 @@ class _ResultScreenState extends State<ResultScreen> {
   bool _krogerLoading = true;
   StorePrices? _stores; // Google Shopping prices (SerpApi), saved or searched
   bool _storesLoading = false;
+  StorePrices? _savvy; // ShopSavvy prices (by barcode), saved or looked up
+  bool _savvyLoading = false;
+  bool _savvyOpen = true;
+  bool _savvyAll = false;
   bool _storesOpen = true; // chevron on the card hides / shows the list
   bool _storesAll = false; // first 3 results, or all of them
   bool _tipsAll = false; // product card shows 2 suggestions, or all of them
@@ -105,6 +109,27 @@ class _ResultScreenState extends State<ResultScreen> {
         'not_configured' => 'Store prices aren\'t set up yet (SerpApi key missing).',
         'quota' => 'This month\'s free store-price searches are used up.',
         _ => 'Could not get store prices. Try again later.',
+      };
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    }
+  }
+
+  /// ShopSavvy prices by barcode. [search] spends one lookup when nothing is saved;
+  /// without it only saved results (free) are shown.
+  Future<void> _lookupSavvy(Product p, {bool search = false, bool refresh = false}) async {
+    if (!mounted) return;
+    setState(() => _savvyLoading = true);
+    final r = await PriceLookup.shopSavvy(barcode: _code(p), cacheOnly: !search, refresh: refresh);
+    if (!mounted) return;
+    setState(() {
+      _savvy = r;
+      _savvyLoading = false;
+    });
+    if (search && r.status != 'ok') {
+      final msg = switch (r.status) {
+        'not_configured' => 'ShopSavvy prices aren\'t set up yet (API key missing or not accepted).',
+        'quota' => 'This month\'s ShopSavvy lookups are used up.',
+        _ => 'Could not get ShopSavvy prices. Try again later.',
       };
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     }
@@ -292,8 +317,11 @@ class _ResultScreenState extends State<ResultScreen> {
         return;
       }
       _lookupKroger(p);
-      // Shopper-reported prices (Open Prices) and the in-app Google Shopping list
-      // are switched off for now: Compare prices opens the stores instead.
+      // Saved Google Shopping and ShopSavvy results (free); a paid search only on Search.
+      if (!widget.fromPhoto) {
+        _lookupStores(p);
+        _lookupSavvy(p);
+      }
       setState(() => _priceLoading = false);
       final alts = await OffApi.alternatives(p, sc.score).catchError((_) => <(Product, int)>[]);
       if (mounted) {
@@ -450,77 +478,131 @@ class _ResultScreenState extends State<ResultScreen> {
 
   /// Prices at many stores from Google Shopping (SerpApi free plan), best match first, then cheapest.
   /// Every result is listed; ones whose size looks different are marked.
-  Widget _storesBody(Product p) {
-    final r = _stores;
+  Widget _storesBody(Product p) => _offersSection(
+        title: 'Prices at Other Stores',
+        icon: Icons.storefront_outlined,
+        result: _stores,
+        loading: _storesLoading,
+        open: _storesOpen,
+        all: _storesAll,
+        onToggleOpen: () => setState(() => _storesOpen = !_storesOpen),
+        onToggleAll: () => setState(() => _storesAll = !_storesAll),
+        onSearch: ({bool refresh = false}) => _lookupStores(p, search: true, refresh: refresh),
+        prompt: 'Search Google Shopping for this product\'s price at many stores.',
+        empty: 'No store prices found for "${_stores?.query ?? ''}".',
+        order: 'best match first',
+        footnote: 'From Google Shopping, mostly online prices. Searched by name, so check the size.',
+      );
+
+  /// Prices from ShopSavvy, looked up by barcode (exact product), cheapest first.
+  Widget _savvyBody(Product p) => _offersSection(
+        title: 'Prices from ShopSavvy',
+        icon: Icons.qr_code_2_rounded,
+        result: _savvy,
+        loading: _savvyLoading,
+        open: _savvyOpen,
+        all: _savvyAll,
+        onToggleOpen: () => setState(() => _savvyOpen = !_savvyOpen),
+        onToggleAll: () => setState(() => _savvyAll = !_savvyAll),
+        onSearch: ({bool refresh = false}) => _lookupSavvy(p, search: true, refresh: refresh),
+        prompt: 'Look up this barcode on ShopSavvy for prices at many stores.',
+        empty: 'ShopSavvy has no prices for this barcode.',
+        order: 'cheapest first',
+        footnote: 'From ShopSavvy, matched by barcode.',
+      );
+
+  /// One price-results section (Google Shopping or ShopSavvy): title with Search /
+  /// refresh / show-hide, the first 3 offers with Show all, and a source note.
+  Widget _offersSection({
+    required String title,
+    required IconData icon,
+    required StorePrices? result,
+    required bool loading,
+    required bool open,
+    required bool all,
+    required VoidCallback onToggleOpen,
+    required VoidCallback onToggleAll,
+    required void Function({bool refresh}) onSearch,
+    required String prompt,
+    required String empty,
+    required String order,
+    required String footnote,
+  }) {
+    final r = result;
     final offers = r?.offers ?? const <StoreOffer>[];
     final hasResults = r != null && r.status == 'ok';
     String sub;
-    if (_storesLoading) {
+    if (loading) {
       sub = 'Searching stores…';
     } else if (!hasResults) {
-      sub = 'Search Google Shopping for this product\'s price at many stores.';
+      sub = prompt;
     } else if (offers.isEmpty) {
-      sub = 'No store prices found for "${r.query}".';
+      sub = empty;
     } else {
       final d = r.fetchedAt;
-      sub = '${offers.length} result${offers.length == 1 ? '' : 's'}, best match first'
+      sub = '${offers.length} result${offers.length == 1 ? '' : 's'}, $order'
           '${d == null ? '' : ' · checked ${d.month}/${d.day}'}';
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            const Icon(Icons.storefront_outlined, color: Color(0xFF1E9E4A)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Prices at Other Stores', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                Text(sub, style: TextStyle(color: context.muted, fontSize: 13)),
-              ]),
-            ),
-            const SizedBox(width: 8),
-            if (_storesLoading)
-              const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-            else if (!hasResults)
-              FilledButton.tonal(onPressed: () => _lookupStores(p, search: true), child: const Text('Search'))
-            else ...[
-              IconButton(
-                tooltip: 'Search again',
-                icon: const Icon(Icons.refresh_rounded),
-                onPressed: () => _lookupStores(p, search: true, refresh: true),
-              ),
-              if (offers.isNotEmpty)
-                IconButton(
-                  tooltip: _storesOpen ? 'Hide results' : 'Show results',
-                  icon: Icon(_storesOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded),
-                  onPressed: () => setState(() => _storesOpen = !_storesOpen),
-                ),
-            ],
+      Row(children: [
+        Icon(icon, color: const Color(0xFF1E9E4A)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+            Text(sub, style: TextStyle(color: context.muted, fontSize: 13)),
           ]),
-          if (_storesOpen) ...[
-            for (final o in (_storesAll ? offers : offers.take(3))) _offerTile(o),
-            if (offers.length > 3)
-              Center(
-                child: TextButton.icon(
-                  onPressed: () => setState(() => _storesAll = !_storesAll),
-                  icon: Icon(_storesAll ? Icons.expand_less_rounded : Icons.expand_more_rounded),
-                  label: Text(_storesAll ? 'Show less' : 'Show all ${offers.length} results'),
-                ),
-              ),
-          ],
-          if (_storesOpen && hasResults && offers.isNotEmpty)
-            Padding(
-              padding: EdgeInsets.only(top: 6),
-              child: Text('From Google Shopping, mostly online prices. Searched by name, so check the size.',
-                  style: TextStyle(color: context.faint, fontSize: 11)),
+        ),
+        const SizedBox(width: 8),
+        if (loading)
+          const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+        else if (!hasResults)
+          FilledButton.tonal(onPressed: () => onSearch(), child: const Text('Search'))
+        else ...[
+          IconButton(
+            tooltip: 'Search again',
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: () => onSearch(refresh: true),
+          ),
+          if (offers.isNotEmpty)
+            IconButton(
+              tooltip: open ? 'Hide results' : 'Show results',
+              icon: Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+              onPressed: onToggleOpen,
             ),
-        ]);
+        ],
+      ]),
+      if (open) ...[
+        for (final o in (all ? offers : offers.take(3))) _offerTile(o),
+        if (offers.length > 3)
+          Center(
+            child: TextButton.icon(
+              onPressed: onToggleAll,
+              icon: Icon(all ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+              label: Text(all ? 'Show less' : 'Show all ${offers.length} results'),
+            ),
+          ),
+      ],
+      if (open && hasResults && offers.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(footnote, style: TextStyle(color: context.faint, fontSize: 11)),
+        ),
+    ]);
   }
 
   /// One Prices card: the price estimate (shopper reports, Kroger) on top, then prices at other stores.
   Widget _pricesCard(Product p) => Padding(
         padding: const EdgeInsets.only(top: 14),
         child: _Card(
+          // Three sections, split by lines: 1. Price + store links + Compare Other Stores,
+          // 2. Prices at Other Stores (Google Shopping, SerpApi), 3. Prices from ShopSavvy.
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             _priceBody(p),
+            const Divider(height: 28),
+            _storesBody(p),
+            const Divider(height: 28),
+            _savvyBody(p),
           ]),
         ),
       );
@@ -818,6 +900,13 @@ class _ResultScreenState extends State<ResultScreen> {
         // Ingredients, Additives, Prices, then Healthier alternatives.
         if (nutritionTile != null) nutritionTile,
         ingredientsTile,
+        // TESTING ONLY (Dec 2026, remove later): the raw ingredient text exactly as
+        // the product data has it, to compare with how the app split it.
+        _Section(title: 'Ingredients in Text (Testing)', children: [
+          p.ingredientsText.trim().isEmpty
+              ? Text('No ingredient text for this product.', style: TextStyle(color: context.muted))
+              : SelectableText(p.ingredientsText, style: const TextStyle(fontSize: 13.5, height: 1.4)),
+        ]),
         _Section(title: 'Additives (${s.additives.length})', children: [
           if (s.additives.isEmpty)
             const _Bullet(icon: Icons.check_circle_outline_rounded, color: Color(0xFF1E9E4A), text: 'No additives listed.')

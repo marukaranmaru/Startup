@@ -1146,3 +1146,41 @@ begin
 end $$;
 revoke all on function public.admin_review_ingredient(bigint, boolean) from public;
 grant execute on function public.admin_review_ingredient(bigint, boolean) to authenticated;
+
+-- ---------------------------------------------------------------------------
+-- Prices from ShopSavvy (Dec 2026), looked up by barcode by the shopsavvy-prices
+-- Edge Function (service role); the app only reads. One row per barcode, reused by
+-- every user for 7 days. Third section of the Prices card.
+create table if not exists public.shopsavvy_prices (
+  barcode     text primary key,
+  results     jsonb not null default '[]',
+  fetched_at  timestamptz not null default now()
+);
+alter table public.shopsavvy_prices enable row level security;
+drop policy if exists "anyone can read shopsavvy prices" on public.shopsavvy_prices;
+create policy "anyone can read shopsavvy prices" on public.shopsavvy_prices for select using (true);
+
+-- Paid/limited API calls per service and month ('shopsavvy', '2026-12'), so the
+-- Edge Functions stop at a monthly limit. (SerpApi still uses serpapi_usage.)
+create table if not exists public.api_usage (
+  service  text not null,
+  month    text not null,
+  calls    int  not null default 0,
+  primary key (service, month)
+);
+alter table public.api_usage enable row level security; -- no policies: service role only
+
+-- Adds delta to this month's count for p_service unless that would pass cap. Returns
+-- the new count, or -1 when the cap is reached (nothing added). Service role only.
+create or replace function public.api_usage_add(p_service text, delta int, cap int)
+returns int language plpgsql security definer set search_path = public as $$
+declare m text := to_char(now() at time zone 'utc', 'YYYY-MM'); n int;
+begin
+  insert into public.api_usage (service, month, calls) values (p_service, m, 0)
+    on conflict (service, month) do nothing;
+  update public.api_usage set calls = greatest(0, calls + delta)
+    where service = p_service and month = m and (delta <= 0 or calls + delta <= cap)
+    returning calls into n;
+  return coalesce(n, -1);
+end $$;
+revoke all on function public.api_usage_add(text, int, int) from public, anon, authenticated;
